@@ -27,18 +27,20 @@
 |---|---|
 | `make setup-dev` | 개발 도구를 설치하고 커밋 전 훅을 켠다. 작업 폴더마다 한 번 |
 | `make up`, `make down` | 전체 환경을 컨테이너로 실행하고 내린다. 통합 담당만 쓴다 |
+| `make db` | 테스트가 쓰는 PostgreSQL 컨테이너만 띄운다 |
+| `make migrate` | 마이그레이션을 적용한다 |
 | `make test TEST_ARGS=tests/<폴더>` | 테스트. 인자를 빼면 전체 |
 | `make scope-check TRACK=<글자>` | 바뀐 파일이 갈래의 담당 경로 안에 있는지 |
 | `make harness-check` | 문서의 규칙 식별자와 테스트의 연결 |
 | `make check` | 코드 검사, 문서 연결, 누락된 마이그레이션, import 규칙, 전체 테스트 |
 
-테스트는 PostgreSQL이 필요하다(`docker compose up -d db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다.
+테스트는 PostgreSQL이 필요하다(`make db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다. 이 컴퓨터의 5432를 다른 PostgreSQL이 쓰고 있으면 `.env`에 `POSTGRES_PORT`를 적는다. `make`가 `.env`의 값을 명령에 넘기므로 컨테이너와 테스트가 함께 따른다. `uv run pytest`를 직접 부르면 `.env`를 읽지 않는다. `make test`를 쓴다.
 
 ## 핵심 원칙
 
 - **신청의 조회**: 신청은 `applications/services.py`와 `applications/selectors.py`를 거쳐서만 읽고 쓴다. 다른 곳에서 `Application.objects`를 직접 쓰지 않는다. 쓰기는 안내 예약을 함께 맞춰야 하고, 조회는 경로마다 필터와 안내의 상태가 같아야 한다. 예외는 모델 정의, 샘플 데이터, 테스트다.
 - **앱의 층**: 앱은 아래층만 가져온다. 위에서부터 `demo`, 화면(`portal`, `backoffice`), `exports`, `applications`, `courses`·`notifications`, `accounts`, `common`. 같은 층끼리도 가져오지 않는다. 모델의 외래 키도 같은 방향이다. (`docs/plan.md` 3절)
-- **업무 규칙의 위치**: 입력 형식의 검증은 시리얼라이저에, 업무 규칙은 서비스에 둔다. 한 행의 값만으로 답하는 규칙은 모델의 메서드로 둔다. 뷰에 규칙을 두지 않는다.
+- **업무 규칙의 위치**: 입력 형식의 검증은 시리얼라이저에, 업무 규칙은 서비스에 둔다. 한 행의 값만으로 답하는 규칙은 모델의 메서드로 둔다. 뷰에 규칙을 두지 않는다. 예외는 하나다. 신청 목록의 조회 조건(필터, 검색, 정렬)은 `selectors.list_applications`가 쿼리 문자열의 값을 그대로 받아 해석하고 검증한다. 화면, 목록 API, CSV, Sheets가 같은 해석을 쓰게 하기 위해서다. 뷰와 시리얼라이저는 조회 조건을 따로 해석하지 않고 넘긴다.
 - **화면과 API**: 페이지를 그리는 뷰는 조회만 한다. 데이터를 바꾸는 동작은 JavaScript가 API를 부른다. 화면 전용의 변경 경로를 만들지 않는다.
 - **메일**: 메일은 연락 가능 날짜의 안내 한 가지다. 안내 한 건은 `ContactNotice` 한 행이고, 예약이면서 결과의 기록이다. 자동 안내의 예약은 신청을 쓰는 서비스가 같은 트랜잭션에서 맞춘다(`_sync_contact_notice`). 서비스는 DB에 적기만 하고 큐나 메일 도구를 건드리지 않는다. 보낼 대상은 조회 함수(`contact_notices_due_for_sending`)로 얻고, 발송은 발송 함수 하나로만 한다. 날짜가 지난 대기 기록의 상태는 바꾸지 않는다. 화면의 "안내" 값은 `selectors.notice_state()`를 쓴다. (`docs/spec.md` 8절)
 - **삭제**: 신청은 개인정보라 삭제하면 그 자리에서 실제로 지운다. 삭제 표시를 두지 않는다. 삭제는 `delete_application` 하나만 하고, 다른 곳에서 모델의 삭제를 직접 부르지 않는다. (`docs/spec.md` 5절)

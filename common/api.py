@@ -1,0 +1,67 @@
+"""예외를 API 응답으로 바꾸는 공통 처리(docs/spec.md 7절 "오류 응답").
+
+본문의 모양은 둘이다. 400은 {"errors": {입력란: [문구]}}, 그 밖은 {"code", "message"}.
+"""
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404
+from rest_framework import exceptions, status
+from rest_framework.response import Response
+from rest_framework.views import set_rollback
+
+from .errors import NON_FIELD, Conflict, ValidationFailed
+
+NOT_FOUND_MESSAGE = "요청한 데이터를 찾을 수 없습니다."
+FORBIDDEN_MESSAGE = "로그인한 담당자만 쓸 수 있습니다."
+THROTTLED_MESSAGE = "요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요."
+
+
+def _respond(body: dict, code: int, headers: dict | None = None) -> Response:
+    set_rollback()
+    return Response(body, status=code, headers=headers)
+
+
+def exception_handler(exc: Exception, context: dict) -> Response | None:
+    if isinstance(exc, ValidationFailed):
+        return _respond({"errors": exc.errors}, status.HTTP_400_BAD_REQUEST)
+
+    if isinstance(exc, Conflict):
+        body = {"code": exc.code, "message": exc.message, **exc.extra}
+        return _respond(body, status.HTTP_409_CONFLICT)
+
+    if isinstance(exc, exceptions.ValidationError):
+        detail = exc.detail
+        errors = detail if isinstance(detail, dict) else {NON_FIELD: detail}
+        return _respond({"errors": errors}, status.HTTP_400_BAD_REQUEST)
+
+    if isinstance(exc, exceptions.ParseError):
+        # 본문을 읽지 못한 요청도 400이다. 다른 400과 같은 모양으로 답한다.
+        return _respond({"errors": {NON_FIELD: [str(exc.detail)]}}, status.HTTP_400_BAD_REQUEST)
+
+    if isinstance(exc, (ObjectDoesNotExist, Http404, exceptions.NotFound)):
+        body = {"code": "not_found", "message": NOT_FOUND_MESSAGE}
+        return _respond(body, status.HTTP_404_NOT_FOUND)
+
+    if isinstance(
+        exc,
+        (
+            DjangoPermissionDenied,
+            exceptions.NotAuthenticated,
+            exceptions.AuthenticationFailed,
+            exceptions.PermissionDenied,
+        ),
+    ):
+        body = {"code": "forbidden", "message": FORBIDDEN_MESSAGE}
+        return _respond(body, status.HTTP_403_FORBIDDEN)
+
+    if isinstance(exc, exceptions.Throttled):
+        headers = {"Retry-After": str(int(exc.wait))} if exc.wait else None
+        body = {"code": "throttled", "message": THROTTLED_MESSAGE}
+        return _respond(body, status.HTTP_429_TOO_MANY_REQUESTS, headers)
+
+    if isinstance(exc, exceptions.APIException):
+        body = {"code": exc.default_code, "message": str(exc.detail)}
+        return _respond(body, exc.status_code)
+
+    return None

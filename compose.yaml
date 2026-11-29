@@ -1,0 +1,141 @@
+# 비밀값 없이 `docker compose up` 한 번으로 전체 흐름이 열린다.
+# 포털과 관리자 화면은 http://localhost:8000/, Mailpit은 http://localhost:8025/ 이다.
+#
+# 순서: db와 redis가 상태 확인을 통과한다 → init이 마이그레이션, 샘플 데이터, 정적 파일
+# 수집을 하고 끝난다 → web, worker, scheduler가 시작한다 → nginx가 web을 기다린다.
+
+x-app: &app
+  build: .
+  image: awesomeschool-app
+  environment:
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-not-for-production}
+    DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+    POSTGRES_DB: ${POSTGRES_DB:-awesomeschool}
+    POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    REDIS_URL: redis://redis:6379/0
+    EMAIL_HOST: mailpit
+    EMAIL_PORT: "1025"
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-no-reply@example.com}
+    # Sheets 내보내기. 비어 있으면 Sheets 버튼만 꺼진다. 키 파일은 ./secrets/에 두고
+    # 컨테이너 안의 경로(/app/secrets/...)를 적는다. 웹 서버와 워커가 모두 읽는다.
+    GOOGLE_SHEETS_SPREADSHEET_ID: ${GOOGLE_SHEETS_SPREADSHEET_ID:-}
+    GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-}
+  volumes:
+    - static-files:/app/staticfiles
+    - media-files:/app/media
+    - ./secrets:/app/secrets:ro
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-awesomeschool}
+      POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}
+    # 테스트가 호스트에서 이 DB를 쓴다. 5432를 다른 PostgreSQL이 쓰고 있으면 .env로 바꾼다.
+    # 비밀번호가 알려진 기본값이므로 이 컴퓨터 안에서만 연다.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    # 받은 메일에 신청자의 주소가 있다. 이 컴퓨터 안에서만 연다.
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  init:
+    <<: *app
+    command: ["sh", "docker/init.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    <<: *app
+    command: ["gunicorn", "-c", "docker/gunicorn.conf.py", "config.wsgi:application"]
+    # Redis를 기다리지 않는다. Redis가 멈춰 있어도 접수와 예약은 된다.
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    # 동시 실행 수는 docker/gunicorn.conf.py의 DB 연결 수와 함께 정했다.
+    command: ["celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scheduler:
+    <<: *app
+    # 하나만 실행한다. 여러 개가 돌면 같은 작업이 중복으로 만들어진다.
+    command:
+      - celery
+      - -A
+      - config
+      - beat
+      - --loglevel
+      - INFO
+      - --schedule
+      - /tmp/celerybeat-schedule
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - static-files:/srv/static:ro
+      - media-files:/srv/media:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  static-files:
+  media-files:

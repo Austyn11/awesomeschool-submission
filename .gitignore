@@ -1,6 +1,7 @@
 # 비밀값과 개인 설정
 .env
 *.sa.json
+secrets/
 .claude/settings.local.json
 
 # 파이썬

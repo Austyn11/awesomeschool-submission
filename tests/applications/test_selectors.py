@@ -1,0 +1,148 @@
+from datetime import date
+
+import pytest
+
+from applications.models import Application
+from applications.selectors import ORDERING_CHOICES, get_application, list_applications
+from applications.services import delete_application
+from common.errors import ValidationFailed
+from tests.factories import make_application, make_course
+
+pytestmark = pytest.mark.django_db
+
+
+def ids(filters=None):
+    return [application.pk for application in list_applications(filters)]
+
+
+def errors_of(filters):
+    with pytest.raises(ValidationFailed) as caught:
+        list_applications(filters)
+    return caught.value.errors
+
+
+def test_list_without_filters_returns_all_newest_first(frozen_today):
+    first = make_application()
+    frozen_today.shift(60)
+    second = make_application()
+    third = make_application()
+
+    assert ids() == [third.pk, second.pk, first.pk]
+    assert ids({}) == ids(None)
+
+
+def test_list_filters_by_course_and_status():
+    ai, web = make_course(slug="ai"), make_course(slug="web")
+    ai_received = make_application(course=ai)
+    ai_completed = make_application(course=ai, status="completed")
+    web_completed = make_application(course=web, status="completed")
+
+    assert set(ids({"course": "ai"})) == {ai_received.pk, ai_completed.pk}
+    assert set(ids({"status": "completed"})) == {ai_completed.pk, web_completed.pk}
+    assert ids({"course": "ai", "status": "completed"}) == [ai_completed.pk]
+    assert ids({"course": "no-such-course"}) == []
+
+
+def test_list_contact_date_range_includes_both_ends():
+    made = {
+        day: make_application(contact_date=date(2026, 3, day)).pk for day in (9, 10, 11, 12, 13)
+    }
+
+    as_text = ids({"contact_date_from": "2026-03-10", "contact_date_to": "2026-03-12"})
+    as_dates = ids({"contact_date_from": date(2026, 3, 10), "contact_date_to": date(2026, 3, 12)})
+
+    assert set(as_text) == set(as_dates) == {made[10], made[11], made[12]}
+    assert set(ids({"contact_date_from": "2026-03-12"})) == {made[12], made[13]}
+    assert set(ids({"contact_date_to": "2026-03-09"})) == {made[9]}
+
+
+def test_list_search_matches_name_or_email_case_insensitively():
+    by_name = make_application(name="김민수", email="a@example.com")
+    by_email = make_application(name="이영희", email="minsu.lee@example.com")
+    make_application(name="박철수", email="c@example.com")
+
+    assert ids({"q": "민수"}) == [by_name.pk]
+    assert ids({"q": " MINSU "}) == [by_email.pk]
+    assert ids({"q": "없는사람"}) == []
+
+
+def test_list_ordering_breaks_ties_by_id():
+    same_day = [make_application(contact_date=date(2026, 3, 12)).pk for _ in range(3)]
+    earlier = make_application(contact_date=date(2026, 3, 11)).pk
+
+    assert ids({"ordering": "contact_date"}) == [earlier, *same_day]
+    assert ids({"ordering": "-contact_date"}) == [*reversed(same_day), earlier]
+    # 접수 시각이 모두 같다(시각을 고정했다). 번호가 순서를 정한다.
+    assert ids({"ordering": "created_at"}) == [*same_day, earlier]
+    assert ids({"ordering": "-created_at"}) == [earlier, *reversed(same_day)]
+    assert ORDERING_CHOICES == ("-created_at", "created_at", "contact_date", "-contact_date")
+
+
+def test_list_rejects_unknown_ordering_mail_and_status():
+    assert errors_of({"ordering": "name"}) == {"ordering": ["지원하지 않는 정렬입니다."]}
+    assert errors_of({"mail": "sent"}) == {"mail": ["지원하지 않는 안내 조건입니다."]}
+    assert errors_of({"status": "canceled"}) == {"status": ["지원하지 않는 상태입니다."]}
+    assert set(errors_of({"ordering": "x", "mail": "y", "status": "z"})) == {
+        "ordering",
+        "mail",
+        "status",
+    }
+
+
+def test_list_rejects_malformed_dates():
+    message = ["날짜 형식이 올바르지 않습니다."]
+    assert errors_of({"contact_date_from": "2026-13-40"}) == {"contact_date_from": message}
+    assert errors_of({"contact_date_to": "내일"}) == {"contact_date_to": message}
+
+
+def test_list_ignores_blank_and_unknown_keys():
+    made = make_application()
+    filters = {
+        "q": "",
+        "course": "",
+        "status": None,
+        "mail": "",
+        "ordering": "",
+        "contact_date_from": "",
+        "page": "3",
+        "x": "y",
+    }
+    assert ids(filters) == [made.pk]
+
+
+def test_list_accepts_query_dict(rf):
+    ai = make_course(slug="ai")
+    made = make_application(course=ai)
+    make_application()
+
+    request = rf.get("/manage/", {"course": "ai", "page": "1"})
+
+    assert ids(request.GET) == [made.pk]
+
+
+def test_list_joins_course_without_extra_queries(django_assert_num_queries):
+    make_application(course=make_course(title="인공지능 기초"))
+    make_application()
+
+    with django_assert_num_queries(1):
+        titles = [application.course.title for application in list_applications()]
+
+    assert "인공지능 기초" in titles
+
+
+def test_get_application_returns_annotated_row(django_assert_num_queries):
+    made = make_application(contact_date=date(2026, 3, 9))
+
+    with django_assert_num_queries(1):
+        application = get_application(made.pk)
+        assert application.course.title
+        assert application.notice_state_value == "missed"
+        assert application.notice_error_kind == ""
+
+
+def test_data01_get_application_of_deleted_id_raises_does_not_exist(staff):
+    made = make_application()
+    delete_application(application_id=made.pk, actor=staff)
+
+    with pytest.raises(Application.DoesNotExist):
+        get_application(made.pk)

@@ -1,0 +1,23 @@
+[importlinter]
+root_packages =
+    demo
+    portal
+    backoffice
+    exports
+    applications
+    courses
+    notifications
+    accounts
+    common
+
+[importlinter:contract:layers]
+name = 앱은 아래층만 가져온다
+type = layers
+layers =
+    demo
+    portal | backoffice
+    exports
+    applications
+    courses | notifications
+    accounts
+    common

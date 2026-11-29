@@ -1,0 +1,17 @@
+{% load static %}<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# api.js가 이 값을 읽어 API 요청에 붙인다. 값을 그리면 CSRF 쿠키도 함께 내려간다. #}
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}교육 신청{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'shared/base.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block content %}{% endblock %}
+  <script src="{% static 'shared/api.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

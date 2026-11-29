@@ -1,6 +1,10 @@
-.PHONY: setup-dev up down logs test lint format scope-check harness-check check shell
+.PHONY: setup-dev up down logs db migrate test lint format scope-check harness-check check shell
 
 # 사람, AI, CI가 같은 명령을 쓴다.
+
+# .env가 있으면 그 값을 명령에 넘긴다(예: 5432를 다른 PostgreSQL이 쓰고 있을 때의 POSTGRES_PORT).
+-include .env
+export
 
 setup-dev: ## 개발 도구를 설치하고 커밋 전 훅을 켠다. 작업 폴더마다 한 번
 	uv sync
@@ -15,7 +19,13 @@ down: ## 컨테이너를 내린다
 logs: ## 로그를 본다
 	docker compose logs -f --tail 100
 
-test: ## 테스트. PostgreSQL이 필요하다(docker compose up -d db). 예: make test TEST_ARGS=tests/portal
+db: ## 테스트가 쓰는 PostgreSQL만 띄운다
+	docker compose up -d --wait db
+
+migrate: ## 마이그레이션을 적용한다
+	uv run python manage.py migrate
+
+test: ## 테스트. PostgreSQL이 필요하다(make db). 예: make test TEST_ARGS=tests/portal
 	uv run pytest -q $(TEST_ARGS)
 
 lint: ## 코드 검사와 형식 검사

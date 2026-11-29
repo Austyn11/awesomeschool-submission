@@ -1,0 +1,48 @@
+[project]
+name = "awesomeschool"
+version = "0.1.0"
+description = "교육 소개, 신청 접수, 신청 관리"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "django>=5.2,<5.3",
+    "djangorestframework",
+    "drf-spectacular",
+    "psycopg[binary]",
+    "celery",
+    "redis",
+    # kombu의 Redis 전송이 가져오는데 kombu가 의존성으로 적지 않았다.
+    # 개발 도구에 딸려 와서 테스트에서는 드러나지 않고, 운영 이미지에서만 빠진다.
+    "packaging",
+    "gunicorn",
+    "gspread",
+    "google-auth",
+    "pillow",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+    "time-machine",
+    "ruff",
+    "import-linter",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+# 문서 안의 코드 조각은 형식을 맞추지 않는다.
+extend-exclude = ["*/migrations/*", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ"]
+# 한글은 폭을 2로 세어 문구가 든 줄이 100을 넘는다. 줄 길이는 형식 도구가 맞춘다.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+pythonpath = ["."]
