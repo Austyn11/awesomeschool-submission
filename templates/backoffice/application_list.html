@@ -1,5 +1,77 @@
 {% extends "backoffice/base.html" %}
+{% load static %}
 {% block title %}신청 목록 · 신청 관리{% endblock %}
 {% block page %}
 <h1>신청 목록</h1>
+
+{# 검색, 필터, 정렬은 쿼리 문자열로 처리하는 일반 페이지 이동이다. #}
+<form method="get" action="{% url 'backoffice:application-list' %}" class="bo-panel bo-filters">
+  <div>
+    <label for="filter-q">검색</label>
+    <input type="search" id="filter-q" name="q" value="{{ filters.q }}" placeholder="이름, 이메일">
+  </div>
+  <div>
+    <label for="filter-course">교육</label>
+    <select id="filter-course" name="course">
+      <option value="">전체</option>
+      {% for course in courses %}
+      <option value="{{ course.slug }}" {% if course.slug == filters.course %}selected{% endif %}>{{ course.title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="filter-status">상태</label>
+    <select id="filter-status" name="status">
+      <option value="">전체</option>
+      {% for value, label in status_choices %}
+      <option value="{{ value }}" {% if value == filters.status %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% for message in errors.status %}<p class="field-error">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    <label for="filter-from">연락 가능 날짜(부터)</label>
+    <input type="date" id="filter-from" name="contact_date_from" value="{{ filters.contact_date_from }}">
+    {% for message in errors.contact_date_from %}<p class="field-error">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    <label for="filter-to">연락 가능 날짜(까지)</label>
+    <input type="date" id="filter-to" name="contact_date_to" value="{{ filters.contact_date_to }}">
+    {% for message in errors.contact_date_to %}<p class="field-error">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    <label for="filter-mail">안내</label>
+    <select id="filter-mail" name="mail">
+      <option value="">전체</option>
+      {% for value, label in mail_choices %}
+      <option value="{{ value }}" {% if value == filters.mail %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% for message in errors.mail %}<p class="field-error">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    <label for="filter-ordering">정렬</label>
+    <select id="filter-ordering" name="ordering">
+      {% for value, label in ordering_choices %}
+      <option value="{{ value }}" {% if value == ordering %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% for message in errors.ordering %}<p class="field-error">{{ message }}</p>{% endfor %}
+  </div>
+  <div class="bo-filters__actions">
+    <button type="submit" class="button button--primary">조회</button>
+    <a class="button" href="{% url 'backoffice:application-list' %}">초기화</a>
+  </div>
+</form>
+
+{# 내보내기 영역. 내보내기 갈래의 조각이고, 자기 스크립트와 스타일을 스스로 싣는다. #}
+{% include "exports/_panel.html" %}
+
+<p id="list-message" class="bo-message" role="status" aria-live="polite" hidden></p>
+
+{# 목록 영역. 데이터를 바꾼 뒤에는 서버가 그린 조각을 다시 받아 이 안을 교체한다. #}
+<section id="application-list" aria-label="신청 목록" data-bulk-url="{% url 'api-manage-application-bulk-notice' %}">
+  {% include "backoffice/_application_list.html" %}
+</section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'backoffice/application-list.js' %}"></script>{% endblock %}
