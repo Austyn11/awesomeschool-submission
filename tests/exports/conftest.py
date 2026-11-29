@@ -38,3 +38,13 @@ def fake_sheets(monkeypatch):
     client = sheets.FakeSheetsClient()
     monkeypatch.setattr(sheets, "get_client", lambda: client)
     return client
+
+
+@pytest.fixture(autouse=True)
+def no_real_google(monkeypatch):
+    """어떤 테스트도 Google에 연결하지 못한다."""
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("테스트에서 Google에 연결하려 했습니다.")
+
+    monkeypatch.setattr(sheets, "connect", refuse)
