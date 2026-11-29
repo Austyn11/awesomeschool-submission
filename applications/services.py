@@ -8,7 +8,9 @@
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import date
+from typing import Any
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -16,9 +18,12 @@ from django.utils import timezone
 from common.errors import NON_FIELD, ValidationFailed
 from courses.models import Course
 
-from .models import Application, ContactNotice
+from .models import Application, ApplicationStatusLog, ContactNotice
 
 logger = logging.getLogger(__name__)
+
+# 담당자가 고칠 수 있는 항목. 신청한 교육과 동의 시각은 바꿀 수 없다.
+EDITABLE_FIELDS = ("name", "email", "address", "contact_date", "status")
 
 UNIQUE_COURSE_EMAIL = "applications_application_unique_course_email"
 
@@ -91,6 +96,80 @@ def create_application(
         _sync_contact_notice(application)
 
     logger.info("application created id=%s", application.pk)
+    return application
+
+
+def update_application(
+    *,
+    application_id: int,
+    actor,
+    changes: Mapping[str, Any],
+    note: str = "",
+) -> Application:
+    """신청의 내용과 상태를 고친다(docs/spec.md 5절 "수정과 상태 변경").
+
+    바뀐 항목만 검사한다. 그래서 연락 가능 날짜가 이미 지난 신청도 주소나 상태를 고칠 수
+    있다. 지금과 같은 상태가 실려 오면 이력을 만들지 않고 거부하지도 않는다.
+
+    신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
+    어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
+    """
+    unknown = set(changes) - set(EDITABLE_FIELDS)
+    if unknown:
+        raise ValueError(f"고칠 수 없는 항목입니다: {sorted(unknown)}")
+
+    today = timezone.localdate()
+
+    with transaction.atomic():
+        application = Application.objects.select_for_update().get(pk=application_id)
+
+        values = dict(changes)
+        if "email" in values:
+            values["email"] = _normalize_email(values["email"])
+        changed = {
+            field: value for field, value in values.items() if getattr(application, field) != value
+        }
+
+        errors: dict[str, list[str]] = {}
+        if "email" in changed:
+            duplicates = Application.objects.filter(
+                course_id=application.course_id, email=changed["email"]
+            ).exclude(pk=application.pk)
+            if duplicates.exists():
+                errors["email"] = [MSG_DUPLICATE_EMAIL]
+        if "contact_date" in changed and changed["contact_date"] <= today:
+            errors["contact_date"] = [MSG_CONTACT_DATE_TOO_EARLY]
+        if errors:
+            raise ValidationFailed(errors)
+
+        if "status" in changed:
+            ApplicationStatusLog.objects.create(
+                application=application,
+                from_status=application.status,
+                to_status=changed["status"],
+                changed_by=actor,
+                note=note,
+            )
+
+        if changed:
+            for field, value in changed.items():
+                setattr(application, field, value)
+            try:
+                with transaction.atomic():
+                    application.save(update_fields=[*changed, "updated_at"])
+            except IntegrityError as exc:
+                if _is_duplicate_email_error(exc):
+                    raise ValidationFailed({"email": [MSG_DUPLICATE_EMAIL]}) from None
+                raise
+
+        _sync_contact_notice(application)
+
+    logger.info(
+        "application updated id=%s by=%s fields=%s",
+        application.pk,
+        actor.pk,
+        ",".join(sorted(changed)),
+    )
     return application
 
 
