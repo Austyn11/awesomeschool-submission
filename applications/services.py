@@ -173,6 +173,19 @@ def update_application(
     return application
 
 
+def delete_application(*, application_id: int, actor) -> None:
+    """신청을 실제로 지운다(docs/spec.md 5절 "삭제"). 삭제는 이 함수만 한다.
+
+    상태 이력과 안내 기록(대기 중인 예약 포함)이 함께 지워진다. 되돌릴 수 없다.
+    누가 어떤 번호를 지웠는지만 로그에 남긴다.
+    """
+    with transaction.atomic():
+        application = Application.objects.select_for_update().get(pk=application_id)
+        application.delete()
+
+    logger.info("application deleted id=%s by=%s", application_id, actor.pk)
+
+
 def _sync_contact_notice(application: Application) -> None:
     """자동 안내의 예약을 신청의 지금 값에 맞춘다(docs/spec.md 8절).
 
