@@ -1,0 +1,63 @@
+import pytest
+
+from common.api import exception_handler
+
+pytestmark = pytest.mark.urls("tests.common.urls")
+
+
+def test_validation_failed_becomes_400_with_field_errors(client):
+    response = client.get("/validation-failed/")
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"email": ["x"]}}
+
+
+def test_serializer_error_has_same_shape_as_validation_failed(client):
+    response = client.get("/serializer/", {"email": "not-an-email"})
+    assert response.status_code == 400
+    body = response.json()
+    assert list(body) == ["errors"]
+    assert list(body["errors"]) == ["email"]
+    assert isinstance(body["errors"]["email"][0], str)
+
+
+def test_list_validation_error_goes_under_non_field_errors(client):
+    response = client.get("/list-error/")
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"non_field_errors": ["x"]}}
+
+
+def test_conflict_becomes_409_with_code_message_and_extra(client):
+    response = client.get("/conflict/")
+    assert response.status_code == 409
+    assert response.json() == {"code": "export_in_progress", "message": "m", "job_id": 7}
+
+
+def test_model_does_not_exist_becomes_404(client):
+    response = client.get("/missing/")
+    assert response.status_code == 404
+    assert response.json() == {"code": "not_found", "message": "요청한 데이터를 찾을 수 없습니다."}
+
+
+def test_anonymous_request_to_protected_view_is_403(client):
+    response = client.get("/protected/")
+    assert response.status_code == 403
+    assert response.json()["code"] == "forbidden"
+    assert response.json()["message"]
+
+
+def test_throttled_becomes_429(client):
+    response = client.get("/throttled/")
+    assert response.status_code == 429
+    assert response.json()["code"] == "throttled"
+    assert response["Retry-After"] == "30"
+
+
+def test_other_api_errors_keep_their_status_with_code_and_message(client):
+    response = client.get("/not-allowed/")
+    assert response.status_code == 405
+    assert set(response.json()) == {"code", "message"}
+    assert response.json()["code"] == "method_not_allowed"
+
+
+def test_unknown_exception_is_not_swallowed():
+    assert exception_handler(RuntimeError("boom"), {}) is None
