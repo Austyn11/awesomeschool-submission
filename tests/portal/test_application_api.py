@@ -130,7 +130,13 @@ def test_application_create_reports_format_errors_by_field(client, course):
     assert response.status_code == 400
     errors = response.json()["errors"]
     assert set(errors) == {"name", "email", "address", "consented"}
-    assert all(isinstance(messages[0], str) for messages in errors.values())
+    # 신청자가 화면에서 읽는 문구다.
+    assert errors == {
+        "name": ["이름을 입력해 주세요."],
+        "email": ["이메일 주소의 형식을 확인해 주세요."],
+        "address": ["주소는 255자까지 쓸 수 있습니다."],
+        "consented": ["개인정보 수집·이용에 동의해 주세요."],
+    }
     assert not Application.objects.exists()
 
 

@@ -385,6 +385,8 @@
 
 .course__apply {
   min-width: 0;
+  /* 한 열일 때 입력란이 화면 폭만큼 길어지지 않게 한다. */
+  max-width: 34rem;
   /* 위쪽의 "신청 폼으로 가기"로 왔을 때 카드가 화면 끝에 붙지 않게 한다. */
   scroll-margin-top: var(--space-4);
 }
@@ -408,7 +410,7 @@
 
 .apply-card__lead {
   color: var(--color-muted);
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-4);
 }
 
 .apply-card__last {
@@ -423,7 +425,7 @@
 
 @media (min-width: 30rem) {
   .apply-card {
-    padding: var(--space-8) var(--space-6);
+    padding: var(--space-6);
   }
 }
 
@@ -440,6 +442,7 @@
   }
 
   .course__apply {
+    max-width: none;
     position: sticky;
     top: var(--space-6);
     /* 카드가 화면보다 길면 카드 안에서 스크롤한다. 아래가 잘리지 않는다. */
@@ -458,13 +461,17 @@
 /* 신청 폼. 입력란과 버튼은 손가락으로 누르기에 충분한 높이(44px 이상)다. */
 
 .application-form .field {
+  margin-bottom: var(--space-4);
+}
+
+.application-form .field--consent {
   margin-bottom: var(--space-6);
 }
 
 .application-form input[type="text"],
 .application-form input[type="email"],
 .application-form input[type="date"] {
-  min-height: 3rem;
+  height: 2.75rem;
   /* iOS가 입력란에 초점을 둘 때 화면을 확대하지 않게 16px 이상으로 둔다. */
   font-size: 1rem;
 }
