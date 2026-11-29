@@ -164,3 +164,73 @@ class ApplicationPageSerializer(serializers.Serializer):
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = ApplicationSerializer(many=True)
+
+
+# 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜, 한도)은 서비스가 본다.
+
+MSG_UNKNOWN_FIELD = "고칠 수 없는 항목입니다."
+MSG_BAD_APPLICATION_IDS = "신청 번호의 목록을 넣어 주세요."
+# 본문의 크기 제한이다. 한 번에 요청할 수 있는 건수(업무 한도)는 서비스가 본다.
+MAX_APPLICATION_IDS = 1000
+
+
+class ApplicationUpdateSerializer(serializers.Serializer):
+    """수정의 본문. 온 것만 고친다. 신청한 교육은 바꿀 수 없다."""
+
+    name = serializers.CharField(required=False, max_length=100)
+    email = serializers.EmailField(required=False, max_length=254)
+    address = serializers.CharField(required=False, max_length=255)
+    contact_date = serializers.DateField(required=False)
+    status = serializers.ChoiceField(required=False, choices=Application.Status.choices)
+    note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=500,
+        help_text="상태 변경의 메모. 상태가 바뀔 때만 이력에 남는다",
+    )
+
+    def validate(self, attrs):
+        # 모르는 이름을 조용히 무시하지 않는다. course를 바꾸려는 요청이 성공한 것처럼
+        # 보이면 안 된다.
+        unknown = set(self.initial_data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError(
+                {name: [MSG_UNKNOWN_FIELD] for name in sorted(unknown)}
+            )
+        return attrs
+
+
+class NoticeRequestSerializer(serializers.Serializer):
+    confirm_resend = serializers.BooleanField(
+        required=False, default=False, help_text="이미 보낸 신청에 다시 보내려면 참"
+    )
+
+
+class NoticeStateSerializer(serializers.Serializer):
+    """수동 발송을 요청한 뒤의 안내의 값. 화면이 그 행의 "안내" 칸을 바로 고칠 수 있다."""
+
+    notice_state = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
+    notice_label = serializers.CharField(allow_blank=True)
+
+
+class ApplicationIdsField(serializers.ListField):
+    """신청 번호의 목록. 항목의 오류도 다른 400과 같이 문구의 목록 하나로 답한다."""
+
+    child = serializers.IntegerField(min_value=1)
+
+    def run_child_validation(self, data):
+        try:
+            return super().run_child_validation(data)
+        except serializers.ValidationError:
+            raise serializers.ValidationError([MSG_BAD_APPLICATION_IDS]) from None
+
+
+class BulkNoticeRequestSerializer(serializers.Serializer):
+    application_ids = ApplicationIdsField(allow_empty=False, max_length=MAX_APPLICATION_IDS)
+
+
+class BulkNoticeResultSerializer(serializers.Serializer):
+    requested = serializers.IntegerField(help_text="요청한 수")
+    skipped = serializers.IntegerField(
+        help_text="건너뛴 수(미발송이나 실패가 아닌 신청, 없는 번호)"
+    )

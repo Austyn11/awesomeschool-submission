@@ -382,3 +382,319 @@ def test_data01_detail_api_of_deleted_application_is_404(staff_client, staff):
 
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
+
+
+# 수정
+
+
+def patch(client, application_id, body):
+    return client.patch(detail(application_id), body, content_type="application/json")
+
+
+def post(client, url, body=None):
+    return client.post(url, body or {}, content_type="application/json")
+
+
+def test_patch_updates_fields_and_returns_detail(staff_client):
+    application = make_application(contact_date=date(2026, 3, 20))
+
+    response = patch(
+        staff_client,
+        application.pk,
+        {
+            "name": "새 이름",
+            "email": "New@Example.com",
+            "address": "부산시 어딘가",
+            "contact_date": "2026-03-25",
+            # 지금과 같은 상태가 함께 실려 와도 거부하지 않고 이력도 만들지 않는다.
+            "status": "received",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == ROW_KEYS | {"status_logs", "contact_notices"}
+    assert body["name"] == "새 이름"
+    assert body["email"] == "new@example.com"
+    assert body["address"] == "부산시 어딘가"
+    assert body["contact_date"] == "2026-03-25"
+    assert body["status_logs"] == []
+    # 응답은 고친 뒤의 값이다. 예약이 새 날짜로 옮겨졌다.
+    assert body["notice_state"] == "scheduled"
+
+    saved = selectors.get_application(application.pk)
+    assert (saved.name, saved.email, saved.contact_date) == (
+        "새 이름",
+        "new@example.com",
+        date(2026, 3, 25),
+    )
+
+
+def test_patch_status_creates_log_with_actor_and_note(staff_client, staff):
+    application = make_application()
+
+    response = patch(staff_client, application.pk, {"status": "completed", "note": "교육 수료"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["status_label"] == "완료"
+    assert len(body["status_logs"]) == 1
+    log = body["status_logs"][0]
+    assert (log["from_status"], log["to_status"]) == ("received", "completed")
+    assert log["changed_by"] == staff.name
+    assert log["note"] == "교육 수료"
+    saved_log = selectors.status_logs_of(selectors.get_application(application.pk)).get()
+    assert saved_log.changed_by == staff
+
+
+@pytest.mark.parametrize("field", ["course", "consented_at", "id", "created_at"])
+def test_patch_rejects_unknown_field_such_as_course(staff_client, field):
+    application = make_application(name="원래 이름")
+
+    response = patch(staff_client, application.pk, {field: "other-course", "name": "새 이름"})
+
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == [field]
+    assert selectors.get_application(application.pk).name == "원래 이름"
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("name", ""),
+        ("name", "가" * 101),
+        ("email", "not-an-email"),
+        ("address", "가" * 256),
+        ("contact_date", "내일"),
+        ("status", "canceled"),
+        ("note", "가" * 501),
+    ],
+)
+def test_patch_rejects_bad_format_on_that_field(staff_client, field, value):
+    application = make_application()
+
+    response = patch(staff_client, application.pk, {field: value})
+
+    assert response.status_code == 400
+    errors = response.json()["errors"]
+    assert list(errors) == [field]
+    assert all(isinstance(message, str) for message in errors[field])
+
+
+def test_patch_reports_service_errors_by_field(staff_client):
+    course = make_course()
+    make_application(course=course, email="taken@example.com")
+    application = make_application(course=course, email="mine@example.com")
+
+    response = patch(staff_client, application.pk, {"email": "Taken@example.com"})
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"email": [services.MSG_DUPLICATE_EMAIL]}}
+
+    # 오늘과 과거의 날짜는 받지 않는다.
+    response = patch(staff_client, application.pk, {"contact_date": "2026-03-10"})
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"contact_date": [services.MSG_CONTACT_DATE_TOO_EARLY]}}
+
+    assert selectors.get_application(application.pk).email == "mine@example.com"
+
+
+# 삭제
+
+
+def test_data01_delete_returns_204_and_removes_row(staff_client, staff):
+    from applications.models import ApplicationStatusLog, ContactNotice
+
+    application = make_application()
+    make_notice(application)
+    services.update_application(
+        application_id=application.pk, actor=staff, changes={"status": "reviewing"}
+    )
+    other = make_application()
+
+    response = staff_client.delete(detail(application.pk))
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert ids(staff_client.get(API)) == [other.pk]
+    assert not ApplicationStatusLog.objects.filter(application_id=application.pk).exists()
+    assert not ContactNotice.objects.filter(application_id=application.pk).exists()
+
+
+def test_data01_deleted_number_is_404_for_get_patch_delete_notice(staff_client):
+    application = make_application(contact_date=YESTERDAY)
+    assert staff_client.delete(detail(application.pk)).status_code == 204
+
+    responses = [
+        staff_client.get(detail(application.pk)),
+        patch(staff_client, application.pk, {"name": "새 이름"}),
+        staff_client.delete(detail(application.pk)),
+        post(staff_client, notice(application.pk)),
+    ]
+
+    for response in responses:
+        assert response.status_code == 404
+        assert response.json()["code"] == "not_found"
+    # 여러 건 발송은 없는 번호를 건너뛴다.
+    response = post(staff_client, BULK_NOTICE, {"application_ids": [application.pk]})
+    assert response.json() == {"requested": 0, "skipped": 1}
+
+
+# 수동 발송
+
+
+def test_mail07_notice_request_returns_202_and_records_actor(staff_client, staff):
+    application = make_application(contact_date=YESTERDAY, status="completed")
+
+    response = post(staff_client, notice(application.pk))
+
+    assert response.status_code == 202
+    assert response.json() == {"notice_state": "due_today", "notice_label": "오늘 발송 예정"}
+    record = selectors.contact_notices_of(application).get()
+    assert (record.kind, record.status, record.requested_by) == ("manual", "pending", staff)
+    # 메일이 나가도, 요청해도 신청의 상태는 바뀌지 않는다.
+    assert selectors.get_application(application.pk).status == "completed"
+
+
+def test_mail07_notice_request_conflicts_are_409_with_code(staff_client, staff):
+    course = make_course()
+
+    pending = make_application(course=course, contact_date=TODAY)
+    assert post(staff_client, notice(pending.pk)).status_code == 202
+
+    sent = make_application(course=course, contact_date=TODAY)
+    make_notice(sent, status="sent")
+
+    limited = make_application(course=course, contact_date=TODAY)
+    for _ in range(3):
+        make_notice(limited, kind="manual", status="failed", requested_by=staff)
+
+    cases = [
+        (pending, {}, "notice_pending"),
+        (sent, {}, "notice_already_sent"),
+        (sent, {"confirm_resend": False}, "notice_already_sent"),
+        (limited, {}, "notice_limit"),
+    ]
+    for application, body, code in cases:
+        before = selectors.contact_notices_of(application).count()
+        response = post(staff_client, notice(application.pk), body)
+        assert response.status_code == 409, code
+        assert response.json()["code"] == code
+        assert response.json()["message"]
+        assert selectors.contact_notices_of(application).count() == before
+
+
+def test_mail07_confirm_resend_passes_already_sent(staff_client, staff):
+    application = make_application(contact_date=TODAY)
+    make_notice(application, status="sent")
+
+    response = post(staff_client, notice(application.pk), {"confirm_resend": True})
+
+    assert response.status_code == 202
+    newest = selectors.contact_notices_of(application).first()
+    assert (newest.kind, newest.status, newest.requested_by) == ("manual", "pending", staff)
+
+
+def test_notice_request_rejects_non_boolean_confirm(staff_client):
+    application = make_application(contact_date=TODAY)
+
+    response = post(staff_client, notice(application.pk), {"confirm_resend": "글쎄"})
+
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["confirm_resend"]
+    assert not selectors.contact_notices_of(application).exists()
+
+
+def test_mail07_bulk_notice_returns_requested_and_skipped(staff_client, staff):
+    course = make_course()
+    missed = make_application(course=course, contact_date=YESTERDAY)
+    failed = make_application(course=course, contact_date=TODAY)
+    make_notice(failed, status="failed", error_kind="TimeoutError")
+    sent = make_application(course=course, contact_date=TODAY)
+    make_notice(sent, status="sent")
+    scheduled = make_application(course=course, contact_date=date(2026, 3, 20))
+    make_notice(scheduled)
+
+    response = post(
+        staff_client,
+        BULK_NOTICE,
+        {"application_ids": [missed.pk, failed.pk, sent.pk, scheduled.pk, 999_999]},
+    )
+
+    assert response.status_code == 202
+    assert response.json() == {"requested": 2, "skipped": 3}
+    for application in (missed, failed):
+        newest = selectors.contact_notices_of(application).first()
+        assert (newest.kind, newest.status, newest.requested_by) == ("manual", "pending", staff)
+    for application in (sent, scheduled):
+        assert not selectors.contact_notices_of(application).filter(kind="manual").exists()
+
+
+def test_mail07_bulk_notice_over_limit_is_400_on_application_ids(staff_client):
+    application = make_application(contact_date=YESTERDAY)
+
+    # 100건의 업무 한도는 서비스가 본다.
+    response = post(
+        staff_client, BULK_NOTICE, {"application_ids": [application.pk, *range(900_000, 900_100)]}
+    )
+    assert response.status_code == 400
+    assert response.json() == {
+        "errors": {"application_ids": [services.MSG_BULK_LIMIT.format(limit=100)]}
+    }
+
+    # 본문의 크기는 시리얼라이저가 제한한다.
+    response = post(staff_client, BULK_NOTICE, {"application_ids": list(range(1, 1002))})
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["application_ids"]
+
+    assert not selectors.contact_notices_of(application).exists()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"application_ids": []},
+        {},
+        {"application_ids": ["abc"]},
+        {"application_ids": [1, None]},
+        {"application_ids": [0]},
+        {"application_ids": "1,2"},
+        {"application_ids": {"1": 2}},
+    ],
+)
+def test_bulk_notice_rejects_empty_or_non_integer_ids(staff_client, body):
+    response = post(staff_client, BULK_NOTICE, body)
+
+    assert response.status_code == 400
+    errors = response.json()["errors"]
+    assert list(errors) == ["application_ids"]
+    # 다른 400과 같은 모양이다. 입력란 이름별 문구의 목록.
+    assert errors["application_ids"]
+    assert all(isinstance(message, str) for message in errors["application_ids"])
+
+
+# CSRF
+
+
+def test_write_api_requires_csrf_token(staff):
+    from django.test import Client
+
+    application = make_application(name="원래 이름")
+    client = Client(enforce_csrf_checks=True)
+    client.get("/manage/login/")
+    token = client.cookies["csrftoken"].value
+    client.force_login(staff)
+
+    response = patch(client, application.pk, {"name": "새 이름"})
+    assert response.status_code == 403
+    assert response.json()["code"] == "forbidden"
+    assert selectors.get_application(application.pk).name == "원래 이름"
+
+    response = client.patch(
+        detail(application.pk),
+        {"name": "새 이름"},
+        content_type="application/json",
+        headers={"X-CSRFToken": token},
+    )
+    assert response.status_code == 200
+    assert selectors.get_application(application.pk).name == "새 이름"
