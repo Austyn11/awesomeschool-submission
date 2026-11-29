@@ -30,8 +30,8 @@
 | DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, C 갈래 |
 | EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | D 갈래 |
 | EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다 | D 갈래 |
-| EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다 | `test_export_job_model`, D 갈래 |
-| EXPORT-04 | Sheets는 5,000행을 넘으면 쓰지 않는다. 요청을 받을 때와 실행할 때 확인한다 | D 갈래 |
+| EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다. 멈춘 채 남은 기록은 다음 요청이 실패로 바꾼다 | `test_export_job_model`, D 갈래 |
+| EXPORT-04 | Sheets는 5,000행을 넘으면 쓰지 않는다. Google을 부르기 전에 확인한다 | D 갈래 |
 | EXPORT-05 | Sheets 설정이 없으면 요청을 거절하고, 나머지 기능은 동작한다 | D 갈래 |
 | OPS-01 | 정기 작업의 실행이 기록되고, 마지막 성공 기록이 오래되면 이상으로 본다. 기록에 개인정보가 없다 | 통합 |
 | OPS-02 | 스케줄에 적힌 작업 이름마다 등록된 작업이 있다 | `test_schedule` |

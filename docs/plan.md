@@ -37,7 +37,7 @@
 |---|---|
 | 언어, 프레임워크 | Python 3.13, Django 5.2 LTS, Django REST Framework, drf-spectacular |
 | DB | PostgreSQL 17 |
-| 작업 큐 | Celery, Redis |
+| 작업 큐 | Celery, Redis. 안내 메일의 발송에 쓴다. Sheets 내보내기는 요청 안에서 실행한다 |
 | 웹 서버 | Nginx, Gunicorn(스레드 방식 워커) |
 | 화면 | Django 템플릿, 순수 JavaScript, CSS |
 | 외부 연동 | gspread, google-auth |
@@ -135,8 +135,8 @@ notifications/
   mail.py              메일 한 통을 보내는 함수 (C)
 exports/
   models.py            ExportJob
-  services.py, sheets.py, csv.py, tasks.py, api.py, serializers.py, urls.py   (D)
-  management/commands/ 멈춘 내보내기 처리의 관리 명령 (D)
+  services.py, sheets.py, csv.py, api.py, serializers.py, urls.py   (D)
+  templatetags/        내보내기 조각의 템플릿 태그 (D)
 portal/                포털의 화면 (A)
 backoffice/            관리자 화면 (B)
 demo/management/commands/seed_demo.py, demo/images/   (E)
@@ -160,7 +160,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일) 고유. 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
 | ContactNotice | 신청, 기준 날짜, 구분(자동/수동), 요청한 담당자(수동만), 상태(대기/발송 완료/실패/취소), 시도 횟수, 생성 시각, 마지막 시도 시각, 발송 시각, 오류 종류 | 자동은 (신청, 기준 날짜) 고유. 대기 중인 수동은 신청마다 하나(부분 고유). 수동이면 요청자가 있고 자동이면 없다(검사 제약). 수동의 기준 날짜는 요청한 때의 연락 가능 날짜다. 대기 기록만 담는 부분 인덱스. 신청과 함께 지워진다. 받는 주소와 본문은 저장하지 않는다 |
-| ExportJob | 요청자, 필터 조건, 스프레드시트 ID, 상태(대기/실행중/완료/실패), 내보낸 행 수, 결과 주소, 오류 종류, 생성·시작·완료 시각 | 대기나 실행중인 작업은 스프레드시트마다 하나(부분 고유 제약) |
+| ExportJob | 요청자, 필터 조건, 스프레드시트 ID, 상태(대기/실행중/완료/실패), 내보낸 행 수, 결과 주소, 오류 종류, 생성·시작·완료 시각 | 대기나 실행중인 작업은 스프레드시트마다 하나(부분 고유 제약). 내보내기를 요청 안에서 실행하므로 기록은 실행중으로 만들어지고 "대기"는 쓰이지 않는다 |
 
 - 담당자 계정을 가리키는 외래 키(바꾼 사람, 요청자)는 계정의 삭제를 막는다(PROTECT).
 - 신청에는 삭제 표시가 없다. 삭제는 행을 지우고, 상태 이력과 안내 기록이 함께 지워진다.
@@ -197,7 +197,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=10`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -259,12 +259,12 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 ### D. 내보내기
 
-- **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기 요청과 실행의 서비스, 작업 둘(`run_export`, `fail_stale_jobs`), 관리 명령, API, 내보내기 영역의 템플릿 조각과 스크립트.
+- **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기를 실행하는 서비스, API, 내보내기 영역의 템플릿 조각과 스크립트.
 - **부르는 것**: `list_applications`, `notice_state`.
-- **규칙**: spec 10절, 7절의 오류 표, 9절의 "멈춘 내보내기 처리".
-- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409(EXPORT-03), 5,000행 상한을 요청 때와 실행 때 확인(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 재시도, 멈춘 작업의 처리, 지우기와 쓰기가 한 번의 요청인지.
+- **규칙**: spec 10절, 7절의 오류 표.
+- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409이고 멈춘 기록은 다음 요청이 정리함(EXPORT-03), 5,000행 상한(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 한 번 더 시도, 지우기와 쓰기가 한 번의 요청인지.
 - **실제로 볼 것**: 실제 스프레드시트에 쓰기. 통합 단계에서 기록한다.
-- 끝나면 `tests/exports/pending_tasks.txt`에서 구현한 작업의 이름을 지운다.
+- 내보내기는 요청 안에서 실행한다. Celery 작업과 정기 작업을 만들지 않는다.
 
 ### E. 샘플 데이터
 
@@ -287,7 +287,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 | 순서 | 작업 | 확인 |
 |---|---|---|
-| 1 | 실행 기록: django-celery-results를 넣고 정기 작업 둘만 기록한다. 30일 뒤 정리. 작업은 건수와 예외의 이름만 돌려준다 | 실행하면 기록이 남는지, 결과에 개인정보가 없는지(OPS-01) |
+| 1 | 실행 기록: django-celery-results를 넣고 정기 작업(안내 발송)만 기록한다. 30일 뒤 정리. 작업은 건수와 예외의 이름만 돌려준다 | 실행하면 기록이 남는지, 결과에 개인정보가 없는지(OPS-01) |
 | 2 | 이상 표시: 마지막 성공 기록의 나이로 판단하는 함수와 관리자 화면의 띠 | 30분의 경계, 기록이 생기면 띠가 사라짐(OPS-01) |
 | 3 | 점검 명령: django-health-check를 관리 명령으로 | DB, Redis, 메일 서버를 내렸을 때의 결과 |
 | 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 결과를 `docs/verification.md`에 기록 |

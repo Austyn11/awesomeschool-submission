@@ -29,12 +29,10 @@ PLACEHOLDERS = {
     "exports/services.py": "d",
     "exports/sheets.py": "d",
     "exports/csv.py": "d",
-    "exports/tasks.py": "d",
     "exports/api.py": "d",
     "exports/serializers.py": "d",
     "exports/urls.py": "d",
     "templates/exports/_panel.html": "d",
-    "tests/exports/pending_tasks.txt": "d",
 }
 # 공통 담당만 고치는 파일. 어느 갈래의 것도 아니어야 한다.
 SHARED = [
