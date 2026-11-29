@@ -1,0 +1,227 @@
+"""샘플 데이터 명령(docs/spec.md 11절)."""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+from django.core import mail
+from django.core.management import call_command
+
+from accounts.models import User
+from applications.models import Application, ApplicationStatusLog, ContactNotice, failure_tone_of
+from applications.selectors import contact_notices_due_for_sending, list_applications
+from applications.services import update_application
+from courses.models import Course, CurriculumItem
+from demo.management.commands.seed_demo import SAMPLE_EMAILS, STAFF_EMAILS
+from tests.factories import kst, make_application
+
+pytestmark = pytest.mark.django_db
+
+TODAY = date(2026, 3, 10)
+
+
+def seed(*arguments):
+    call_command("seed_demo", *arguments)
+
+
+def samples():
+    return Application.objects.filter(email__in=SAMPLE_EMAILS)
+
+
+def snapshot():
+    """표마다의 행 수."""
+    return {
+        "users": User.objects.count(),
+        "courses": Course.objects.count(),
+        "curriculum": CurriculumItem.objects.count(),
+        "applications": Application.objects.count(),
+        "notices": ContactNotice.objects.count(),
+        "logs": ApplicationStatusLog.objects.count(),
+    }
+
+
+def test_seed_creates_courses_curriculum_staff_and_applications():
+    seed()
+
+    assert Course.objects.published().count() >= 3
+    for course in Course.objects.all():
+        assert course.curriculum_items.count() >= 3, course.slug
+    assert User.objects.filter(email__in=STAFF_EMAILS, is_active=True).count() == 2
+    assert len(STAFF_EMAILS) == 2
+    assert 18 <= samples().count() <= 24
+    assert samples().count() == len(SAMPLE_EMAILS) == Application.objects.count()
+
+
+def test_seed_attaches_png_image_to_every_course(media_root):
+    seed()
+
+    for course in Course.objects.all():
+        assert course.image.name.endswith(".png"), course.slug
+        stored = Path(media_root) / course.image.name
+        assert stored.read_bytes().startswith(b"\x89PNG"), course.slug
+
+
+def test_seed_has_open_closed_and_unpublished_courses():
+    seed()
+
+    published = list(Course.objects.published())
+    assert any(course.is_open_on(TODAY) for course in published)
+    assert any(not course.is_open_on(TODAY) for course in published)
+    assert Course.objects.filter(is_published=False).exists()
+    # 날짜와 무관하게 언제나 신청할 수 있는 교육이 하나는 있다.
+    assert Course.objects.published().filter(application_deadline__isnull=True).exists()
+
+
+def test_seed_twice_creates_no_duplicates():
+    seed()
+    before = snapshot()
+
+    seed()
+
+    assert snapshot() == before
+
+
+def test_seed_keeps_edited_application_and_changed_password():
+    seed()
+    staff = User.objects.get(email=STAFF_EMAILS[0])
+    staff.set_password("changed-by-staff")
+    staff.save()
+    edited = samples().filter(status="received").order_by("id").first()
+    update_application(
+        application_id=edited.pk,
+        actor=staff,
+        changes={"name": "담당자가 고친 이름", "status": "completed"},
+    )
+    course = Course.objects.order_by("id").first()
+    Course.objects.filter(pk=course.pk).update(title="담당자가 고친 제목")
+    notices_before = list(ContactNotice.objects.order_by("id").values())
+
+    seed()
+
+    staff.refresh_from_db()
+    edited.refresh_from_db()
+    course.refresh_from_db()
+    assert staff.check_password("changed-by-staff")
+    assert (edited.name, edited.status) == ("담당자가 고친 이름", "completed")
+    assert course.title == "담당자가 고친 제목"
+    assert list(ContactNotice.objects.order_by("id").values()) == notices_before
+
+
+def test_seed_covers_all_application_statuses_and_notice_states():
+    seed()
+
+    rows = list(list_applications())
+    assert {row.status for row in rows} == {"received", "reviewing", "completed"}
+    assert {row.notice_state_value for row in rows} == {
+        "sent",
+        "due_today",
+        "scheduled",
+        "failed",
+        "none",
+        "missed",
+    }
+    tones = {
+        failure_tone_of(row.notice_error_kind) for row in rows if row.notice_state_value == "failed"
+    }
+    assert tones == {"address", "error"}
+
+
+def test_seed_shows_both_kinds_of_missed_and_a_manual_notice():
+    seed()
+
+    missed = [row for row in list_applications({"mail": "missed"})]
+    with_pending = [row for row in missed if row.contact_notices.filter(status="pending").exists()]
+    without_reservation = [
+        row for row in missed if not row.contact_notices.filter(status="pending").exists()
+    ]
+    assert with_pending and without_reservation
+    manual = ContactNotice.objects.filter(kind="manual")
+    assert manual.exists()
+    assert all(notice.requested_by.email in STAFF_EMAILS for notice in manual)
+    # 상세 화면에 보여 줄 상태 이력도 있다.
+    assert ApplicationStatusLog.objects.exists()
+
+
+def test_seed_dates_follow_run_day(run_day):
+    run_day.move_to(kst(2026, 7, 1, 9, 30))
+
+    seed()
+
+    today = date(2026, 7, 1)
+    due_today = samples().filter(contact_date=today)
+    assert due_today.exists()
+    assert samples().filter(contact_date__gt=today).exists()
+    assert samples().filter(contact_date__lt=today).exists()
+    assert Course.objects.published().filter(application_deadline__lt=today).exists()
+    assert not Course.objects.filter(application_deadline=date(2026, 3, 10)).exists()
+
+
+def test_seed_reserves_auto_notice_for_todays_applications():
+    seed()
+
+    pending_today = ContactNotice.objects.filter(
+        kind="auto", status="pending", target_date=TODAY, application__contact_date=TODAY
+    )
+    assert pending_today.exists()
+    assert not list(contact_notices_due_for_sending(now=kst(2026, 3, 10, 7, 0)).filter(kind="auto"))
+    due = set(contact_notices_due_for_sending(now=kst(2026, 3, 10, 9, 0)))
+    assert set(pending_today) <= due
+
+
+def test_seed_sends_no_mail_and_enqueues_nothing(queued_tasks):
+    seed()
+    seed("--reset")
+
+    assert mail.outbox == []
+    assert queued_tasks == []
+
+
+def test_seed_without_reset_leaves_stale_samples_alone(run_day):
+    seed()
+    before = list(samples().order_by("id").values())
+
+    # 샘플의 날짜는 실행한 날의 14일 뒤까지다. 그보다 뒤의 날에는 "오늘"인 샘플이 없다.
+    run_day.move_to(kst(2026, 3, 30, 12, 0))
+    seed()
+
+    assert list(samples().order_by("id").values()) == before
+    assert not samples().filter(contact_date=date(2026, 3, 30)).exists()
+
+
+def test_reset_recreates_only_sample_applications(run_day):
+    seed()
+    staff = User.objects.get(email=STAFF_EMAILS[0])
+    staff.set_password("changed-by-staff")
+    staff.save()
+    real = make_application(
+        course=Course.objects.published().first(), email="real.applicant@example.com"
+    )
+    old_ids = set(samples().values_list("id", flat=True))
+    course_rows = list(Course.objects.order_by("id").values())
+    user_ids = set(User.objects.values_list("id", flat=True))
+
+    run_day.move_to(kst(2026, 3, 15, 12, 0))
+    seed("--reset")
+
+    new_ids = set(samples().values_list("id", flat=True))
+    assert new_ids and not (new_ids & old_ids)
+    assert samples().count() == len(SAMPLE_EMAILS)
+    assert not ContactNotice.objects.filter(application_id__in=old_ids).exists()
+    assert samples().filter(contact_date=date(2026, 3, 15)).exists()
+    # 샘플이 아닌 신청, 교육, 계정은 그대로다.
+    real.refresh_from_db()
+    assert real.email == "real.applicant@example.com"
+    assert list(Course.objects.order_by("id").values()) == course_rows
+    assert set(User.objects.values_list("id", flat=True)) == user_ids
+    staff.refresh_from_db()
+    assert staff.check_password("changed-by-staff")
+
+
+def test_reset_on_empty_database_just_seeds():
+    seed("--reset")
+    assert samples().count() == len(SAMPLE_EMAILS)
+
+
+def test_sample_emails_are_fixed_and_unique():
+    assert len(set(SAMPLE_EMAILS)) == len(SAMPLE_EMAILS)
+    assert all(email == email.lower() and email.endswith("@example.com") for email in SAMPLE_EMAILS)
