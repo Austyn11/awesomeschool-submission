@@ -1,0 +1,153 @@
+"""설정 전체. 환경에 따라 달라지는 값은 환경변수로 받는다(.env.example)."""
+
+import os
+import re
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env_str(name: str, default: str = "") -> str:
+    value = os.environ.get(name, "")
+    return value if value != "" else default
+
+
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "")
+    if value == "":
+        return default
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name}은 숫자여야 합니다.") from exc
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes"}
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    return [item.strip() for item in env_str(name, default).split(",") if item.strip()]
+
+
+def database_name_for_tests(base_dir: Path) -> str:
+    """작업 폴더마다 다른 테스트 DB 이름. 여러 갈래가 동시에 테스트를 돌려도 겹치지 않는다."""
+    slug = re.sub(r"[^a-z0-9]+", "_", base_dir.name.lower()).strip("_")
+    return f"test_{slug}"[:63]
+
+
+# 기본값은 로컬 개발과 테스트 전용이다. 운영에서는 반드시 환경변수로 준다.
+SECRET_KEY = env_str("DJANGO_SECRET_KEY", "dev-only-not-for-production")
+DEBUG = env_bool("DJANGO_DEBUG")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "common",
+    "accounts",
+    "courses",
+    "notifications",
+    "applications",
+    "exports",
+    "portal",
+    "backoffice",
+    "demo",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+            ],
+        },
+    },
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": env_str("POSTGRES_DB", "awesomeschool"),
+        "USER": env_str("POSTGRES_USER", "awesomeschool"),
+        "PASSWORD": env_str("POSTGRES_PASSWORD", "awesomeschool"),
+        "HOST": env_str("POSTGRES_HOST", "localhost"),
+        "PORT": env_int("POSTGRES_PORT", 5432),
+        "TEST": {"NAME": database_name_for_tests(BASE_DIR)},
+    }
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LANGUAGE_CODE = "ko-kr"
+TIME_ZONE = "Asia/Seoul"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# 메일. 로컬은 Mailpit, 운영은 SES다. 메일 서버 호출에는 타임아웃을 건다.
+EMAIL_HOST = env_str("EMAIL_HOST", "localhost")
+EMAIL_PORT = env_int("EMAIL_PORT", 1025)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "no-reply@example.com")
+
+# Celery. 큐에는 지금 보낼 것만 들어간다. 예약은 DB의 기록이다.
+CELERY_BROKER_URL = env_str("REDIS_URL", "redis://localhost:6379/0")
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True
+# Redis가 멈춰 있을 때 요청을 붙잡고 있지 않도록 바로 실패하게 한다.
+CELERY_TASK_PUBLISH_RETRY = False
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 3}
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# 업무 설정
+CONTACT_NOTICE_SEND_HOUR = 8
+CONTACT_NOTICE_MAX_ATTEMPTS = 3
+MANUAL_NOTICE_DAILY_LIMIT = 3
+MANUAL_NOTICE_BULK_LIMIT = 100
+SHEETS_EXPORT_MAX_ROWS = 5000
+EXPORT_STALE_MINUTES = 10
+APPLICATION_THROTTLE_RATE = "300/hour"
+GOOGLE_SHEETS_SPREADSHEET_ID = env_str("GOOGLE_SHEETS_SPREADSHEET_ID")
+GOOGLE_SERVICE_ACCOUNT_FILE = env_str("GOOGLE_SERVICE_ACCOUNT_FILE")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+}

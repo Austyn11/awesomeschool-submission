@@ -1,0 +1,20 @@
+# 지금은 테스트가 쓰는 DB만 있다. 나머지 서비스는 실행 환경을 만들 때 더한다.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-awesomeschool}
+      POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

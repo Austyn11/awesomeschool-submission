@@ -162,6 +162,7 @@ def database_name_for_tests(base_dir: pathlib.Path) -> str   # "test_" + 폴더 
 def queued_tasks(monkeypatch) -> list[tuple[str, tuple, dict]]:
     """celery.app.task.Task.apply_async를 가로채 (작업 이름, args, kwargs)를 모은다. Redis에 닿지 않는다."""
 
+
 @pytest.fixture
 def run_concurrently() -> Callable[..., list]:
     """함수들을 스레드마다 하나씩 동시에 시작해(Barrier) 결과나 예외를 순서대로 돌려준다.
@@ -830,12 +831,17 @@ def request_manual_notices(*, application_ids: Sequence[int], actor: User) -> Ma
 
 ```python
 class ExportJob(Model):
-    class Status(TextChoices): QUEUED="queued","대기"; RUNNING="running","실행중"; SUCCEEDED="succeeded","완료"; FAILED="failed","실패"
+    class Status(TextChoices):
+        QUEUED = "queued", "대기"
+        RUNNING = "running", "실행중"
+        SUCCEEDED = "succeeded", "완료"
+        FAILED = "failed", "실패"
+
     FILTER_KEYS = ("course", "status", "contact_date_from", "contact_date_to")
     ACTIVE_STATUSES = (Status.QUEUED, Status.RUNNING)
 
     requested_by = ForeignKey(settings.AUTH_USER_MODEL, PROTECT, related_name="+")
-    filters = JSONField(default=dict)                # FILTER_KEYS의 키만. 검색어를 저장하지 않는다
+    filters = JSONField(default=dict)  # FILTER_KEYS의 키만. 검색어를 저장하지 않는다
     spreadsheet_id = CharField(max_length=100)
     status = CharField(max_length=10, choices=Status, default=Status.QUEUED)
     row_count = PositiveIntegerField(null=True, blank=True)
@@ -900,8 +906,11 @@ class ExportJob(Model):
 
 ```python
 app.conf.beat_schedule = {
-    "dispatch-contact-notices": {"task": "applications.dispatch_contact_notices", "schedule": crontab(minute="*/10")},
-    "fail-stale-exports":       {"task": "exports.fail_stale_jobs",              "schedule": crontab(minute="*/10")},
+    "dispatch-contact-notices": {
+        "task": "applications.dispatch_contact_notices",
+        "schedule": crontab(minute="*/10"),
+    },
+    "fail-stale-exports": {"task": "exports.fail_stale_jobs", "schedule": crontab(minute="*/10")},
 }
 ```
 
