@@ -8,17 +8,20 @@
 """
 
 import logging
-from collections.abc import Mapping
-from datetime import date
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, time
 from typing import Any
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from common.errors import NON_FIELD, ValidationFailed
+from common.errors import NON_FIELD, Conflict, ValidationFailed
 from courses.models import Course
 
 from .models import Application, ApplicationStatusLog, ContactNotice
+from .selectors import MAIL_FILTERS, notice_state
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +35,10 @@ MSG_COURSE_CLOSED = "모집이 마감된 교육입니다."
 MSG_CONSENT_REQUIRED = "개인정보 수집·이용에 동의해 주세요."
 MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 신청한 이메일입니다."
+MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
+MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
+MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
+MSG_BULK_LIMIT = "한 번에 {limit}건까지 요청할 수 있습니다."
 
 
 def _normalize_email(email: str) -> str:
@@ -184,6 +191,98 @@ def delete_application(*, application_id: int, actor) -> None:
         application.delete()
 
     logger.info("application deleted id=%s by=%s", application_id, actor.pk)
+
+
+def request_manual_notice(
+    *, application_id: int, actor, confirm_resend: bool = False
+) -> ContactNotice:
+    """안내의 수동 발송을 요청한다(docs/spec.md 8절 "수동 발송").
+
+    대기 기록 한 건을 만들고 누른 담당자를 적는다. 그 자리에서 보내지 않는다. 다음 정기
+    실행이 보낸다. 완료된 신청에도 보낼 수 있고, 신청의 상태는 바뀌지 않는다.
+
+    거절하는 순서는 보내는 중인 요청, 확인 없는 재발송, 하루 한도다.
+    """
+    today = timezone.localdate()
+    day_start = timezone.make_aware(datetime.combine(today, time.min))
+
+    with transaction.atomic():
+        # 신청 행을 잠가 같은 신청의 요청이 동시에 둘 들어와도 하나만 만든다.
+        application = Application.objects.select_for_update().get(pk=application_id)
+        notices = ContactNotice.objects.filter(application=application)
+        manual = notices.filter(kind=ContactNotice.Kind.MANUAL)
+
+        if manual.filter(status=ContactNotice.Status.PENDING).exists():
+            raise Conflict("notice_pending", MSG_NOTICE_PENDING)
+
+        # "이미 보낸 신청"은 지금의 연락 가능 날짜에 보낸 기록이 있는 신청이다.
+        already_sent = notices.filter(
+            target_date=application.contact_date, status=ContactNotice.Status.SENT
+        ).exists()
+        if already_sent and not confirm_resend:
+            raise Conflict("notice_already_sent", MSG_NOTICE_ALREADY_SENT)
+
+        # 요청한 횟수를 센다. 발송의 결과와 무관하다.
+        limit = settings.MANUAL_NOTICE_DAILY_LIMIT
+        if manual.filter(created_at__gte=day_start).count() >= limit:
+            raise Conflict("notice_limit", MSG_NOTICE_LIMIT.format(limit=limit))
+
+        # 수동으로 손댄 날짜는 담당자의 몫이다. 그 날짜의 자동 예약을 취소해 같은 안내가
+        # 두 번 가지 않게 한다. 예약을 맞추는 함수도 이 날짜를 다시 예약하지 않는다.
+        notices.filter(
+            kind=ContactNotice.Kind.AUTO,
+            status=ContactNotice.Status.PENDING,
+            target_date=application.contact_date,
+        ).update(status=ContactNotice.Status.CANCELED)
+
+        notice = ContactNotice.objects.create(
+            application=application,
+            target_date=application.contact_date,
+            kind=ContactNotice.Kind.MANUAL,
+            requested_by=actor,
+        )
+
+    logger.info("manual notice requested id=%s by=%s", application_id, actor.pk)
+    return notice
+
+
+@dataclass(frozen=True)
+class ManualNoticesResult:
+    requested: int
+    skipped: int
+
+
+def request_manual_notices(*, application_ids: Sequence[int], actor) -> ManualNoticesResult:
+    """여러 건의 수동 발송을 요청한다(docs/spec.md 8절 "여러 건 수동 발송").
+
+    안내가 "미발송"이거나 "실패"인 신청만 받는다. 그 밖의 신청과 없는 번호는 건너뛴다.
+    한 건이 거부돼도 나머지는 요청한다.
+    """
+    ids = list(dict.fromkeys(application_ids))
+    limit = settings.MANUAL_NOTICE_BULK_LIMIT
+    if len(ids) > limit:
+        raise ValidationFailed({"application_ids": [MSG_BULK_LIMIT.format(limit=limit)]})
+
+    requested = 0
+    for application_id in ids:
+        try:
+            with transaction.atomic():
+                application = Application.objects.select_for_update().get(pk=application_id)
+                if notice_state(application) not in MAIL_FILTERS:
+                    continue
+                request_manual_notice(application_id=application_id, actor=actor)
+        except (Application.DoesNotExist, Conflict):
+            continue
+        requested += 1
+
+    result = ManualNoticesResult(requested=requested, skipped=len(ids) - requested)
+    logger.info(
+        "manual notices requested by=%s requested=%s skipped=%s",
+        actor.pk,
+        result.requested,
+        result.skipped,
+    )
+    return result
 
 
 def _sync_contact_notice(application: Application) -> None:
