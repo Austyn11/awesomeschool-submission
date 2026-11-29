@@ -4,6 +4,7 @@
 """
 
 from django.http import HttpResponse
+from django.shortcuts import render
 from django.views import View
 
 from accounts.access import StaffRequiredMixin
@@ -11,7 +12,7 @@ from accounts.access import StaffRequiredMixin
 
 class ApplicationListPageView(StaffRequiredMixin, View):
     def get(self, request):
-        return HttpResponse(status=501)
+        return render(request, "backoffice/application_list.html")
 
 
 class ApplicationDetailPageView(StaffRequiredMixin, View):
