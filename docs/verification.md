@@ -18,7 +18,7 @@
 | APP-03 | 공개되지 않았거나 마감된 교육은 신청을 받지 않는다 | `test_course_model`, `test_create_application` |
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
-| APP-06 | 함정 입력란에 값이 있거나 요청 수 제한을 넘으면 접수하지 않는다 | A 갈래 |
+| APP-06 | 공개 신청 API는 요청 수 제한을 넘으면 접수하지 않는다 | A 갈래 |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, C 갈래 |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
