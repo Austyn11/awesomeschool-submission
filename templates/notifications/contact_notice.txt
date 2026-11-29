@@ -1,0 +1,12 @@
+{% autoescape off %}{{ application.name }} 님, 안녕하세요.
+
+신청하신 교육을 안내해 드립니다.
+
+교육: {{ course.title }}
+소개: {{ course.summary }}
+
+신청해 주신 연락 가능 날짜에 맞춰 보내 드리는 안내입니다.
+궁금한 점은 이 메일에 답장해 주세요.
+
+감사합니다.
+{% endautoescape %}
