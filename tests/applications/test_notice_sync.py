@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from applications.models import ContactNotice
+from applications.selectors import get_application, notice_state
 from applications.services import update_application
 from tests.factories import make_application, make_notice
 
@@ -118,9 +119,10 @@ def test_mail03_completing_and_moving_date_together_reserves_nothing(staff):
     assert auto_notices(application) == {MAR_12: "canceled"}
 
 
-def test_mail03_sync_leaves_manual_and_finished_records_alone(staff):
+def test_mail03_sync_leaves_finished_records_alone(staff):
     application = make_application(contact_date=MAR_12)
-    make_notice(application, kind="manual", requested_by=staff, status="pending")
+    make_notice(application, kind="manual", requested_by=staff, status="sent")
+    make_notice(application, kind="manual", requested_by=staff, status="failed", attempts=1)
     make_notice(application, target_date=date(2026, 3, 1), status="sent")
     make_notice(application, target_date=date(2026, 3, 2), status="failed", attempts=3)
     before = list(ContactNotice.objects.order_by("id").values())
@@ -130,6 +132,53 @@ def test_mail03_sync_leaves_manual_and_finished_records_alone(staff):
 
     after = list(ContactNotice.objects.filter(pk__in=[row["id"] for row in before]).values())
     assert after == before
+
+
+def test_mail03_sync_changes_only_target_date_of_pending_manual_notice(staff):
+    application = make_application(contact_date=MAR_12)
+    manual = make_notice(application, kind="manual", requested_by=staff, status="pending")
+    before = ContactNotice.objects.filter(pk=manual.pk).values().get()
+
+    update(application, staff, status="completed")
+    update(application, staff, status="received", name="박수정")
+    assert ContactNotice.objects.filter(pk=manual.pk).values().get() == before
+
+    update(application, staff, contact_date=MAR_15)
+    after = ContactNotice.objects.filter(pk=manual.pk).values().get()
+    assert after == {**before, "target_date": MAR_15}
+
+
+def test_mail03_pending_manual_notice_follows_date_change(staff):
+    # 따라가지 않으면 수동으로 한 통, 새 날짜에 자동으로 한 통이 나간다.
+    application = make_application(contact_date=MAR_12)
+    make_notice(application, status="canceled")
+    manual = make_notice(application, kind="manual", requested_by=staff, status="pending")
+
+    update(application, staff, contact_date=MAR_15)
+
+    manual.refresh_from_db()
+    assert (manual.target_date, manual.status) == (MAR_15, "pending")
+    assert auto_notices(application) == {MAR_12: "canceled"}
+    assert notice_state(get_application(application.pk)) == "due_today"
+
+    # 다른 수정을 해도, 날짜를 한 번 더 옮겨도 자동 안내는 예약되지 않는다.
+    update(application, staff, name="박수정")
+    update(application, staff, contact_date=MAR_11)
+    manual.refresh_from_db()
+    assert manual.target_date == MAR_11
+    assert auto_notices(application) == {MAR_12: "canceled"}
+
+
+def test_mail03_pending_manual_notice_follows_date_change_of_completed_application(staff):
+    application = make_application(contact_date=MAR_12, status="completed")
+    manual = make_notice(application, kind="manual", requested_by=staff, status="pending")
+
+    update(application, staff, contact_date=MAR_15)
+
+    manual.refresh_from_db()
+    assert manual.target_date == MAR_15
+    assert notice_state(get_application(application.pk)) == "due_today"
+    assert auto_notices(application) == {}
 
 
 def test_mail03_date_with_manual_notice_is_not_reserved_again(staff):

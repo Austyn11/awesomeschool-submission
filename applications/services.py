@@ -301,10 +301,18 @@ def _sync_contact_notice(application: Application) -> None:
       신청은 시각과 무관하게 담당자가 직접 보낸다.
     - 수동으로 한 번 손댄 날짜는 끝까지 담당자의 몫이다. 그 날짜에 수동 요청의 기록이
       있으면 자동으로 다시 예약하지 않는다.
-    - 수동 요청과 이미 끝난 기록(발송 완료, 실패)은 건드리지 않는다.
+    - 대기 중인 수동 요청은 지금의 연락 가능 날짜로 따라간다. 곧 나갈 그 한 통이 새 날짜의
+      안내다. 따라가지 않으면 수동으로 한 통, 새 날짜에 자동으로 한 통이 나간다.
+    - 그 밖에는 수동 요청을 건드리지 않는다. 이미 끝난 기록(발송 완료, 실패)도 건드리지
+      않는다.
     """
     notices = ContactNotice.objects.filter(application=application)
     auto = notices.filter(kind=ContactNotice.Kind.AUTO)
+
+    # 아래의 "수동 요청이 있는 날짜" 판단보다 먼저 옮긴다.
+    notices.filter(kind=ContactNotice.Kind.MANUAL, status=ContactNotice.Status.PENDING).exclude(
+        target_date=application.contact_date
+    ).update(target_date=application.contact_date)
 
     wanted = (
         None if application.status == Application.Status.COMPLETED else application.contact_date
