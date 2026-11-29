@@ -37,6 +37,17 @@ GIT_ENV = {
 }
 
 
+# 임시 저장소의 규칙 표. 실제 표를 복사하지 않는다. 실제 표는 이 저장소의 테스트 파일을
+# 가리키는데 임시 저장소에는 그 파일이 없다.
+SAMPLE_RULES = """# 검증
+
+| 식별자 | 규칙 | 테스트 |
+|---|---|---|
+| APP-01 | 같은 교육에 같은 이메일로는 한 번만 신청할 수 있다 | 0단계 |
+| COURSE-01 | 공개된 교육만 보인다 | A 갈래 |
+"""
+
+
 def read_layers() -> list[set[str]]:
     """.importlinter의 층을 위에서부터 읽는다. 층의 순서는 그 파일 하나에만 있다."""
     parser = configparser.ConfigParser()
@@ -84,7 +95,7 @@ def make_repo(path: Path, first_commit: bool = True) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     shutil.copytree(REPO_ROOT / "scripts", path / "scripts")
     shutil.copytree(REPO_ROOT / ".githooks", path / ".githooks")
-    write(path, "docs/verification.md", (REPO_ROOT / "docs/verification.md").read_text("utf-8"))
+    write(path, "docs/verification.md", SAMPLE_RULES)
     write(path, "docs/spec.md", "# spec\n")
     write(path, "tests/__init__.py", "")
     git(path, "init", "-q", "-b", "main")
