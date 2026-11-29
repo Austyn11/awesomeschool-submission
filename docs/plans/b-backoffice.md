@@ -20,8 +20,8 @@
 
 | 번호 | 결정 | 이유 |
 |---|---|---|
-| B1 | 페이지 크기는 20이다. 범위를 벗어난 `page`는 마지막으로 유효한 페이지로 맞춘다(`Paginator.get_page`). 화면과 API가 같다 | spec 6절: 삭제 뒤 페이지가 비면 마지막 유효한 페이지로 간다. API의 응답이 실제 페이지 번호를 알려 준다 |
-| B2 | 목록 API의 응답: `{"count", "page", "page_size", "total_pages", "results": [...]}` | 화면의 페이지 정보와 같은 값이다 |
+| B1 | 페이지 크기는 20이다. 범위를 벗어난 `page`는 화면과 API가 다르게 답한다. 화면은 마지막으로 유효한 페이지로 맞춘다(`Paginator.get_page`). API는 404(`not_found`)다. 숫자가 아닌 값도 같다 | 화면은 spec 6절의 요구다(삭제 뒤 페이지가 비면 마지막 유효한 페이지로 간다). 상태를 바꾼 행이 필터에서 빠질 때도 같은 일이 생긴다. API는 없는 페이지를 없다고 답하는 것이 관례다 |
+| B2 | 목록 API의 응답: `{"count", "page", "page_size", "total_pages", "results": [...]}`. 결과가 0건이면 1페이지가 빈 목록으로 온다 | 화면의 페이지 정보와 같은 값이다 |
 | B3 | 신청의 표현(목록의 행과 상세가 같다): `id`, `course`(`slug`, `title`), `name`, `email`, `address`, `contact_date`, `status`, `status_label`, `notice_state`, `notice_label`, `notice_failure_tone`(`address`, `error`, null), `created_at`, `updated_at`. 상세는 여기에 `status_logs`와 `contact_notices`를 더한다 | 화면의 "안내" 칸과 같은 값을 API도 준다. 값은 주석(`notice_state_value`)에서 읽는다. 다시 계산하지 않는다 |
 | B4 | 수정(PATCH)의 본문: `name`, `email`, `address`, `contact_date`, `status`, `note` 가운데 온 것만. 모르는 이름이 오면 400(그 이름에 문구). 응답은 고친 뒤의 상세(B3) | `course`를 바꾸려는 요청을 조용히 무시하지 않는다. `update_application`은 모르는 키를 `ValueError`로 거절하므로 시리얼라이저에서 먼저 막는다 |
 | B5 | 수동 발송의 본문은 `{"confirm_resend": 불리언}`(선택). 응답은 202와 `{"notice_state": "due_today", "notice_label": ...}` | 화면이 그 행의 "안내" 칸을 바로 고칠 수 있다 |
@@ -50,14 +50,16 @@
 - **파일**: `applications/api/serializers_manage.py`, `applications/api/manage.py`
 - **모양**
   - `ApplicationSerializer`(B3), `ApplicationDetailSerializer`(B3에 기록을 더함). `status_logs`의 항목: `from_status`, `to_status`, `changed_by`(이름), `note`, `created_at`. `contact_notices`의 항목: `kind`, `status`, `target_date`, `requested_by`(이름 또는 null), `attempts`, `sent_at`, `failure_tone`, `created_at`. 오류 종류의 원문(`error_kind`)은 내보내지 않는다.
-  - `ApplicationListAPIView.get`: `list_applications(request.GET)` → 페이지(B1) → B2.
+  - `ApplicationListAPIView.get`: `list_applications(request.GET)` → `Paginator.page`(없는 페이지는 `Http404`를 던져 404가 된다. B1) → B2.
   - `ApplicationDetailAPIView.get(pk)`: `get_application(pk)`.
 - **테스트**: `tests/backoffice/test_manage_api.py`
   - `test_auth01_manage_api_rejects_anonymous_with_403`(네 주소와 메서드 전부)
   - `test_auth01_manage_api_rejects_deactivated_staff`
   - `test_list_api_filters_by_every_parameter`(spec 7절의 파라미터 표)
   - `test_list_api_rejects_bad_ordering_and_mail_with_400`
-  - `test_list_api_pages_and_clamps_out_of_range_page`
+  - `test_list_api_pages_results`
+  - `test_list_api_out_of_range_or_non_numeric_page_is_404`
+  - `test_list_api_without_results_returns_empty_first_page`
   - `test_mail06_list_api_mail_filter_matches_notice_state`(안내의 값이 `missed`인 신청과 `mail=missed`의 결과가 같다)
   - `test_mail06_list_api_reports_failure_tone`
   - `test_detail_api_has_status_logs_and_notices`

@@ -8,7 +8,7 @@
 |---|---|
 | 접수 | `applications.services.create_application(*, course_slug, name, email, address, contact_date, consented)`. 신청을 돌려준다. 규칙에 걸리면 `ValidationFailed`(입력란 이름은 `course`, `email`, `contact_date`, `consented`, `non_field_errors`) |
 | 교육 | `Course.objects.published()`, `course.is_open_on(날짜)`, `course.curriculum_items`(순서대로) |
-| 오류 응답 | `common.api.exception_handler`가 예외를 spec 7절의 모양으로 바꾼다. 뷰가 따로 만들지 않는다 |
+| 오류 응답 | `common.api.exception_handler`가 예외를 spec 7절의 모양으로 바꾼다. CSRF 실패는 `common.api.csrf_failure`가 같은 모양으로 답한다. 뷰가 따로 만들지 않는다 |
 | 화면의 바탕 | `templates/base.html`(블록 `title`, `head`, `body_class`, `content`, `scripts`), `static/shared/base.css`의 변수, `static/shared/api.js`의 `api.request`, `api.fieldErrors`, `api.message` |
 | 요청 수 제한의 설정 | `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["application_create"]` |
 
@@ -22,7 +22,7 @@
 | A2 | 함정 입력란의 이름은 `website`다. 값이 있으면 서비스를 부르지 않고 201과 A1의 본문으로 답한다. 저장하지 않는다 | spec은 "접수하지 않는다"까지만 정한다. 오류로 답하면 자동 제출 쪽이 함정을 알아챈다. 좁게 해석했다 |
 | A3 | 함정의 판정은 뷰가 한다. 시리얼라이저는 `website`를 선택 입력란으로 받기만 한다 | 업무 규칙이 아니라 전송 단계의 걸러내기다. 서비스는 함정 입력란을 모른다 |
 | A4 | 요청 수 제한은 `AnonRateThrottle`을 물려받은 클래스(`scope = "application_create"`)를 `applications/api/public.py`에 둔다. 실패한 요청도 센다 | IP 기준이다. 설정의 이름이 이미 있다 |
-| A5 | 비회원 접수의 CSRF 검사는 뷰의 `dispatch`에 `csrf_protect`를 건다. 실패하면 403이다. 이 한 경우의 본문은 Django의 기본 응답이고 spec 7절의 모양이 아니다 | DRF의 세션 인증은 로그인하지 않은 요청을 검사하지 않는다(spec 7절). 화면은 `api.message`의 기본 문구로 보여 준다 |
+| A5 | 비회원 접수의 CSRF 검사는 뷰의 `dispatch`에 `csrf_protect`를 건다. 실패하면 403이고 본문은 다른 403과 같다(`forbidden`). 공통 처리(`common.api.csrf_failure`)가 한다 | DRF의 세션 인증은 로그인하지 않은 요청을 검사하지 않는다(spec 7절). 이 실패는 DRF의 예외 처리를 거치지 않으므로 설정의 `CSRF_FAILURE_VIEW`로 모양을 맞췄다 |
 | A6 | 교육 조회 API의 응답 항목: 목록은 `slug`, `title`, `summary`, `image`(주소 또는 null), `application_deadline`, `is_open`. 상세는 여기에 `description`, `curriculum`(`order`, `title`, `description`의 목록)을 더한다 | 화면이 쓰는 값과 같다. 번호(id)와 공개 여부는 내보내지 않는다 |
 | A7 | 페이지를 그리는 뷰는 API를 부르지 않고 `Course`의 쿼리셋을 직접 읽는다 | 서버가 그리는 화면이다(spec 6절). 같은 프로세스에서 HTTP로 돌아갈 이유가 없다 |
 | A8 | 신청 폼의 날짜 입력란에 `min`을 내일로 넣는다. 검증은 서비스가 한다 | 화면의 편의다. 규칙은 한 곳(서비스)에 있다 |
@@ -62,7 +62,7 @@
   - `test_application_create_returns_201_without_personal_data`(A1)
   - `test_application_create_reserves_notice`(신청과 대기 예약이 한 건씩)
   - `test_application_create_reports_format_errors_by_field`(빈 이름, 틀린 이메일, 긴 주소, 동의 누락)
-  - `test_application_create_without_csrf_token_is_403`(`Client(enforce_csrf_checks=True)`)
+  - `test_application_create_without_csrf_token_is_403`(`Client(enforce_csrf_checks=True)`. 본문이 `code`와 `message`다)
   - `test_application_create_with_csrf_token_passes`
 - **도구**: `tests/portal/conftest.py`에 요청 수 제한의 캐시를 테스트마다 비우는 자동 픽스처, 오늘을 고정하는 픽스처를 둔다.
 
