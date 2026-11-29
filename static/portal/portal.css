@@ -1,0 +1,231 @@
+/* 포털의 배치. 모바일을 먼저 쓰고 min-width로 넓힌다.
+   색과 간격은 static/shared/base.css의 변수를 쓴다. 강조색은 버튼과 링크에만 쓴다. */
+
+.portal {
+  --portal-gutter: var(--space-4);
+  --portal-ink-soft: #3d444d;
+  --portal-line: #e4e7eb;
+  --portal-tint: #eef1f4;
+  background: var(--color-surface);
+}
+
+@media (min-width: 48rem) {
+  .portal {
+    --portal-gutter: var(--space-8);
+  }
+}
+
+/* 바탕 */
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -4rem;
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+.site-header {
+  border-bottom: 1px solid var(--portal-line);
+}
+
+.site-header__inner,
+.site-footer__inner,
+.page {
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: var(--portal-gutter);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+}
+
+.site-header__home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.site-header__home:hover {
+  text-decoration: underline;
+}
+
+.page {
+  padding-block: var(--space-8) var(--space-12);
+}
+
+.site-footer {
+  border-top: 1px solid var(--portal-line);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.site-footer__inner {
+  margin-block: 0;
+  padding-block: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .page {
+    padding-block: var(--space-12) 5rem;
+  }
+}
+
+/* 교육 목록 */
+
+.page-intro {
+  max-width: 38rem;
+  margin-bottom: var(--space-8);
+}
+
+.page-intro__title {
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-3);
+}
+
+.page-intro__lead {
+  color: var(--portal-ink-soft);
+  font-size: 1.0625rem;
+  margin: 0;
+}
+
+.course-grid {
+  display: grid;
+  gap: var(--space-8) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .course-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 카드 전체가 링크의 눌리는 영역이다. 링크는 제목 하나라 화면 낭독기는 제목만 읽는다. */
+.course-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.course-card__media {
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--portal-tint);
+}
+
+.course-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.course-card__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #7a838c;
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.course-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: var(--space-4);
+}
+
+.course-card__title {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-2);
+}
+
+.course-card__link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.course-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.course-card:hover .course-card__link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.course-card__link:focus-visible {
+  outline: none;
+}
+
+.course-card__link:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.course-card__summary {
+  color: var(--portal-ink-soft);
+  margin-bottom: var(--space-3);
+}
+
+/* 제목이나 소개가 길어도 모집 상태가 카드의 아래에 맞춰진다. */
+.course-card__status {
+  margin: auto 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.course-card__status--closed {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.empty-notice {
+  max-width: 38rem;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--portal-line);
+  border-radius: var(--radius);
+}
+
+.empty-notice__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.empty-notice p:last-child {
+  margin-bottom: 0;
+}
