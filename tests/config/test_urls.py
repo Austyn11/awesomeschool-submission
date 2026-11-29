@@ -1,0 +1,120 @@
+"""주소마다 연결된 뷰 클래스를 확인한다.
+
+응답이 아니라 연결된 클래스를 본다. 갈래가 내용을 채워도 깨지지 않는다.
+갈래는 이 표의 주소, 클래스 이름, 주소의 이름을 바꾸지 않는다.
+"""
+
+import pytest
+from django.urls import resolve, reverse
+
+# (주소, 뷰 클래스가 있는 모듈, 클래스 이름, 주소의 이름, reverse의 인자)
+ROUTES = [
+    ("/", "portal.views", "CourseListPageView", "portal:course-list", {}),
+    (
+        "/courses/ai-basics/",
+        "portal.views",
+        "CourseDetailPageView",
+        "portal:course-detail",
+        {"slug": "ai-basics"},
+    ),
+    ("/manage/", "backoffice.views", "ApplicationListPageView", "backoffice:application-list", {}),
+    (
+        "/manage/applications/7/",
+        "backoffice.views",
+        "ApplicationDetailPageView",
+        "backoffice:application-detail",
+        {"pk": 7},
+    ),
+    ("/manage/login/", "django.contrib.auth.views", "LoginView", "login", {}),
+    ("/manage/logout/", "django.contrib.auth.views", "LogoutView", "logout", {}),
+    ("/api/v1/courses/", "courses.api", "CourseListAPIView", "api-course-list", {}),
+    (
+        "/api/v1/courses/ai-basics/",
+        "courses.api",
+        "CourseDetailAPIView",
+        "api-course-detail",
+        {"slug": "ai-basics"},
+    ),
+    (
+        "/api/v1/applications/",
+        "applications.api.public",
+        "ApplicationCreateAPIView",
+        "api-application-create",
+        {},
+    ),
+    (
+        "/api/v1/manage/applications/",
+        "applications.api.manage",
+        "ApplicationListAPIView",
+        "api-manage-application-list",
+        {},
+    ),
+    (
+        "/api/v1/manage/applications/7/",
+        "applications.api.manage",
+        "ApplicationDetailAPIView",
+        "api-manage-application-detail",
+        {"pk": 7},
+    ),
+    (
+        "/api/v1/manage/applications/7/notice/",
+        "applications.api.manage",
+        "ApplicationNoticeAPIView",
+        "api-manage-application-notice",
+        {"pk": 7},
+    ),
+    (
+        "/api/v1/manage/applications/notices/",
+        "applications.api.manage",
+        "ApplicationBulkNoticeAPIView",
+        "api-manage-application-bulk-notice",
+        {},
+    ),
+    (
+        "/api/v1/manage/applications/export.csv",
+        "exports.api",
+        "ApplicationCsvExportView",
+        "api-manage-application-export-csv",
+        {},
+    ),
+    ("/api/v1/exports/", "exports.api", "ExportJobCreateAPIView", "api-export-create", {}),
+    (
+        "/api/v1/exports/7/",
+        "exports.api",
+        "ExportJobDetailAPIView",
+        "api-export-detail",
+        {"pk": 7},
+    ),
+    ("/api/schema/", "drf_spectacular.views", "SpectacularAPIView", "api-schema", {}),
+    ("/api/docs/", "drf_spectacular.views", "SpectacularSwaggerView", "api-docs", {}),
+]
+
+IDS = [route[0] for route in ROUTES]
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=IDS)
+def test_each_address_resolves_to_its_view_class(route):
+    address, module, class_name, _, _ = route
+    view_class = resolve(address).func.view_class
+    assert (view_class.__module__, view_class.__name__) == (module, class_name)
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=IDS)
+def test_each_address_name_reverses_to_its_address(route):
+    address, _, _, name, kwargs = route
+    assert reverse(name, kwargs=kwargs) == address
+
+
+def test_export_csv_is_not_captured_by_manage_application_urls():
+    match = resolve("/api/v1/manage/applications/export.csv")
+    assert match.func.view_class.__module__ == "exports.api"
+
+
+def test_manage_api_placeholders_reject_anonymous_requests(client):
+    for address in ("/api/v1/manage/applications/", "/api/v1/exports/7/"):
+        assert client.get(address).status_code == 403
+
+
+@pytest.mark.django_db
+def test_no_admin_urls(client):
+    assert client.get("/admin/").status_code == 404
