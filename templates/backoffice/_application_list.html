@@ -1,8 +1,9 @@
 {# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태를 바꾸거나 안내를 요청한 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
 <div data-list-fragment data-page="{{ page.number }}">
-  {% for message in error_list %}
+  {# 전체 페이지에서는 필터의 입력란 옆에 문구가 있다. 조각만 받을 때는 여기에 보여 준다. #}
+  {% if is_partial %}{% for message in error_list %}
   <p class="bo-message bo-message--error" role="alert">{{ message }}</p>
-  {% endfor %}
+  {% endfor %}{% endif %}
   <div class="bo-toolbar">
     <p>전체 {{ page.paginator.count }}건 · {{ page.number }} / {{ page.paginator.num_pages }} 페이지</p>
     <button type="button" class="button" data-bulk-notice{% if not rows %} disabled{% endif %}>고른 신청에 안내 보내기</button>

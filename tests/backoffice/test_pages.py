@@ -284,7 +284,8 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
         )
         assert response.status_code == 400
         page = html(response)
-        assert selectors.MSG_BAD_ORDERING in page
+        # 문구는 한 번만 보인다. 페이지는 입력란 옆에, 조각은 목록 위에.
+        assert page.count(selectors.MSG_BAD_ORDERING) == 1
         assert selectors.MSG_BAD_MAIL in page
         assert selectors.MSG_BAD_DATE in page
         assert response.context["rows"] == []

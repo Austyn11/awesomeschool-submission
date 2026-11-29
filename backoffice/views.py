@@ -110,7 +110,9 @@ class ApplicationListPageView(StaffRequiredMixin, View):
         }
 
         status = 400 if errors else 200
-        if request.headers.get(PARTIAL_HEADER) == PARTIAL_LIST:
+        is_partial = request.headers.get(PARTIAL_HEADER) == PARTIAL_LIST
+        context["is_partial"] = is_partial
+        if is_partial:
             response = render(request, "backoffice/_application_list.html", context, status=status)
         else:
             context.update(
