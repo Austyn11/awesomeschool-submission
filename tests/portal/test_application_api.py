@@ -151,3 +151,19 @@ def test_application_create_without_csrf_token_is_403(course):
     assert set(response.json()) == {"code", "message"}
     assert response.json()["code"] == "forbidden"
     assert not Application.objects.exists()
+
+
+def test_application_create_with_csrf_token_passes(course):
+    client = Client(enforce_csrf_checks=True)
+    # 화면을 열면 CSRF 쿠키가 내려온다. api.js가 그 값을 머리말에 붙인다.
+    client.get("/courses/open/")
+    token = client.cookies["csrftoken"].value
+
+    response = client.post(
+        URL,
+        data=json.dumps(payload()),
+        content_type="application/json",
+        headers={"X-CSRFToken": token},
+    )
+
+    assert response.status_code == 201

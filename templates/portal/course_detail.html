@@ -1,0 +1,60 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}{{ course.title }} | 교육 안내{% endblock %}
+
+{% block main %}
+<article class="course">
+  <div class="course__main">
+    <header class="course__header">
+      <p class="course__back"><a href="{% url 'portal:course-list' %}">교육 목록</a></p>
+      <h1 class="course__title">{{ course.title }}</h1>
+      <p class="course__summary">{{ course.summary }}</p>
+      {% if is_open %}
+      <p class="course__jump"><a href="#apply">신청 폼으로 가기</a></p>
+      {% endif %}
+    </header>
+
+    {% if course.image %}
+    <div class="course__image">
+      <img src="{{ course.image.url }}" alt="" width="1200" height="630">
+    </div>
+    {% endif %}
+
+    <section class="course__section" aria-labelledby="about-title">
+      <h2 id="about-title" class="course__section-title">교육 소개</h2>
+      <div class="course__description">{{ course.description|linebreaks }}</div>
+    </section>
+
+    {% if curriculum %}
+    <section class="course__section" aria-labelledby="curriculum-title">
+      <h2 id="curriculum-title" class="course__section-title">커리큘럼</h2>
+      <ol class="curriculum">
+        {% for item in curriculum %}
+        <li class="curriculum__item">
+          <h3 class="curriculum__title">{{ item.title }}</h3>
+          {% if item.description %}<p class="curriculum__description">{{ item.description }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside id="apply" class="course__apply" aria-labelledby="apply-title">
+    <div class="apply-card">
+      {% if is_open %}
+      {% include "portal/_application_form.html" %}
+      {% else %}
+      <h2 id="apply-title" class="apply-card__title">모집이 마감되었습니다</h2>
+      <p>이 교육은 {{ course.application_deadline|date:"Y년 n월 j일" }}까지 신청을 받았습니다.</p>
+      <p class="apply-card__last"><a href="{% url 'portal:course-list' %}">다른 교육 보기</a></p>
+      {% endif %}
+    </div>
+  </aside>
+</article>
+{% endblock %}
+
+{% block scripts %}
+{% if is_open %}<script src="{% static 'portal/application-form.js' %}"></script>{% endif %}
+{% endblock %}
