@@ -32,6 +32,7 @@
 | D12 | Sheets의 대상은 `list_applications({요청의 필터, "ordering": "created_at"})`이다 | spec 10절 "정렬": 접수 순서로 고정 |
 | D13 | 내보내기 조각은 템플릿 문맥의 `request`만 쓴다. 설정 여부는 조각이 자기 템플릿 태그(`exports/templatetags/exports_panel.py`의 `sheets_configured`)로 읽는다. 스크립트와 스타일은 조각이 스스로 싣는다 | B는 조각에 아무것도 넘기지 않는다(B의 계획). 두 갈래가 서로의 코드를 모른 채 만날 수 있다 |
 | D14 | 조각의 폼은 교육과 상태를 목록의 지금 조건(`request.GET`)에서 읽어 숨은 값으로 싣고, 날짜 범위만 따로 받는다. 기간 버튼은 시작 날짜를 채운다. 시작 날짜의 처음 값은 목록에 날짜 조건이 있으면 그 값, 없으면 오늘의 3개월 전이다 | spec 10절 "기간과 행 수" |
+| D15 | API 뷰의 메서드마다 `@extend_schema`로 요청, 성공 응답, 오류 응답(400, 403, 404, 409 가운데 나는 것)을 적는다. CSV는 조회 파라미터와 응답의 형식(`text/csv`)을 적는다. 설명(`summary`)은 한국어 한 줄이다 | `APIView`에는 `serializer_class`가 없어서 drf-spectacular가 요청과 응답을 추측하지 못한다. 적지 않으면 `/api/docs/`에 주소만 나온다. 공통 테스트(`tests/config/test_api_docs.py`)가 경고 없이 생성되는지 본다 |
 
 ## 작업
 
@@ -123,6 +124,7 @@
   - `ExportJobSerializer`: `id`, `status`, `status_label`, `row_count`, `result_url`, `error_kind`, `message`(실패일 때 `failure_message`), `created_at`, `finished_at`.
   - `ExportJobCreateAPIView.post`: `export_to_sheets(actor=request.user, filters=검증된 값)` → 201과 기록의 표현. 이 뷰는 요청 전체를 트랜잭션으로 묶지 않는다.
   - `ExportJobDetailAPIView.get(pk)`: 기록의 표현. 없으면 404.
+  - 문서(D15): 이 절의 두 뷰와 CSV 뷰. 오류 응답의 모양은 두 가지뿐이므로(spec 7절) 그 둘을 나타내는 시리얼라이저를 자기 파일에 두고 여러 뷰가 함께 쓴다.
 - **테스트**: `tests/exports/test_api.py`
   - `test_export_create_returns_201_with_result_url`
   - `test_export_create_returns_201_with_failed_status_and_message`
@@ -158,4 +160,4 @@
 
 ## 끝내는 조건
 
-`make scope-check TRACK=d`, `make test TEST_ARGS=tests/exports`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 EXPORT-01~05의 테스트 파일을 적는다.
+`make scope-check TRACK=d`, `make test TEST_ARGS=tests/exports`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 EXPORT-01~05의 테스트 파일을 적는다. `make check`에는 API 문서가 경고 없이 생성되는지 보는 테스트가 들어 있다. 요청과 응답을 적지 않은 뷰가 있으면 거기서 실패한다.

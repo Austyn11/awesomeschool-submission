@@ -25,6 +25,8 @@
 | A5 | 교육 조회 API의 응답 항목: 목록은 `slug`, `title`, `summary`, `image`(주소 또는 null), `application_deadline`, `is_open`. 상세는 여기에 `description`, `curriculum`(`order`, `title`, `description`의 목록)을 더한다 | 화면이 쓰는 값과 같다. 번호(id)와 공개 여부는 내보내지 않는다 |
 | A6 | 페이지를 그리는 뷰는 API를 부르지 않고 `Course`의 쿼리셋을 직접 읽는다 | 서버가 그리는 화면이다(spec 6절). 같은 프로세스에서 HTTP로 돌아갈 이유가 없다 |
 | A7 | 신청 폼의 날짜 입력란에 `min`을 내일로 넣는다. 검증은 서비스가 한다 | 화면의 편의다. 규칙은 한 곳(서비스)에 있다 |
+| A8 | API 뷰의 메서드마다 `@extend_schema`로 요청, 성공 응답, 오류 응답(400, 403, 404, 429 가운데 나는 것)을 적는다. 설명(`summary`)은 한국어 한 줄이다 | `APIView`에는 `serializer_class`가 없어서 drf-spectacular가 요청과 응답을 추측하지 못한다. 적지 않으면 `/api/docs/`에 주소만 나온다. 공통 테스트(`tests/config/test_api_docs.py`)가 경고 없이 생성되는지 본다 |
+| A9 | 입력의 시리얼라이저는 일반 `Serializer`다. 출력의 시리얼라이저는 `ModelSerializer`를 써도 된다(읽기 전용) | 입력에 `ModelSerializer`를 쓰면 `.save()`가 서비스를 우회하고, 고유 제약의 검사가 자동으로 붙어 중복 규칙이 두 곳에 생긴다. 출력은 그런 문제가 없다 |
 
 ## 작업
 
@@ -37,6 +39,7 @@
   - `CourseListSerializer`, `CourseDetailSerializer`(A5). `is_open`은 `course.is_open_on(timezone.localdate())`.
   - `CourseListAPIView.get`: `Course.objects.published()`. 페이지를 나누지 않는다. `permission_classes = [AllowAny]`.
   - `CourseDetailAPIView.get(slug)`: `published()`에서 찾는다. 없거나 공개되지 않았으면 404(`not_found`).
+  - 문서(A8): 두 뷰의 응답 시리얼라이저와 상세의 404.
 - **테스트**: `tests/portal/test_course_api.py`
   - `test_course01_list_api_shows_only_published`
   - `test_course01_detail_api_of_unpublished_is_404`
@@ -50,6 +53,7 @@
 - **모양**
   - `ApplicationCreateSerializer`: `course`(문자열), `name`(100자), `email`(이메일 형식), `address`(255자), `contact_date`(날짜), `consented`(불리언, 필수). 길이는 모델과 같게 둔다. 날짜가 내일 이후인지, 동의했는지, 중복인지는 보지 않는다. 서비스가 본다.
   - `ApplicationCreateThrottle(AnonRateThrottle)`(A3).
+  - 문서(A8): 요청은 `ApplicationCreateSerializer`, 201의 응답은 A1의 두 항목. 오류 응답의 모양은 두 가지뿐이므로(spec 7절) 그 둘을 나타내는 시리얼라이저를 자기 파일에 두고 여러 뷰가 함께 쓴다.
   - `ApplicationCreateAPIView.post`: `permission_classes = [AllowAny]`, `throttle_classes = [ApplicationCreateThrottle]`, CSRF 검사(A4). 시리얼라이저 검증 → `create_application(...)` → 201(A1).
 - **테스트**: `tests/portal/test_application_api.py`
   - `test_app01_duplicate_email_is_400_on_email_field`
@@ -112,4 +116,4 @@
 
 ## 끝내는 조건
 
-`make scope-check TRACK=a`, `make test TEST_ARGS=tests/portal`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 COURSE-01, APP-06과 APP-01~03의 API 쪽 테스트 파일을 적는다.
+`make scope-check TRACK=a`, `make test TEST_ARGS=tests/portal`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 COURSE-01, APP-06과 APP-01~03의 API 쪽 테스트 파일을 적는다. `make check`에는 API 문서가 경고 없이 생성되는지 보는 테스트가 들어 있다. 요청과 응답을 적지 않은 뷰가 있으면 거기서 실패한다.

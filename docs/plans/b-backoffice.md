@@ -31,6 +31,8 @@
 | B9 | 삭제의 확인 창은 `<dialog>`다. "되돌릴 수 없습니다"를 적고, 확인을 눌러야 DELETE를 보낸다. 다시 보내기의 확인도 같은 방식이다(409 `notice_already_sent`를 받으면 묻고 `confirm_resend`를 참으로 다시 보낸다) | spec 5절의 "삭제", 8절의 "수동 발송" |
 | B10 | 로그아웃은 CSRF 토큰을 담은 `<form method="post">`다 | spec 6절 |
 | B11 | 이상 표시의 띠는 만들지 않는다. `templates/backoffice/base.html`에 빈 블록 `status_banner`만 둔다 | 띠는 통합 단계의 일이다(plan 6절) |
+| B12 | API 뷰의 메서드마다 `@extend_schema`로 요청, 성공 응답, 오류 응답(400, 403, 404, 409 가운데 나는 것)을 적는다. 목록은 조회 파라미터(`course`, `status`, 날짜 범위, `q`, `ordering`, `mail`, `page`)도 적는다. 설명(`summary`)은 한국어 한 줄이다 | `APIView`에는 `serializer_class`가 없어서 drf-spectacular가 요청과 응답을 추측하지 못한다. 적지 않으면 `/api/docs/`에 주소만 나온다. 공통 테스트(`tests/config/test_api_docs.py`)가 경고 없이 생성되는지 본다 |
+| B13 | 입력의 시리얼라이저는 일반 `Serializer`다. 출력의 시리얼라이저는 `ModelSerializer`를 써도 된다(읽기 전용) | 입력에 `ModelSerializer`를 쓰면 `.save()`가 서비스를 우회하고, 고유 제약의 검사가 자동으로 붙어 중복 규칙이 두 곳에 생긴다. 출력은 그런 문제가 없다 |
 
 ## 작업
 
@@ -53,6 +55,7 @@
   - `ApplicationListPagination(PageNumberPagination)`: `page_size = 20`. `applications/api/manage.py`에 둔다.
   - `ApplicationListAPIView.get`: `list_applications(request.GET)` → `ApplicationListPagination().paginate_queryset(...)`(없는 페이지는 `NotFound`가 되어 404다. B1) → `get_paginated_response(...)`(B2).
   - `ApplicationDetailAPIView.get(pk)`: `get_application(pk)`.
+  - 문서(B12): 이 절과 다음 절의 뷰 전부. 오류 응답의 모양은 두 가지뿐이므로(spec 7절) 그 둘을 나타내는 시리얼라이저를 자기 파일에 두고 여러 뷰가 함께 쓴다.
 - **테스트**: `tests/backoffice/test_manage_api.py`
   - `test_auth01_manage_api_rejects_anonymous_with_403`(네 주소와 메서드 전부)
   - `test_auth01_manage_api_rejects_deactivated_staff`
@@ -129,4 +132,4 @@
 
 ## 끝내는 조건
 
-`make scope-check TRACK=b`, `make test TEST_ARGS=tests/backoffice`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 AUTH-01, MAIL-06, MAIL-07, DATA-01의 테스트 파일을 적는다.
+`make scope-check TRACK=b`, `make test TEST_ARGS=tests/backoffice`, `make check`를 통과하고 `verify-handoff`의 형식으로 보고한다. 보고의 "문서에 반영할 것"에 AUTH-01, MAIL-06, MAIL-07, DATA-01의 테스트 파일을 적는다. `make check`에는 API 문서가 경고 없이 생성되는지 보는 테스트가 들어 있다. 요청과 응답을 적지 않은 뷰가 있으면 거기서 실패한다.
