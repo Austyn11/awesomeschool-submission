@@ -38,8 +38,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}
     # 테스트가 호스트에서 이 DB를 쓴다. 5432를 다른 PostgreSQL이 쓰고 있으면 .env로 바꾼다.
+    # 비밀번호가 알려진 기본값이므로 이 컴퓨터 안에서만 연다.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -60,8 +61,9 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
+    # 받은 메일에 신청자의 주소가 있다. 이 컴퓨터 안에서만 연다.
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
     restart: unless-stopped
 
   init:

@@ -35,6 +35,10 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
         errors = detail if isinstance(detail, dict) else {NON_FIELD: detail}
         return _respond({"errors": errors}, status.HTTP_400_BAD_REQUEST)
 
+    if isinstance(exc, exceptions.ParseError):
+        # 본문을 읽지 못한 요청도 400이다. 다른 400과 같은 모양으로 답한다.
+        return _respond({"errors": {NON_FIELD: [str(exc.detail)]}}, status.HTTP_400_BAD_REQUEST)
+
     if isinstance(exc, (ObjectDoesNotExist, Http404, exceptions.NotFound)):
         body = {"code": "not_found", "message": NOT_FOUND_MESSAGE}
         return _respond(body, status.HTTP_404_NOT_FOUND)

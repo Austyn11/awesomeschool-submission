@@ -1,8 +1,10 @@
 import logging
+import threading
 from datetime import date
 
 import pytest
 from django.core import mail
+from django.db import connection, transaction
 
 from applications.models import Application, ContactNotice
 from applications.services import (
@@ -274,3 +276,83 @@ def test_data02_manual_notice_logs_have_only_ids_and_counts(staff, caplog):
     assert "requested=1 skipped=1" in text
     for private in ("비밀", "secret@example.com", "hidden@example.com"):
         assert private not in text
+
+
+def test_mail07_manual_sent_notice_also_requires_confirmation(staff):
+    application = make_application(contact_date=MAR_9)
+    make_notice(application, kind="manual", requested_by=staff, status="sent")
+
+    assert code_of(application, staff) == "notice_already_sent"
+    assert request(application, staff, confirm_resend=True).status == "pending"
+
+
+def test_mail07_pending_request_for_previous_date_still_blocks(staff):
+    # 대기 중에 연락 가능 날짜가 바뀌어도 보내는 중인 요청은 하나다.
+    application = make_application(contact_date=MAR_11)
+    make_notice(application, kind="manual", requested_by=staff, status="pending", target_date=MAR_9)
+
+    assert code_of(application, staff) == "notice_pending"
+
+
+def test_mail07_daily_limit_is_per_application_not_per_date(staff):
+    application = make_application(contact_date=MAR_11)
+    for day in (12, 13, 14):
+        request(application, staff).record_failure("TimeoutError")
+        update_application(
+            application_id=application.pk,
+            actor=staff,
+            changes={"contact_date": date(2026, 3, day)},
+        )
+
+    assert code_of(application, staff) == "notice_limit"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_mail07_request_waits_for_sending_in_progress_then_requires_confirmation():
+    """발송 작업이 자동 안내를 잡고 보내는 중에 들어온 수동 요청.
+
+    발송이 끝나기를 기다린 뒤 "이미 보낸 신청"으로 거절해야 한다. 기다리지 않으면 확인 없이
+    같은 날짜의 안내가 두 번 나간다.
+    """
+    staff = make_user()
+    application = make_application(contact_date=MAR_10)
+    auto = make_notice(application)
+    holding, release = threading.Event(), threading.Event()
+    outcome = {}
+
+    def sender():
+        # 발송 작업이 하는 일: 기록의 행을 잠그고, 보내고, 결과를 적는다.
+        try:
+            with transaction.atomic():
+                locked = ContactNotice.objects.select_for_update().get(pk=auto.pk)
+                holding.set()
+                release.wait(timeout=10)
+                locked.record_success()
+        finally:
+            connection.close()
+
+    def requester():
+        try:
+            outcome["result"] = request(application, staff)
+        except Exception as exc:  # noqa: BLE001 - 예외가 기대하는 결과다
+            outcome["result"] = exc
+        finally:
+            connection.close()
+
+    sending = threading.Thread(target=sender)
+    requesting = threading.Thread(target=requester)
+    sending.start()
+    assert holding.wait(timeout=10)
+    requesting.start()
+    requesting.join(timeout=1)
+    still_waiting = requesting.is_alive()
+    release.set()
+    sending.join(timeout=10)
+    requesting.join(timeout=10)
+
+    assert still_waiting, "수동 요청이 발송이 끝나기를 기다리지 않았다"
+    assert isinstance(outcome["result"], Conflict), outcome["result"]
+    assert outcome["result"].code == "notice_already_sent"
+    assert manual_notices(application).count() == 0
+    auto.refresh_from_db()
+    assert auto.status == "sent"

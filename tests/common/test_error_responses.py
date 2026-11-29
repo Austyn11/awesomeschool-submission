@@ -59,5 +59,13 @@ def test_other_api_errors_keep_their_status_with_code_and_message(client):
     assert response.json()["code"] == "method_not_allowed"
 
 
+def test_malformed_body_is_400_with_same_shape_as_other_400s(client):
+    response = client.get("/parse-error/")
+    assert response.status_code == 400
+    body = response.json()
+    assert list(body) == ["errors"]
+    assert list(body["errors"]) == ["non_field_errors"]
+
+
 def test_unknown_exception_is_not_swallowed():
     assert exception_handler(RuntimeError("boom"), {}) is None

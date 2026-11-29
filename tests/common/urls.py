@@ -3,7 +3,7 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.urls import path
 from rest_framework import serializers
-from rest_framework.exceptions import MethodNotAllowed, Throttled, ValidationError
+from rest_framework.exceptions import MethodNotAllowed, ParseError, Throttled, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -49,4 +49,5 @@ urlpatterns = [
     path("protected/", ProtectedView.as_view()),
     path("throttled/", raising(lambda: Throttled(wait=30))),
     path("not-allowed/", raising(lambda: MethodNotAllowed("GET"))),
+    path("parse-error/", raising(lambda: ParseError())),
 ]

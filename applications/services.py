@@ -210,6 +210,10 @@ def request_manual_notice(
         # 신청 행을 잠가 같은 신청의 요청이 동시에 둘 들어와도 하나만 만든다.
         application = Application.objects.select_for_update().get(pk=application_id)
         notices = ContactNotice.objects.filter(application=application)
+        # 이 신청의 안내 기록도 잠근다. 발송 작업은 신청이 아니라 기록의 행을 잡고 보낸다.
+        # 보내는 중인 기록이 있으면 끝나기를 기다린 뒤에 본다. 기다리지 않으면 방금 나간
+        # 안내를 보지 못하고 확인 없이 한 번 더 보내게 된다.
+        list(notices.select_for_update().values_list("pk", flat=True))
         manual = notices.filter(kind=ContactNotice.Kind.MANUAL)
 
         if manual.filter(status=ContactNotice.Status.PENDING).exists():

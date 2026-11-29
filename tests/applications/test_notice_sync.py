@@ -152,3 +152,23 @@ def test_mail03_new_date_after_manual_notice_is_reserved(staff):
     update(application, staff, contact_date=MAR_15)
 
     assert auto_notices(application) == {MAR_12: "canceled", MAR_15: "pending"}
+
+
+def test_mail03_date_with_pending_manual_notice_is_not_reserved_again(staff):
+    # 수동 요청이 아직 대기 중일 때 다른 수정을 해도 자동 예약이 되살아나지 않는다.
+    # 되살아나면 수동과 자동이 둘 다 나간다.
+    application = make_application(contact_date=MAR_12)
+    make_notice(application, status="canceled")
+    make_notice(application, kind="manual", requested_by=staff, status="pending")
+
+    update(application, staff, name="박수정")
+
+    assert auto_notices(application) == {MAR_12: "canceled"}
+
+
+def test_mail03_reopening_after_contact_date_reserves_nothing(staff):
+    application = make_application(contact_date=date(2026, 3, 9), status="completed")
+
+    update(application, staff, status="received")
+
+    assert auto_notices(application) == {}
