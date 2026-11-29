@@ -10,6 +10,9 @@ dependencies = [
     "psycopg[binary]",
     "celery",
     "redis",
+    # kombu의 Redis 전송이 가져오는데 kombu가 의존성으로 적지 않았다.
+    # 개발 도구에 딸려 와서 테스트에서는 드러나지 않고, 운영 이미지에서만 빠진다.
+    "packaging",
     "gunicorn",
     "gspread",
     "google-auth",

@@ -45,6 +45,7 @@ def database_name_for_tests(base_dir: Path) -> str:
 SECRET_KEY = env_str("DJANGO_SECRET_KEY", "dev-only-not-for-production")
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -100,6 +101,9 @@ DATABASES = {
         "PASSWORD": env_str("POSTGRES_PASSWORD", "awesomeschool"),
         "HOST": env_str("POSTGRES_HOST", "localhost"),
         "PORT": env_int("POSTGRES_PORT", 5432),
+        # 연결을 요청마다 새로 맺지 않는다. 연결 수의 근거는 docker/gunicorn.conf.py에 있다.
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
         "TEST": {"NAME": database_name_for_tests(BASE_DIR)},
     }
 }
@@ -127,6 +131,8 @@ REST_FRAMEWORK = {
     # 권한을 적지 않은 API는 담당자 전용이다. 공개 API는 뷰가 AllowAny를 명시한다.
     "DEFAULT_PERMISSION_CLASSES": ["accounts.access.IsStaff"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Nginx 한 대 뒤에 있다. 요청 수 제한이 Nginx가 아니라 요청자의 주소를 세게 한다.
+    "NUM_PROXIES": env_int("NUM_PROXIES", 1),
 }
 
 # 메일. 로컬은 Mailpit, 운영은 SES다. 메일 서버 호출에는 타임아웃을 건다.
