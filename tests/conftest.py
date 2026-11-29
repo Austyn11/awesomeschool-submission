@@ -49,3 +49,18 @@ def run_concurrently():
         return results
 
     return run
+
+
+@pytest.fixture
+def staff(db):
+    """활성 담당자."""
+    from tests.factories import make_user
+
+    return make_user(email="staff@example.com")
+
+
+@pytest.fixture
+def staff_client(client, staff):
+    """담당자로 로그인한 테스트 클라이언트."""
+    client.force_login(staff)
+    return client
