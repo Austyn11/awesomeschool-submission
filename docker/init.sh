@@ -5,11 +5,7 @@ set -eu
 
 python manage.py migrate --noinput
 
-# 샘플 데이터 명령은 샘플 데이터 갈래(E)가 만든다. 그 갈래를 합칠 때 이 확인을 지운다.
-if python manage.py help seed_demo >/dev/null 2>&1; then
-    python manage.py seed_demo
-else
-    echo "seed_demo 명령이 아직 없습니다. 샘플 데이터를 넣지 않습니다."
-fi
+# 샘플 데이터. 이미 있는 것은 건드리지 않으므로 매번 실행해도 된다.
+python manage.py seed_demo
 
 python manage.py collectstatic --noinput
