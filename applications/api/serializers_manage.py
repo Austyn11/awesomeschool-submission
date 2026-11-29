@@ -1,1 +1,166 @@
-"""담당자 전용 신청 API의 시리얼라이저. B 갈래가 채운다."""
+"""담당자 전용 신청 API의 시리얼라이저.
+
+출력은 읽기 전용이다. 입력은 일반 Serializer로 형식만 본다. 저장은 서비스가 한다.
+"""
+
+from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
+from .. import selectors
+from ..models import (
+    FAILURE_TONE_LABELS,
+    Application,
+    ApplicationStatusLog,
+    ContactNotice,
+    failure_tone_of,
+)
+
+NOTICE_STATE_FIELD = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
+FAILURE_TONE_FIELD = serializers.ChoiceField(choices=list(FAILURE_TONE_LABELS), allow_null=True)
+
+# 문서의 열거형 이름은 입력란의 이름에서 나온다. 같은 값의 묶음이 다른 이름으로 또 나오거나
+# (from_status, to_status, failure_tone) 같은 이름이 다른 묶음을 가리키면(안내 기록의 status)
+# 문서 생성이 경고를 낸다. 그런 입력란은 문자열로 적고 값을 설명에 둔다.
+STATUS_VALUES = ", ".join(Application.Status.values)
+NOTICE_STATUS_VALUES = ", ".join(ContactNotice.Status.values)
+FAILURE_TONE_VALUES = ", ".join(FAILURE_TONE_LABELS)
+
+
+# 오류 응답의 모양은 둘뿐이다(docs/spec.md 7절). 문서에 적는 데 쓴다.
+
+
+class ValidationErrorSerializer(serializers.Serializer):
+    """400. 입력란 이름별 문구 목록. 입력란에 속하지 않는 오류의 이름은 non_field_errors다."""
+
+    errors = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
+
+
+class ErrorSerializer(serializers.Serializer):
+    """403, 404, 409. 오류 코드와 문구."""
+
+    code = serializers.CharField()
+    message = serializers.CharField()
+
+
+# 출력
+
+
+class ApplicationCourseSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    title = serializers.CharField()
+
+
+class ApplicationSerializer(serializers.ModelSerializer):
+    """신청의 표현. 목록의 행과 상세가 같다.
+
+    안내의 값은 조회 함수가 붙인 주석에서 읽는다. 여기서 다시 계산하지 않는다.
+    """
+
+    course = ApplicationCourseSerializer(read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    notice_state = serializers.SerializerMethodField()
+    notice_label = serializers.SerializerMethodField()
+    notice_failure_tone = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Application
+        fields = [
+            "id",
+            "course",
+            "name",
+            "email",
+            "address",
+            "contact_date",
+            "status",
+            "status_label",
+            "notice_state",
+            "notice_label",
+            "notice_failure_tone",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    @extend_schema_field(NOTICE_STATE_FIELD)
+    def get_notice_state(self, application) -> str:
+        return selectors.notice_state(application)
+
+    @extend_schema_field(serializers.CharField(allow_blank=True))
+    def get_notice_label(self, application) -> str:
+        return selectors.NOTICE_STATE_LABELS[selectors.notice_state(application)]
+
+    @extend_schema_field(FAILURE_TONE_FIELD)
+    def get_notice_failure_tone(self, application) -> str | None:
+        """실패의 종류. 안내의 값이 실패일 때만 있다. 오류 종류의 원문은 내보내지 않는다."""
+        if selectors.notice_state(application) != "failed":
+            return None
+        return failure_tone_of(application.notice_error_kind)
+
+
+class StatusLogSerializer(serializers.ModelSerializer):
+    from_status = serializers.CharField(help_text=f"이전 상태({STATUS_VALUES})")
+    to_status = serializers.CharField(help_text=f"새 상태({STATUS_VALUES})")
+    changed_by = serializers.StringRelatedField(help_text="바꾼 담당자의 이름")
+
+    class Meta:
+        model = ApplicationStatusLog
+        fields = ["from_status", "to_status", "changed_by", "note", "created_at"]
+        read_only_fields = fields
+
+
+class ContactNoticeSerializer(serializers.ModelSerializer):
+    status = serializers.CharField(help_text=f"결과({NOTICE_STATUS_VALUES})")
+    requested_by = serializers.StringRelatedField(
+        allow_null=True, help_text="누른 담당자의 이름. 자동 안내는 null"
+    )
+    failure_tone = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ContactNotice
+        fields = [
+            "kind",
+            "status",
+            "target_date",
+            "requested_by",
+            "attempts",
+            "sent_at",
+            "failure_tone",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    @extend_schema_field(
+        serializers.CharField(
+            allow_null=True, help_text=f"실패의 종류({FAILURE_TONE_VALUES}). 실패가 아니면 null"
+        )
+    )
+    def get_failure_tone(self, notice) -> str | None:
+        return notice.failure_tone()
+
+
+class ApplicationDetailSerializer(ApplicationSerializer):
+    """상세. 신청의 표현에 상태 이력과 안내 기록을 더한다. 최근 것이 먼저다."""
+
+    status_logs = serializers.SerializerMethodField()
+    contact_notices = serializers.SerializerMethodField()
+
+    class Meta(ApplicationSerializer.Meta):
+        fields = [*ApplicationSerializer.Meta.fields, "status_logs", "contact_notices"]
+        read_only_fields = fields
+
+    @extend_schema_field(StatusLogSerializer(many=True))
+    def get_status_logs(self, application) -> list:
+        return StatusLogSerializer(selectors.status_logs_of(application), many=True).data
+
+    @extend_schema_field(ContactNoticeSerializer(many=True))
+    def get_contact_notices(self, application) -> list:
+        return ContactNoticeSerializer(selectors.contact_notices_of(application), many=True).data
+
+
+class ApplicationPageSerializer(serializers.Serializer):
+    """목록의 응답. DRF의 PageNumberPagination이 내는 모양이다. 문서에 적는 데 쓴다."""
+
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ApplicationSerializer(many=True)
