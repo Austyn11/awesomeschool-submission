@@ -5,7 +5,8 @@
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.http import Http404
+from django.http import Http404, JsonResponse
+from django.views.csrf import csrf_failure as default_csrf_failure
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import set_rollback
@@ -65,3 +66,16 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
         return _respond(body, exc.status_code)
 
     return None
+
+
+def csrf_failure(request, reason=""):
+    """CSRF 검사에 걸린 요청의 응답(설정의 CSRF_FAILURE_VIEW).
+
+    API의 주소면 다른 403과 같은 본문으로 답한다. 비회원이 쓰는 API는 DRF의 세션 인증이
+    CSRF를 보지 않아 뷰가 csrf_protect를 따로 거는데, 그 실패는 DRF의 예외 처리를 거치지
+    않고 여기로 온다. 화면의 주소는 Django의 기본 응답을 쓴다.
+    """
+    if request.path.startswith("/api/"):
+        body = {"code": "forbidden", "message": FORBIDDEN_MESSAGE}
+        return JsonResponse(body, status=403)
+    return default_csrf_failure(request, reason=reason)

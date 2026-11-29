@@ -46,6 +46,8 @@ SECRET_KEY = env_str("DJANGO_SECRET_KEY", "dev-only-not-for-production")
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+# API의 CSRF 실패도 다른 403과 같은 본문으로 답한다.
+CSRF_FAILURE_VIEW = "common.api.csrf_failure"
 
 INSTALLED_APPS = [
     "django.contrib.auth",

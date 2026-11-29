@@ -69,3 +69,33 @@ def test_malformed_body_is_400_with_same_shape_as_other_400s(client):
 
 def test_unknown_exception_is_not_swallowed():
     assert exception_handler(RuntimeError("boom"), {}) is None
+
+
+def test_csrf_failure_on_api_has_same_shape_as_other_403():
+    from django.test import Client
+
+    response = Client(enforce_csrf_checks=True).post("/api/csrf-protected/", {})
+    assert response.status_code == 403
+    assert response["Content-Type"].startswith("application/json")
+    assert set(response.json()) == {"code", "message"}
+    assert response.json()["code"] == "forbidden"
+
+
+def test_csrf_failure_on_page_stays_html():
+    from django.test import Client
+
+    response = Client(enforce_csrf_checks=True).post("/csrf-protected-page/", {})
+    assert response.status_code == 403
+    assert response["Content-Type"].startswith("text/html")
+
+
+def test_csrf_protected_api_passes_with_token():
+    from django.middleware.csrf import get_token
+    from django.test import Client, RequestFactory
+
+    client = Client(enforce_csrf_checks=True)
+    request = RequestFactory().get("/")
+    token = get_token(request)
+    client.cookies["csrftoken"] = request.META["CSRF_COOKIE"]
+    response = client.post("/api/csrf-protected/", {}, headers={"X-CSRFToken": token})
+    assert response.status_code == 201
