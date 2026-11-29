@@ -6,6 +6,7 @@ exports/api.py
 exports/serializers.py
 exports/urls.py
 exports/management/*
+exports/templatetags/*
 templates/exports/*
 static/exports/*
 tests/exports/*

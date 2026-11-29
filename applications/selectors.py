@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from common.errors import ValidationFailed
 
-from .models import Application, ContactNotice
+from .models import Application, ApplicationStatusLog, ContactNotice
 
 # 안내의 상태와 화면의 문구(docs/spec.md 8절 "안내의 상태")
 NOTICE_STATE_LABELS = {
@@ -172,6 +172,16 @@ def get_application(application_id: int) -> Application:
     """신청 한 건. 없으면(지운 신청 포함) Application.DoesNotExist다."""
     queryset = with_notice_state(Application.objects.select_related("course"))
     return queryset.get(pk=application_id)
+
+
+def status_logs_of(application: Application) -> QuerySet[ApplicationStatusLog]:
+    """신청 한 건의 상태 이력. 최근 것이 먼저다. 바꾼 사람이 함께 온다."""
+    return application.status_logs.select_related("changed_by").order_by("-id")
+
+
+def contact_notices_of(application: Application) -> QuerySet[ContactNotice]:
+    """신청 한 건의 안내 기록(자동과 수동, 취소 포함). 최근 것이 먼저다. 요청한 담당자가 함께 온다."""
+    return application.contact_notices.select_related("requested_by").order_by("-id")
 
 
 def notice_state(application: Application, today: date | None = None) -> str:
