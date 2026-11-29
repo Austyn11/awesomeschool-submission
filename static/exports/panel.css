@@ -1,0 +1,82 @@
+/* 내보내기 조각. 색과 간격은 shared/base.css의 변수를 쓴다. */
+
+.export-panel {
+  margin: var(--space-6) 0;
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.export-panel__title {
+  font-size: 1.125rem;
+}
+
+.export-panel__heading {
+  font-size: 1rem;
+  margin-bottom: var(--space-2);
+}
+
+.export-panel__block + .export-panel__block {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.export-panel__note {
+  font-size: 0.875rem;
+  margin: var(--space-2) 0 0;
+}
+
+.export-panel__periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* 고른 기간은 색과 굵기를 함께 바꾼다. */
+.export-panel__period[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.export-panel__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.export-panel__dates > div {
+  flex: 1 1 12rem;
+  max-width: 16rem;
+}
+
+.export-panel__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.export-panel__warning {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-warning);
+}
+
+.export-panel__status {
+  margin: var(--space-3) 0 0;
+  min-height: 1.6em;
+}
+
+.export-panel__status[data-tone="error"] {
+  color: var(--color-danger);
+}
+
+.export-panel__status[data-tone="success"] {
+  color: var(--color-success);
+}
