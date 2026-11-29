@@ -18,7 +18,7 @@
 
 | 단계 | 브랜치 | 상태 |
 |---|---|---|
-| 0단계 | `feat/foundation` | 시작 전 |
+| 0단계 | `feat/foundation` | 구현 완료, 검토 대기(풀 리퀘스트 1번). 상세 계획은 `docs/plans/0-foundation.md` |
 | A 포털 | `track/a-portal` | 시작 전 |
 | B 관리자 화면 | `track/b-backoffice` | 시작 전 |
 | C 메일 | `track/c-mail` | 시작 전 |
@@ -154,12 +154,12 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 | 모델 | 주요 항목 | 제약과 비고 |
 |---|---|---|
-| User | 이메일(로그인 ID), 이름, 활성 여부 | 처음부터 커스텀 사용자 모델. 이메일은 소문자로 저장하고 고유 |
+| User | 이메일(로그인 ID), 이름, 활성 여부 | 처음부터 커스텀 사용자 모델. 이메일은 소문자로 저장하고 고유(소문자는 검사 제약으로도 막는다). 역할과 관리자 표시가 없다 |
 | Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 공개 여부, 모집 마감일(선택) | 슬러그 고유. `is_open_on(날짜)` |
 | CurriculumItem | 교육, 순서, 제목, 설명 | (교육, 순서) 고유. 교육과 함께 지워진다 |
-| Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일) 고유. 교육은 신청이 있으면 지울 수 없다(PROTECT) |
+| Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일) 고유. 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
-| ContactNotice | 신청, 기준 날짜, 구분(자동/수동), 요청한 담당자(수동만), 상태(대기/발송 완료/실패/취소), 시도 횟수, 생성 시각, 마지막 시도 시각, 발송 시각, 오류 종류 | 자동은 (신청, 기준 날짜) 고유. 수동이면 요청자가 있고 자동이면 없다(검사 제약). 대기 기록만 담는 부분 인덱스. 신청과 함께 지워진다. 받는 주소와 본문은 저장하지 않는다 |
+| ContactNotice | 신청, 기준 날짜, 구분(자동/수동), 요청한 담당자(수동만), 상태(대기/발송 완료/실패/취소), 시도 횟수, 생성 시각, 마지막 시도 시각, 발송 시각, 오류 종류 | 자동은 (신청, 기준 날짜) 고유. 대기 중인 수동은 신청마다 하나(부분 고유). 수동이면 요청자가 있고 자동이면 없다(검사 제약). 수동의 기준 날짜는 요청한 때의 연락 가능 날짜다. 대기 기록만 담는 부분 인덱스. 신청과 함께 지워진다. 받는 주소와 본문은 저장하지 않는다 |
 | ExportJob | 요청자, 필터 조건, 스프레드시트 ID, 상태(대기/실행중/완료/실패), 내보낸 행 수, 결과 주소, 오류 종류, 생성·시작·완료 시각 | 대기나 실행중인 작업은 스프레드시트마다 하나(부분 고유 제약) |
 
 - 담당자 계정을 가리키는 외래 키(바꾼 사람, 요청자)는 계정의 삭제를 막는다(PROTECT).
@@ -177,21 +177,24 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | `update_application(*, application_id, actor, changes, note="")` | 내용 수정과 상태 변경, 이력, 예약 맞추기 |
 | `delete_application(*, application_id, actor)` | 신청과 그 이력, 안내 기록을 지우고 번호와 지운 사람을 로그에 남긴다 |
 | `request_manual_notice(*, application_id, actor, confirm_resend=False)` | 수동 발송 요청 한 건 |
-| `request_manual_notices(*, application_ids, actor)` | 여러 건. 요청한 수와 건너뛴 수 |
+| `request_manual_notices(*, application_ids, actor)` | 여러 건. `ManualNoticesResult(requested, skipped)`를 돌려준다 |
 | `_sync_contact_notice(application)` | 자동 예약을 신청의 지금 값에 맞춘다. 접수와 수정이 부른다 |
 
 **`applications/selectors.py`**
 
 | 함수 | 하는 일 |
 |---|---|
-| `list_applications(filters)` | 필터, 검색, 정렬을 적용한 쿼리셋. `mail` 조건을 포함한다 |
-| `get_application(application_id)` | 신청 한 건 |
+| `list_applications(filters=None, *, today=None)` | 필터, 검색, 정렬을 적용한 쿼리셋. `mail` 조건을 포함한다. 쿼리 문자열의 값을 그대로 받아(`request.GET`도 된다) 여기서 해석하고 검증한다. 잘못된 값은 `ValidationFailed`. 정렬은 `ORDERING_CHOICES`, 안내 조건은 `MAIL_FILTERS` |
+| `with_notice_state(queryset, today=None)` | 신청마다 주석 둘을 붙인다. `notice_state_value`(안내의 상태), `notice_error_kind`(지금 날짜의 가장 최근 실패의 오류 종류). 안내의 상태를 정하는 식은 여기 한 곳에만 있다. 목록과 한 건 조회에는 이미 붙어 있다 |
+| `get_application(application_id)` | 신청 한 건. 교육과 주석이 함께 온다. 없으면 `Application.DoesNotExist` |
 | `notice_state(application, today=None)` | 안내의 상태 한 값(spec 8절). 문구는 `NOTICE_STATE_LABELS` |
 | `contact_notices_due_for_sending(*, now=None)` | 지금 보낼 기록 |
 
-**`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`.
+**`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`. 목록처럼 기록 없이 오류 종류만 있을 때는 `applications.models.failure_tone_of(error_kind)`를 쓴다. 문구는 `FAILURE_TONE_LABELS`.
 
-**예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구)`는 409, 모델의 `DoesNotExist`는 404가 된다.
+**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일만 본다. 공개 여부는 따로 본다).
+
+**예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다.
 
 **설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=10`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
@@ -201,7 +204,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 | 순서 | 작업 | 만드는 것 | 확인 |
 |---|---|---|---|
-| 1 | 프로젝트 뼈대 | `pyproject.toml`, `uv.lock`, `manage.py`, `config/`, 앱 아홉 개의 빈 뼈대, `.importlinter`, `.gitignore`, `.env.example`, `Makefile`의 나머지 명령 | `make lint`, 설정 테스트(시간대, 허용 호스트, 설정값) |
+| 1 | 프로젝트 뼈대 | `pyproject.toml`, `uv.lock`, `manage.py`, `config/`, 앱 아홉 개의 빈 뼈대, `.importlinter`, `.gitignore`, `.env.example`, `Makefile`의 나머지 명령, `compose.yaml`의 `db`(테스트가 쓴다) | `make lint`, 설정 테스트(시간대, 허용 호스트, 설정값) |
 | 2 | 공통 | `common/errors.py`, `common/api.py`, `common/middleware.py` | 예외별 응답 형태, `/healthz`가 어떤 호스트로 와도 200 |
 | 3 | 계정 | `User`, 로그인 폼, `StaffRequiredMixin`, `IsStaff`, 로그인·로그아웃 주소 | AUTH-01, AUTH-02 |
 | 4 | 교육 모델 | `Course`, `CurriculumItem`, `is_open_on` | APP-03의 모델 부분, 고유 제약 |
@@ -265,6 +268,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 ### E. 샘플 데이터
 
 - **만드는 것**: `seed_demo` 명령과 `--reset`, 샘플 이미지(PNG).
+- **합칠 때**: `docker/init.sh`는 `seed_demo` 명령이 있을 때만 실행하게 돼 있다. 통합 담당이 이 확인을 지워, 명령이 없으면 초기화가 실패하게 한다.
 - **규칙**: spec 11절.
 - **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내의 여섯 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
 - 샘플 신청은 명령 안의 고정된 이메일 목록으로 구분한다. 모델에 샘플 표시를 두지 않는다.

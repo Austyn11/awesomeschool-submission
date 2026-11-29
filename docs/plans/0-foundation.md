@@ -5,7 +5,7 @@
 - **목표**: 갈래 A~F가 서로를 부르지 않고 이 단계의 함수만 불러 동시에 진행할 수 있도록, 모델과 업무 규칙(서비스, 조회 함수), 주소의 자리, 실행 환경, 하네스를 끝까지 만든다.
 - **브랜치**: `feat/foundation`
 - **기술**: Python 3.13, Django 5.2, DRF, drf-spectacular, PostgreSQL 17, Celery, Redis, uv, pytest, pytest-django, time-machine, ruff, import-linter
-- **상태**: 검토 대기. 구현을 시작하지 않았다.
+- **상태**: 구현 완료. 풀 리퀘스트 1번에서 검토 대기. 계획과 달라진 곳은 맨 아래 "구현하면서 달라진 것"에 있다.
 
 실행하는 쪽(사람이든 에이전트든)은 작업을 번호 순서로 하나씩 한다. 작업 안의 체크 항목(`- [ ]`)이 진행 표시다.
 
@@ -1134,3 +1134,20 @@ api.message(data)                // → 문구. 409 등의 message. 없으면 �
 - 주소, 뷰 클래스의 이름, 주소의 이름, 작업의 이름(12번).
 - 테스트 도구: `queued_tasks`, `run_concurrently`, `staff`, `staff_client`, `tests/factories.py`의 `make_user`, `make_course`, `make_application`, `make_notice`.
 - 화면 도구: `templates/base.html`의 블록, `api.request`, `api.fieldErrors`, `api.message`.
+
+## 구현하면서 달라진 것
+
+계획을 쓴 뒤 구현하면서 정한 것이다. 위의 본문과 다르면 이 절이 맞다.
+
+| 번호 | 달라진 것 | 이유 | 틀렸다면 드는 비용 |
+|---|---|---|---|
+| R1 | `Makefile`이 `.env`가 있으면 그 값을 명령에 넘긴다(`-include .env`, `export`) | 이 컴퓨터의 5432를 다른 PostgreSQL이 쓰고 있었다. `POSTGRES_PORT` 하나로 컨테이너의 포트와 테스트를 함께 옮긴다 | `.env`에 적은 값이 `make`의 모든 명령에 들어간다. `uv run pytest`를 직접 부르면 `.env`를 읽지 않는다(`AGENTS.md`에 적었다) |
+| R2 | 의존성에 `packaging`을 더했다 | kombu의 Redis 전송이 가져오는데 kombu가 의존성으로 적지 않았다. 개발 도구에만 딸려 와서 테스트는 통과하고, 운영 이미지에서 워커와 스케줄러가 뜨지 않았다. 14번의 실제 실행에서 찾았다 | 없음 |
+| R3 | ruff가 `docs/`를 보지 않는다 | 형식 도구가 문서 안의 코드 조각을 고쳤다 | 없음 |
+| R4 | 인덱스 이름: `notice_pending_idx`, `application_contact_date_idx`, `application_created_at_idx` | Django의 인덱스 이름은 30자까지다 | 없음 |
+| R5 | 안내의 상태 표를 `tests/applications/notice_cases.py`에 두고 `test_notice_state`와 `test_manual_notice`가 함께 쓴다. `tests/applications/conftest.py`가 오늘을 2026-03-10으로 고정한다(`frozen_today`) | 값, 필터, 여러 건 발송이 같은 표를 본다 | 없음 |
+| R6 | 오류 응답: 429에 `Retry-After` 헤더를 붙인다. DRF의 `AuthenticationFailed`와 Django의 `PermissionDenied`도 403 `forbidden`이다. CSRF 실패도 같은 본문이다 | DRF의 세션 인증은 CSRF 실패를 `PermissionDenied`로 던진다 | CSRF 실패와 로그인하지 않음의 문구가 같다. 화면에서 구분이 필요해지면 코드를 나눈다 |
+| R7 | Nginx와 Gunicorn의 접근 로그에 쿼리 문자열을 남기지 않는다 | 목록의 검색어(`q`)에 이름이나 이메일이 들어 있다(spec 5절 "개인정보가 다른 곳에 남지 않게 하는 규칙") | 접근 로그로 필터 조건을 볼 수 없다 |
+| R8 | `compose.yaml`이 `./secrets`를 `/app/secrets`로 붙인다(읽기 전용). `secrets/`는 git이 보지 않는다. `NUM_PROXIES` 환경변수(기본 1) | Sheets의 키 파일을 웹 서버와 워커에 주는 자리. 요청 수 제한이 Nginx의 주소가 아니라 요청자의 주소를 세게 한다 | 프록시가 한 대가 아닌 환경에서는 `NUM_PROXIES`를 고쳐야 한다 |
+| R9 | 계획에 없던 테스트를 더했다. 수정의 오류를 모아서 던지는지, `updated_at`이 바뀐 때만 갱신되는지, 완료와 날짜 변경을 함께 보낸 경우, 수동 요청 뒤 새 날짜의 예약, 거절하는 순서, 하루 한도가 결과와 무관한지, `request.GET`을 그대로 받는지 | 구현하면서 경계가 드러났다 | 없음 |
+| R10 | 테스트를 먼저 쓰고 실패를 본 뒤 구현했다. 다만 대부분의 "실패"는 구현이 없어서 난 import 오류였다. 잠금을 뺐을 때 APP-05의 테스트가 실패하는 것만 따로 확인했다. 13번의 테스트는 이미 있던 스크립트를 보는 것이라 처음부터 통과했고, 대신 위반을 넣은 짝 테스트로 확인했다 | | 테스트가 규칙을 제대로 보는지는 독립 검토에서 다시 본다 |

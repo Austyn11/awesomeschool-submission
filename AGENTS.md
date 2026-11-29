@@ -27,12 +27,14 @@
 |---|---|
 | `make setup-dev` | 개발 도구를 설치하고 커밋 전 훅을 켠다. 작업 폴더마다 한 번 |
 | `make up`, `make down` | 전체 환경을 컨테이너로 실행하고 내린다. 통합 담당만 쓴다 |
+| `make db` | 테스트가 쓰는 PostgreSQL 컨테이너만 띄운다 |
+| `make migrate` | 마이그레이션을 적용한다 |
 | `make test TEST_ARGS=tests/<폴더>` | 테스트. 인자를 빼면 전체 |
 | `make scope-check TRACK=<글자>` | 바뀐 파일이 갈래의 담당 경로 안에 있는지 |
 | `make harness-check` | 문서의 규칙 식별자와 테스트의 연결 |
 | `make check` | 코드 검사, 문서 연결, 누락된 마이그레이션, import 규칙, 전체 테스트 |
 
-테스트는 PostgreSQL이 필요하다(`docker compose up -d db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다.
+테스트는 PostgreSQL이 필요하다(`make db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다. 이 컴퓨터의 5432를 다른 PostgreSQL이 쓰고 있으면 `.env`에 `POSTGRES_PORT`를 적는다. `make`가 `.env`의 값을 명령에 넘기므로 컨테이너와 테스트가 함께 따른다. `uv run pytest`를 직접 부르면 `.env`를 읽지 않는다. `make test`를 쓴다.
 
 ## 핵심 원칙
 
