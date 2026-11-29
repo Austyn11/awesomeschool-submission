@@ -1,0 +1,41 @@
+.PHONY: setup-dev up down logs test lint format scope-check harness-check check shell
+
+# 사람, AI, CI가 같은 명령을 쓴다.
+
+setup-dev: ## 개발 도구를 설치하고 커밋 전 훅을 켠다. 작업 폴더마다 한 번
+	uv sync
+	git config core.hooksPath .githooks
+
+up: ## 전체 환경을 컨테이너로 실행한다
+	docker compose up --build -d
+
+down: ## 컨테이너를 내린다
+	docker compose down
+
+logs: ## 로그를 본다
+	docker compose logs -f --tail 100
+
+test: ## 테스트. PostgreSQL이 필요하다(docker compose up -d db). 예: make test TEST_ARGS=tests/portal
+	uv run pytest -q $(TEST_ARGS)
+
+lint: ## 코드 검사와 형식 검사
+	uv run ruff check .
+	uv run ruff format --check .
+
+format: ## 형식을 자동으로 고친다
+	uv run ruff check --fix .
+	uv run ruff format .
+
+scope-check: ## 바뀐 파일이 갈래의 담당 경로 안에 있는지 본다. 예: make scope-check TRACK=b
+	bash scripts/check_ownership.sh $(or $(TRACK),auto) $(or $(BASE),main)
+
+harness-check: ## 문서의 규칙 식별자와 테스트의 연결을 본다
+	python3 scripts/check_harness.py
+
+check: lint harness-check ## 검사, 문서 연결, 누락된 마이그레이션, import 규칙, 전체 테스트
+	uv run python manage.py makemigrations --check --dry-run
+	uv run lint-imports
+	uv run pytest -q
+
+shell: ## Django 셸
+	docker compose exec web python manage.py shell

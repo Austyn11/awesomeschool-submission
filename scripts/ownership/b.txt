@@ -1,0 +1,8 @@
+backoffice/*
+applications/api/manage.py
+applications/api/manage_urls.py
+applications/api/serializers_manage.py
+templates/backoffice/*
+templates/registration/*
+static/backoffice/*
+tests/backoffice/*

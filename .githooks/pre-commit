@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# 커밋 전 검사. 어떤 도구로 고쳤든, 사람이 고쳤든 커밋할 때 실행된다.
+#
+# 설치: make setup-dev  (git config core.hooksPath .githooks)
+#
+# 빠른 검사만 한다. 전체 테스트는 make check와 CI가 한다. 이 훅은 건너뛸 수 있으므로
+# (git commit --no-verify) 최종 판정은 CI가 한다.
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+fail() {
+  echo "커밋 중단: $1" >&2
+  exit 1
+}
+
+# 1. main에 직접 커밋하지 않는다. 브랜치에서 작업하고 풀 리퀘스트로 합친다.
+#    저장소를 만드는 첫 커밋은 예외다. 아직 커밋이 하나도 없으면 통과시킨다.
+branch="$(git branch --show-current)"
+if [ "$branch" = "main" ] && git rev-parse --verify -q HEAD >/dev/null \
+  && [ "${ALLOW_MAIN_COMMIT:-}" != "1" ]; then
+  fail "main에 직접 커밋하지 않습니다. 브랜치를 만들어 작업하세요."
+fi
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+# 2. 비밀 파일과 키를 커밋하지 않는다.
+while IFS= read -r file; do
+  [ -z "$file" ] && continue
+  case "$file" in
+    .env|*/.env|*.sa.json|*settings.local.json)
+      fail "비밀값이나 개인 설정이 담긴 파일입니다: $file" ;;
+  esac
+done <<< "$staged"
+
+# 패턴이 이 파일 자신과 맞지 않도록 대괄호로 쪼개 적었다.
+if git diff --cached -U0 | grep -E '^\+' | grep -Eq 'BEGIN [A-Z ]*PRIVATE KE[Y]|"private_ke[y]"[[:space:]]*:'; then
+  fail "추가한 내용에 비밀 키로 보이는 값이 있습니다."
+fi
+
+# 3. 갈래 브랜치에서는 담당 경로 안의 파일만 커밋한다.
+if ! bash scripts/check_ownership.sh --staged auto; then
+  fail "담당 경로 밖의 파일은 고치지 않고 보고에 적습니다."
+fi
+
+# 4. 파이썬 파일의 검사와 형식. 도구를 실행하지 못하면 통과로 보지 않는다.
+python_files="$(printf '%s\n' "$staged" | grep -E '\.py$' | grep -v '/migrations/' || true)"
+if [ -n "$python_files" ] && [ -f pyproject.toml ]; then
+  command -v uv >/dev/null 2>&1 || fail "uv가 없어 검사를 실행하지 못했습니다."
+  # shellcheck disable=SC2086
+  uv run --quiet ruff check $python_files || fail "코드 검사에 걸렸습니다. make format을 실행해 보세요."
+  # shellcheck disable=SC2086
+  uv run --quiet ruff format --check $python_files || fail "형식이 맞지 않습니다. make format을 실행하세요."
+fi

@@ -1,0 +1,6 @@
+notifications/mail.py
+applications/mailing.py
+applications/tasks.py
+applications/management/*
+templates/notifications/*
+tests/notifications/*

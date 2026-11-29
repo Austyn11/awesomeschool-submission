@@ -1,0 +1,10 @@
+portal/*
+courses/api.py
+courses/serializers.py
+courses/api_urls.py
+applications/api/public.py
+applications/api/public_urls.py
+applications/api/serializers_public.py
+templates/portal/*
+static/portal/*
+tests/portal/*

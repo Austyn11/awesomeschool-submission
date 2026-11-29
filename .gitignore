@@ -1,0 +1,22 @@
+# 비밀값과 개인 설정
+.env
+*.sa.json
+.claude/settings.local.json
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+
+# 실행 중에 생기는 파일
+staticfiles/
+media/
+celerybeat-schedule*
+
+# 편집기와 운영체제
+.idea/
+.vscode/
+.DS_Store
