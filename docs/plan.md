@@ -19,15 +19,15 @@
 | 단계 | 브랜치 | 상태 |
 |---|---|---|
 | 0단계 | `feat/foundation` | 완료. 풀 리퀘스트 1번으로 합쳤다. 상세 계획은 `docs/plans/0-foundation.md` |
-| A 포털 | `track/a-portal` | 시작 전 |
-| B 관리자 화면 | `track/b-backoffice` | 시작 전 |
-| C 메일 | `track/c-mail` | 시작 전 |
-| D 내보내기 | `track/d-exports` | 시작 전 |
+| A 포털 | `track/a-portal` | 시작 전. 상세 계획은 `docs/plans/a-portal.md` |
+| B 관리자 화면 | `track/b-backoffice` | 시작 전. 상세 계획은 `docs/plans/b-backoffice.md` |
+| C 메일 | `track/c-mail` | 시작 전. 상세 계획은 `docs/plans/c-mail.md` |
+| D 내보내기 | `track/d-exports` | 시작 전. 상세 계획은 `docs/plans/d-exports.md` |
 | E 샘플 데이터 | `track/e-demo` | 완료. 풀 리퀘스트 2번으로 합쳤다 |
 | F 문서 | `track/f-docs` | 시작 전 |
 | 통합 | `feat/integration` | 시작 전 |
 
-갈래 A~D의 상세 계획은 그 갈래를 시작할 때 `docs/plans/`에 쓴다. 0단계가 끝나야 갈래가 부를 함수의 정확한 모양이 정해지기 때문이다. E와 F는 상세 계획을 쓰지 않는다. 5절의 내용이 계획이고, 넘기고 합치는 절차도 가볍다(`AGENTS.md`의 "완료 조건").
+갈래 A~D의 상세 계획은 0단계가 끝난 뒤 공통 담당이 `docs/plans/`에 쓴다. 0단계가 끝나야 갈래가 부를 함수의 정확한 모양이 정해지기 때문이다. 네 갈래는 담당 경로가 겹치지 않고 서로의 코드를 부르지 않으므로 동시에 진행하고, 합칠 때만 순서대로 하나씩 합친다. E와 F는 상세 계획을 쓰지 않는다. 5절의 내용이 계획이고, 넘기고 합치는 절차도 가볍다(`AGENTS.md`의 "완료 조건").
 
 합치는 순서는 E, A, B, C, D, F다. 샘플 데이터가 먼저 들어가야 뒤의 갈래를 화면에서 확인할 수 있다. 풀 리퀘스트는 한 번에 하나씩 합친다.
 
@@ -187,6 +187,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | `list_applications(filters=None, *, today=None)` | 필터, 검색, 정렬을 적용한 쿼리셋. `mail` 조건을 포함한다. 쿼리 문자열의 값을 그대로 받아(`request.GET`도 된다) 여기서 해석하고 검증한다. 잘못된 값은 `ValidationFailed`. 정렬은 `ORDERING_CHOICES`, 안내 조건은 `MAIL_FILTERS` |
 | `with_notice_state(queryset, today=None)` | 신청마다 주석 둘을 붙인다. `notice_state_value`(안내의 상태), `notice_error_kind`(지금 날짜의 가장 최근 실패의 오류 종류). 안내의 상태를 정하는 식은 여기 한 곳에만 있다. 목록과 한 건 조회에는 이미 붙어 있다 |
 | `get_application(application_id)` | 신청 한 건. 교육과 주석이 함께 온다. 없으면 `Application.DoesNotExist` |
+| `status_logs_of(application)`, `contact_notices_of(application)` | 신청 한 건의 상태 이력과 안내 기록. 최근 것이 먼저이고 담당자가 함께 온다. 신청 상세가 쓴다 |
 | `notice_state(application, today=None)` | 안내의 상태 한 값(spec 8절). 문구는 `NOTICE_STATE_LABELS` |
 | `contact_notices_due_for_sending(*, now=None)` | 지금 보낼 기록 |
 
@@ -246,7 +247,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`, `request_manual_notices`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
 - **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.
-- **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다.
+- **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다. B는 조각에 값을 넘기지 않는다. 조각은 템플릿 문맥의 `request`만 쓰고, 설정 여부는 자기 템플릿 태그(`exports/templatetags/`)로 읽는다.
 
 ### C. 메일
 
