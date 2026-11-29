@@ -146,3 +146,44 @@ def test_data01_get_application_of_deleted_id_raises_does_not_exist(staff):
 
     with pytest.raises(Application.DoesNotExist):
         get_application(made.pk)
+
+
+def test_status_logs_are_newest_first_with_actor(staff, django_assert_num_queries):
+    from applications.selectors import status_logs_of
+    from applications.services import update_application
+
+    application = make_application()
+    other = make_application()
+    update_application(application_id=application.pk, actor=staff, changes={"status": "reviewing"})
+    update_application(
+        application_id=application.pk, actor=staff, changes={"status": "completed"}, note="끝"
+    )
+    update_application(application_id=other.pk, actor=staff, changes={"status": "reviewing"})
+
+    with django_assert_num_queries(1):
+        logs = list(status_logs_of(application))
+        actors = [log.changed_by.email for log in logs]
+
+    assert [(log.from_status, log.to_status) for log in logs] == [
+        ("reviewing", "completed"),
+        ("received", "reviewing"),
+    ]
+    assert actors == [staff.email, staff.email]
+
+
+def test_contact_notices_are_newest_first_with_requester(staff, django_assert_num_queries):
+    from applications.selectors import contact_notices_of
+    from tests.factories import make_notice
+
+    application = make_application()
+    other = make_application()
+    auto = make_notice(application, status="canceled")
+    manual = make_notice(application, kind="manual", requested_by=staff)
+    make_notice(other)
+
+    with django_assert_num_queries(1):
+        notices = list(contact_notices_of(application))
+        requesters = [notice.requested_by for notice in notices]
+
+    assert [notice.pk for notice in notices] == [manual.pk, auto.pk]
+    assert requesters == [staff, None]

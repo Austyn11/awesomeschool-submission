@@ -32,7 +32,7 @@ def test_business_settings_have_documented_values():
     assert settings.MANUAL_NOTICE_DAILY_LIMIT == 3
     assert settings.MANUAL_NOTICE_BULK_LIMIT == 100
     assert settings.SHEETS_EXPORT_MAX_ROWS == 5000
-    assert settings.EXPORT_STALE_MINUTES == 10
+    assert settings.EXPORT_STALE_MINUTES == 2
     assert settings.APPLICATION_THROTTLE_RATE == "300/hour"
 
 

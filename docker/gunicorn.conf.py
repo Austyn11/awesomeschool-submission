@@ -14,7 +14,8 @@ bind = "0.0.0.0:8000"
 worker_class = "gthread"
 workers = 2
 threads = 4
-# 메일과 Sheets는 요청 안에서 부르지 않는다. 오래 걸리는 요청은 CSV 내려받기뿐이다.
+# 메일은 요청 안에서 보내지 않는다. 오래 걸리는 요청은 CSV 내려받기와 Sheets 내보내기다.
+# Sheets 내보내기는 Google 호출마다 타임아웃을 걸어 Nginx의 제한 시간(35초) 안에 끝낸다.
 timeout = 30
 graceful_timeout = 30
 accesslog = "-"

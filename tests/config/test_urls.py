@@ -118,3 +118,13 @@ def test_manage_api_placeholders_reject_anonymous_requests(client):
 @pytest.mark.django_db
 def test_no_admin_urls(client):
     assert client.get("/admin/").status_code == 404
+
+
+def test_media_is_served_by_django_only_in_debug():
+    # 개발 서버에서만 Django가 업로드 이미지를 준다. 컨테이너에서는 Nginx가 준다.
+    from config.urls import media_urlpatterns
+
+    assert media_urlpatterns(debug=False) == []
+    patterns = media_urlpatterns(debug=True)
+    assert len(patterns) == 1
+    assert patterns[0].pattern.match("media/courses/sample.png")

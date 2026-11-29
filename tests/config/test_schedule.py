@@ -7,7 +7,6 @@ from config.celery import app
 
 PENDING_FILES = [
     settings.BASE_DIR / "tests/notifications/pending_tasks.txt",
-    settings.BASE_DIR / "tests/exports/pending_tasks.txt",
 ]
 
 
@@ -44,11 +43,10 @@ def test_ops02_pending_names_are_all_scheduled():
     assert pending_names() - scheduled_names() == set()
 
 
-def test_schedule_runs_both_tasks_every_ten_minutes():
+def test_schedule_runs_notice_dispatch_every_ten_minutes():
     schedule = app.conf.beat_schedule
     assert {entry["task"] for entry in schedule.values()} == {
         "applications.dispatch_contact_notices",
-        "exports.fail_stale_jobs",
     }
     for entry in schedule.values():
         assert entry["schedule"] == crontab(minute="*/10")

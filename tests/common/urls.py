@@ -1,7 +1,10 @@
 """예외를 던지기만 하는 테스트용 뷰."""
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.http import HttpResponse
 from django.urls import path
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
 from rest_framework import serializers
 from rest_framework.exceptions import MethodNotAllowed, ParseError, Throttled, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -33,6 +36,21 @@ class SerializerView(APIView):
         return Response({})
 
 
+@method_decorator(csrf_protect, name="dispatch")
+class CsrfProtectedPublicView(APIView):
+    """비회원이 쓰는 API. 세션 인증이 CSRF를 보지 않으므로 뷰가 따로 켠다."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        return Response({}, status=201)
+
+
+@csrf_protect
+def csrf_protected_page(request):
+    return HttpResponse("ok")
+
+
 class ProtectedView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -41,6 +59,8 @@ class ProtectedView(APIView):
 
 
 urlpatterns = [
+    path("api/csrf-protected/", CsrfProtectedPublicView.as_view()),
+    path("csrf-protected-page/", csrf_protected_page),
     path("validation-failed/", raising(lambda: ValidationFailed({"email": ["x"]}))),
     path("serializer/", SerializerView.as_view()),
     path("list-error/", raising(lambda: ValidationError(["x"]))),

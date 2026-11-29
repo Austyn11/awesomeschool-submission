@@ -1,0 +1,24 @@
+"""API 문서(/api/docs/)가 요청과 응답을 빠짐없이 담는지.
+
+APIView는 serializer_class가 없어서 drf-spectacular가 요청과 응답을 추측하지 못한다.
+뷰의 메서드마다 @extend_schema로 적는다. 빠뜨리면 문서 생성이 경고를 내고 여기서 걸린다.
+"""
+
+import os
+
+import pytest
+from django.core.management import CommandError, call_command
+
+
+def generate(*options):
+    call_command("spectacular", "--fail-on-warn", "--file", os.devnull, *options)
+
+
+def test_api_docs_are_generated_without_warnings():
+    generate()
+
+
+def test_api_docs_check_catches_view_without_schema():
+    # 검사가 실제로 잡는지 본다. 테스트용 주소에는 요청과 응답을 적지 않은 뷰가 있다.
+    with pytest.raises(CommandError):
+        generate("--urlconf", "tests.common.urls")

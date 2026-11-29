@@ -19,15 +19,15 @@
 | 단계 | 브랜치 | 상태 |
 |---|---|---|
 | 0단계 | `feat/foundation` | 완료. 풀 리퀘스트 1번으로 합쳤다. 상세 계획은 `docs/plans/0-foundation.md` |
-| A 포털 | `track/a-portal` | 시작 전 |
-| B 관리자 화면 | `track/b-backoffice` | 시작 전 |
-| C 메일 | `track/c-mail` | 시작 전 |
-| D 내보내기 | `track/d-exports` | 시작 전 |
+| A 포털 | `track/a-portal` | 시작 전. 상세 계획은 `docs/plans/a-portal.md` |
+| B 관리자 화면 | `track/b-backoffice` | 시작 전. 상세 계획은 `docs/plans/b-backoffice.md` |
+| C 메일 | `track/c-mail` | 시작 전. 상세 계획은 `docs/plans/c-mail.md` |
+| D 내보내기 | `track/d-exports` | 시작 전. 상세 계획은 `docs/plans/d-exports.md` |
 | E 샘플 데이터 | `track/e-demo` | 완료. 풀 리퀘스트 2번으로 합쳤다 |
 | F 문서 | `track/f-docs` | 시작 전 |
 | 통합 | `feat/integration` | 시작 전 |
 
-갈래 A~D의 상세 계획은 그 갈래를 시작할 때 `docs/plans/`에 쓴다. 0단계가 끝나야 갈래가 부를 함수의 정확한 모양이 정해지기 때문이다. E와 F는 상세 계획을 쓰지 않는다. 5절의 내용이 계획이고, 넘기고 합치는 절차도 가볍다(`AGENTS.md`의 "완료 조건").
+갈래 A~D의 상세 계획은 0단계가 끝난 뒤 공통 담당이 `docs/plans/`에 쓴다. 0단계가 끝나야 갈래가 부를 함수의 정확한 모양이 정해지기 때문이다. 네 갈래는 담당 경로가 겹치지 않고 서로의 코드를 부르지 않으므로 동시에 진행하고, 합칠 때만 순서대로 하나씩 합친다. E와 F는 상세 계획을 쓰지 않는다. 5절의 내용이 계획이고, 넘기고 합치는 절차도 가볍다(`AGENTS.md`의 "완료 조건").
 
 합치는 순서는 E, A, B, C, D, F다. 샘플 데이터가 먼저 들어가야 뒤의 갈래를 화면에서 확인할 수 있다. 풀 리퀘스트는 한 번에 하나씩 합친다.
 
@@ -37,7 +37,7 @@
 |---|---|
 | 언어, 프레임워크 | Python 3.13, Django 5.2 LTS, Django REST Framework, drf-spectacular |
 | DB | PostgreSQL 17 |
-| 작업 큐 | Celery, Redis |
+| 작업 큐 | Celery, Redis. 안내 메일의 발송에 쓴다. Sheets 내보내기는 요청 안에서 실행한다 |
 | 웹 서버 | Nginx, Gunicorn(스레드 방식 워커) |
 | 화면 | Django 템플릿, 순수 JavaScript, CSS |
 | 외부 연동 | gspread, google-auth |
@@ -95,6 +95,7 @@
 | 모델의 메서드 | 한 행의 값만으로 답하는 규칙(모집 중인지, 실패의 종류) |
 
 - 화면, API, 정기 작업이 같은 서비스 함수를 부른다.
+- API 뷰는 `APIView`다. 입력의 시리얼라이저는 일반 `Serializer`이고 저장은 서비스가 한다. 출력에는 `ModelSerializer`를 써도 된다. 뷰의 메서드마다 `@extend_schema`로 요청과 응답을 적고, `tests/config/test_api_docs.py`가 문서 생성에 경고가 없는지 본다.
 - 관리자 화면의 목록, 목록 API, CSV, Sheets가 같은 조회 함수를 쓴다. 경로마다 필터의 동작이 달라지지 않는다.
 - 계층을 넘나드는 규칙(신청을 서비스와 조회 함수로만 다룬다, 서비스는 큐와 메일을 건드리지 않는다)은 `AGENTS.md`의 "핵심 원칙"에 있고, 구조 테스트가 확인한다.
 
@@ -135,8 +136,8 @@ notifications/
   mail.py              메일 한 통을 보내는 함수 (C)
 exports/
   models.py            ExportJob
-  services.py, sheets.py, csv.py, tasks.py, api.py, serializers.py, urls.py   (D)
-  management/commands/ 멈춘 내보내기 처리의 관리 명령 (D)
+  services.py, sheets.py, csv.py, api.py, serializers.py, urls.py   (D)
+  templatetags/        내보내기 조각의 템플릿 태그 (D)
 portal/                포털의 화면 (A)
 backoffice/            관리자 화면 (B)
 demo/management/commands/seed_demo.py, demo/images/   (E)
@@ -160,7 +161,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일) 고유. 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
 | ContactNotice | 신청, 기준 날짜, 구분(자동/수동), 요청한 담당자(수동만), 상태(대기/발송 완료/실패/취소), 시도 횟수, 생성 시각, 마지막 시도 시각, 발송 시각, 오류 종류 | 자동은 (신청, 기준 날짜) 고유. 대기 중인 수동은 신청마다 하나(부분 고유). 수동이면 요청자가 있고 자동이면 없다(검사 제약). 수동의 기준 날짜는 요청한 때의 연락 가능 날짜다. 대기 기록만 담는 부분 인덱스. 신청과 함께 지워진다. 받는 주소와 본문은 저장하지 않는다 |
-| ExportJob | 요청자, 필터 조건, 스프레드시트 ID, 상태(대기/실행중/완료/실패), 내보낸 행 수, 결과 주소, 오류 종류, 생성·시작·완료 시각 | 대기나 실행중인 작업은 스프레드시트마다 하나(부분 고유 제약) |
+| ExportJob | 요청자, 필터 조건, 스프레드시트 ID, 상태(대기/실행중/완료/실패), 내보낸 행 수, 결과 주소, 오류 종류, 생성·시작·완료 시각 | 대기나 실행중인 작업은 스프레드시트마다 하나(부분 고유 제약). 내보내기를 요청 안에서 실행하므로 기록은 실행중으로 만들어지고 "대기"는 쓰이지 않는다 |
 
 - 담당자 계정을 가리키는 외래 키(바꾼 사람, 요청자)는 계정의 삭제를 막는다(PROTECT).
 - 신청에는 삭제 표시가 없다. 삭제는 행을 지우고, 상태 이력과 안내 기록이 함께 지워진다.
@@ -187,6 +188,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | `list_applications(filters=None, *, today=None)` | 필터, 검색, 정렬을 적용한 쿼리셋. `mail` 조건을 포함한다. 쿼리 문자열의 값을 그대로 받아(`request.GET`도 된다) 여기서 해석하고 검증한다. 잘못된 값은 `ValidationFailed`. 정렬은 `ORDERING_CHOICES`, 안내 조건은 `MAIL_FILTERS` |
 | `with_notice_state(queryset, today=None)` | 신청마다 주석 둘을 붙인다. `notice_state_value`(안내의 상태), `notice_error_kind`(지금 날짜의 가장 최근 실패의 오류 종류). 안내의 상태를 정하는 식은 여기 한 곳에만 있다. 목록과 한 건 조회에는 이미 붙어 있다 |
 | `get_application(application_id)` | 신청 한 건. 교육과 주석이 함께 온다. 없으면 `Application.DoesNotExist` |
+| `status_logs_of(application)`, `contact_notices_of(application)` | 신청 한 건의 상태 이력과 안내 기록. 최근 것이 먼저이고 담당자가 함께 온다. 신청 상세가 쓴다 |
 | `notice_state(application, today=None)` | 안내의 상태 한 값(spec 8절). 문구는 `NOTICE_STATE_LABELS` |
 | `contact_notices_due_for_sending(*, now=None)` | 지금 보낼 기록 |
 
@@ -194,9 +196,9 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일만 본다. 공개 여부는 따로 본다).
 
-**예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다.
+**예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=10`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -237,8 +239,8 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: 교육 목록과 교육 소개 화면, 신청 폼(페이지 이동 없이 제출), 교육 조회 API, 공개 접수 API.
 - **부르는 것**: `create_application`, `Course`의 쿼리셋.
 - **규칙**: spec 4절, 5절의 "기본"과 "자동 제출 줄이기", 6절의 포털, 7절.
-- **테스트**: 공개된 교육만 보임(COURSE-01), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 함정 입력란과 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
-- **실제로 볼 것**: 좁은 화면과 넓은 화면의 배치, 오류가 입력란 옆에 뜨는지, 성공 뒤 폼 자리가 바뀌는지.
+- **테스트**: 공개된 교육만 보임(COURSE-01), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
+- **실제로 볼 것**: 좁은 화면과 넓은 화면의 배치, 오류가 입력란 옆에 뜨는지, 성공 뒤 폼 자리가 바뀌는지. 갈래가 개발 서버로 띄워 보고 다듬는다(상세 계획의 5번 작업). 개발 서버(`DJANGO_DEBUG=1`)에서는 Django가 `/media/`를 준다.
 
 ### B. 관리자 화면
 
@@ -246,7 +248,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`, `request_manual_notices`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
 - **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.
-- **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다.
+- **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다. B는 조각에 값을 넘기지 않는다. 조각은 템플릿 문맥의 `request`만 쓰고, 설정 여부는 자기 템플릿 태그(`exports/templatetags/`)로 읽는다.
 
 ### C. 메일
 
@@ -258,12 +260,12 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 ### D. 내보내기
 
-- **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기 요청과 실행의 서비스, 작업 둘(`run_export`, `fail_stale_jobs`), 관리 명령, API, 내보내기 영역의 템플릿 조각과 스크립트.
+- **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기를 실행하는 서비스, API, 내보내기 영역의 템플릿 조각과 스크립트.
 - **부르는 것**: `list_applications`, `notice_state`.
-- **규칙**: spec 10절, 7절의 오류 표, 9절의 "멈춘 내보내기 처리".
-- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409(EXPORT-03), 5,000행 상한을 요청 때와 실행 때 확인(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 재시도, 멈춘 작업의 처리, 지우기와 쓰기가 한 번의 요청인지.
+- **규칙**: spec 10절, 7절의 오류 표.
+- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409이고 멈춘 기록은 다음 요청이 정리함(EXPORT-03), 5,000행 상한(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 한 번 더 시도, 지우기와 쓰기가 한 번의 요청인지.
 - **실제로 볼 것**: 실제 스프레드시트에 쓰기. 통합 단계에서 기록한다.
-- 끝나면 `tests/exports/pending_tasks.txt`에서 구현한 작업의 이름을 지운다.
+- 내보내기는 요청 안에서 실행한다. Celery 작업과 정기 작업을 만들지 않는다.
 
 ### E. 샘플 데이터
 
@@ -277,7 +279,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 ### F. 문서
 
 - **만드는 것**: `README.md`(개요, 실행 방법, 데모 계정, 사용 기술, 설계 의도, 만들지 않은 것과 이유, 알려진 한계), `docs/aws.md`(구성도, 서비스별 선택, SES, 스케줄러를 하나로 유지하는 방법, 모니터링과 알림, 백업, 보유 기간이 지난 신청의 파기, 비용의 어림), `docs/ai-usage.md`(쓴 도구, 맡긴 작업, 결과를 검증한 방법).
-- README의 "알려진 한계"에 적을 것: 결과를 적기 전에 워커가 죽으면 메일이 한 번 더 나갈 수 있음, 수동 발송은 최대 10분 뒤에 나감, 요청 수 제한은 워커마다 따로 셈, CAPTCHA 없음, Sheets 5,000행, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 실행 기록의 화면 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
+- README의 "알려진 한계"에 적을 것: 결과를 적기 전에 워커가 죽으면 메일이 한 번 더 나갈 수 있음, 수동 발송은 최대 10분 뒤에 나감, 요청 수 제한은 워커마다 따로 셈, CAPTCHA 없음(운영에서는 붙인다), Sheets 5,000행, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 실행 기록의 화면 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
 - F는 다른 갈래가 합쳐진 뒤에 마무리한다. 실행 방법과 화면 설명이 실제와 맞아야 한다.
 
 ## 6. 통합
@@ -286,7 +288,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 | 순서 | 작업 | 확인 |
 |---|---|---|
-| 1 | 실행 기록: django-celery-results를 넣고 정기 작업 둘만 기록한다. 30일 뒤 정리. 작업은 건수와 예외의 이름만 돌려준다 | 실행하면 기록이 남는지, 결과에 개인정보가 없는지(OPS-01) |
+| 1 | 실행 기록: django-celery-results를 넣고 정기 작업(안내 발송)만 기록한다. 30일 뒤 정리. 작업은 건수와 예외의 이름만 돌려준다 | 실행하면 기록이 남는지, 결과에 개인정보가 없는지(OPS-01) |
 | 2 | 이상 표시: 마지막 성공 기록의 나이로 판단하는 함수와 관리자 화면의 띠 | 30분의 경계, 기록이 생기면 띠가 사라짐(OPS-01) |
 | 3 | 점검 명령: django-health-check를 관리 명령으로 | DB, Redis, 메일 서버를 내렸을 때의 결과 |
 | 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 결과를 `docs/verification.md`에 기록 |

@@ -18,8 +18,4 @@ app.conf.beat_schedule = {
         "task": "applications.dispatch_contact_notices",
         "schedule": crontab(minute="*/10"),
     },
-    "fail-stale-exports": {
-        "task": "exports.fail_stale_jobs",
-        "schedule": crontab(minute="*/10"),
-    },
 }
