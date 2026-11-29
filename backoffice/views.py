@@ -5,9 +5,11 @@
 """
 
 from django.core.paginator import Paginator
-from django.http import HttpResponse
+from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils.cache import patch_vary_headers
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
 from accounts.access import StaffRequiredMixin
@@ -132,6 +134,40 @@ class ApplicationListPageView(StaffRequiredMixin, View):
         return response
 
 
+def _list_url_from(request) -> str:
+    """상세에서 돌아갈 목록의 주소. 들어올 때의 필터와 페이지를 next로 받아 유지한다.
+
+    같은 사이트의 목록 주소(/manage/로 시작하는 경로)만 쓴다. 그 밖의 값은 버리고 목록의
+    첫 화면으로 간다.
+    """
+    list_url = reverse("backoffice:application-list")
+    candidate = request.GET.get("next", "")
+    is_local = url_has_allowed_host_and_scheme(
+        candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    if is_local and candidate.startswith(list_url):
+        return candidate
+    return list_url
+
+
 class ApplicationDetailPageView(StaffRequiredMixin, View):
     def get(self, request, pk):
-        return HttpResponse(status=501)
+        try:
+            application = selectors.get_application(pk)
+        except Application.DoesNotExist:
+            # 지운 신청도 없는 데이터다.
+            raise Http404 from None
+
+        notices = [
+            {"notice": notice, "failure_label": FAILURE_TONE_LABELS.get(notice.failure_tone(), "")}
+            for notice in selectors.contact_notices_of(application)
+        ]
+        context = {
+            "application": application,
+            **_notice_display(application),
+            "status_logs": selectors.status_logs_of(application),
+            "notices": notices,
+            "status_choices": Application.Status.choices,
+            "list_url": _list_url_from(request),
+        }
+        return render(request, "backoffice/application_detail.html", context)

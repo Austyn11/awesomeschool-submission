@@ -337,3 +337,119 @@ def test_page_views_do_not_change_data(staff_client):
 
     saved = selectors.get_application(application.pk)
     assert (saved.name, saved.status) == ("원래 이름", "received")
+
+
+# 신청 상세
+
+
+def test_detail_page_shows_fields_logs_and_notices(staff_client, staff):
+    course = make_course(title="인공지능 첫걸음")
+    application = make_application(
+        course=course,
+        name="김하나",
+        email="hana@example.com",
+        address="서울시 종로구 1번지",
+        contact_date=TODAY,
+    )
+    make_notice(application, status="failed", error_kind="SMTPRecipientsRefused", attempts=3)
+    other = make_user(name="다른 담당자")
+    services.update_application(
+        application_id=application.pk,
+        actor=other,
+        changes={"status": "reviewing"},
+        note="전화로 확인함",
+    )
+    services.request_manual_notice(application_id=application.pk, actor=staff)
+
+    response = staff_client.get(detail_url(application))
+
+    assert response.status_code == 200
+    page = html(response)
+    # 수정 폼에 지금의 값이 들어 있다.
+    for text in (
+        "인공지능 첫걸음",
+        'value="김하나"',
+        'value="hana@example.com"',
+        'value="서울시 종로구 1번지"',
+        'value="2026-03-10"',
+    ):
+        assert text in page
+    assert re.search(r'<option value="reviewing"\s+selected>확인중</option>', page)
+    assert 'name="note"' in page
+    assert f'data-url="/api/v1/manage/applications/{application.pk}/"' in page
+    assert f'data-notice-url="/api/v1/manage/applications/{application.pk}/notice/"' in page
+    assert "안내 보내기" in page
+    assert response.context["notice_label"] == "오늘 발송 예정"
+
+    # 상태 이력: 이전 상태, 새 상태, 바꾼 사람, 메모
+    history = page[page.index('id="status-logs"') : page.index('id="contact-notices"')]
+    for text in ("접수", "확인중", "다른 담당자", "전화로 확인함"):
+        assert text in history
+
+    # 안내 기록: 구분, 누른 사람, 결과. 최근 것이 먼저다.
+    records = page[page.index('id="contact-notices"') :]
+    positions = [records.index(text) for text in ("수동", staff.name, "대기", "자동", "주소 확인")]
+    assert positions == sorted(positions)
+    assert "실패" in records
+    assert "SMTP" not in page
+
+
+def test_data01_detail_page_of_deleted_application_is_404(staff_client, staff):
+    application = make_application()
+    assert staff_client.get(detail_url(application)).status_code == 200
+
+    services.delete_application(application_id=application.pk, actor=staff)
+
+    assert staff_client.get(detail_url(application)).status_code == 404
+
+
+def test_detail_page_has_delete_dialog_with_irreversible_warning(staff_client):
+    application = make_application()
+
+    page = html(staff_client.get(detail_url(application)))
+
+    dialog = page[page.index('<dialog id="delete-dialog"') :]
+    dialog = dialog[: dialog.index("</dialog>")]
+    assert "되돌릴 수 없습니다" in dialog
+    assert "data-delete-confirm" in dialog
+    assert "data-dialog-cancel" in dialog
+    # 확인 창을 여는 버튼은 창 밖에 있다. 확인을 눌러야 지운다.
+    assert "data-delete-open" in page and "data-delete-open" not in dialog
+    # 다시 보내기의 확인도 같은 방식이다.
+    assert '<dialog id="resend-dialog"' in page
+    # 화면 전용의 변경 경로가 없다. POST 폼은 로그아웃 하나다.
+    assert page.count('method="post"') == 1
+
+
+@pytest.mark.parametrize(
+    "next_url",
+    [
+        "https://evil.example/manage/",
+        "//evil.example/manage/",
+        "/\\evil.example/manage/",
+        "/courses/some-course/",
+        "javascript:alert(1)",
+        "manage/",
+        "",
+    ],
+)
+def test_detail_page_ignores_external_next(staff_client, next_url):
+    application = make_application()
+
+    response = staff_client.get(detail_url(application), {"next": next_url})
+
+    assert response.status_code == 200
+    assert response.context["list_url"] == LIST_URL
+    assert "evil.example" not in html(response)
+    assert "javascript:" not in html(response)
+
+
+def test_detail_page_keeps_list_address_from_next(staff_client):
+    application = make_application()
+    came_from = "/manage/?status=received&q=김&page=2"
+
+    response = staff_client.get(detail_url(application), {"next": came_from})
+
+    assert response.context["list_url"] == came_from
+    assert came_from in [unescape(href) for href in links(response)]
+    assert 'data-list-url="/manage/?status=received&amp;q=김&amp;page=2"' in html(response)
