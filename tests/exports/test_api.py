@@ -1,8 +1,9 @@
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from exports.models import ExportJob
-from exports.sheets import SheetsError
+from exports.sheets import SheetsError, TemporarySheetsError
 from tests.exports.conftest import SPREADSHEET_ID
 from tests.factories import make_application, make_course
 
@@ -187,3 +188,37 @@ def test_export_api_does_not_accept_spreadsheet_id(staff_client, fake_sheets):
 def test_export_api_is_not_wrapped_in_transaction(settings):
     # 요청 전체를 트랜잭션으로 묶으면 실행중 기록이 Google 호출 뒤에야 커밋된다.
     assert settings.DATABASES["default"].get("ATOMIC_REQUESTS", False) is False
+
+
+def test_export_create_with_nul_in_course_is_400(staff_client, fake_sheets):
+    response = post(staff_client, {"course": "py\x00thon"})
+
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["course"]
+    assert fake_sheets.calls == []
+    assert not ExportJob.objects.exists()
+
+
+def test_export_create_timeout_message_warns_sheet_may_have_changed(staff_client, fake_sheets):
+    fake_sheets.errors = [TemporarySheetsError("timeout"), TemporarySheetsError("timeout")]
+
+    response = post(staff_client)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["status"] == "failed"
+    assert body["error_kind"] == "timeout"
+    assert "바뀌었을 수 있" in body["message"]
+
+
+def test_export_create_without_csrf_token_is_403_and_runs_nothing(staff, fake_sheets):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(staff)
+
+    response = post(client)
+
+    # 로그인한 요청의 CSRF는 DRF의 세션 인증이 확인한다. 응답의 코드는 공통 처리기가 정한다.
+    assert response.status_code == 403
+    assert set(response.json()) == {"code", "message"}
+    assert fake_sheets.calls == []
+    assert not ExportJob.objects.exists()

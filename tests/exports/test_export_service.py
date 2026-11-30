@@ -401,3 +401,88 @@ def test_get_export_job_returns_job_or_raises(staff):
     assert services.get_export_job(job.pk) == job
     with pytest.raises(ExportJob.DoesNotExist):
         services.get_export_job(job.pk + 1)
+
+
+class Clock:
+    """테스트가 움직이는 단조 시계."""
+
+    def __init__(self):
+        self.now = 500.0
+
+    def __call__(self):
+        return self.now
+
+    def spend(self, seconds):
+        def advance():
+            self.now += seconds
+
+        return advance
+
+
+def test_export_gives_client_one_deadline_of_25_seconds(staff):
+    clock = Clock()
+    fake = FakeSheetsClient()
+
+    run(staff, fake, clock=clock)
+
+    (deadline,) = fake.deadlines
+    assert deadline.remaining() == 25
+
+
+def test_export_does_not_retry_when_first_attempt_used_the_time(staff):
+    clock = Clock()
+    fake = FakeSheetsClient(errors=[TemporarySheetsError("temporary")], on_call=clock.spend(16))
+
+    # 남은 9초로는 쉬고 다시 쓸 수 없다. 기다리지도, 다시 부르지도 않는다.
+    job = run(staff, fake, clock=clock)
+
+    assert job.status == ExportJob.Status.FAILED
+    assert job.error_kind == "temporary"
+    assert len(fake.calls) == 1
+
+
+def test_export_retries_with_same_deadline_when_time_is_left(staff):
+    clock = Clock()
+    waits = []
+    fake = FakeSheetsClient(errors=[TemporarySheetsError("temporary")], on_call=clock.spend(7))
+
+    job = run(staff, fake, clock=clock, sleep=waits.append)
+
+    assert job.status == ExportJob.Status.SUCCEEDED
+    assert waits == [1]
+    first, second = fake.deadlines
+    # 두 번째 시도는 새 25초를 받지 않는다. 같은 마감의 남은 시간을 쓴다.
+    assert first is second
+    assert first.remaining() == 25 - 14
+
+
+def test_export_timeout_is_recorded_as_timeout(staff):
+    clock = Clock()
+    fake = FakeSheetsClient(errors=[TemporarySheetsError("timeout")], on_call=clock.spend(25))
+
+    job = run(staff, fake, clock=clock)
+
+    assert job.status == ExportJob.Status.FAILED
+    assert job.error_kind == "timeout"
+    assert len(fake.calls) == 1
+
+
+def test_export_keeps_timeout_kind_when_retry_also_fails(staff):
+    clock = Clock()
+    fake = FakeSheetsClient(
+        errors=[TemporarySheetsError("timeout"), TemporarySheetsError("temporary")],
+        on_call=clock.spend(6),
+    )
+
+    # 첫 시도에서 끊긴 쓰기가 적용됐을 수 있다. 뒤의 실패가 그 사실을 덮지 않는다.
+    job = run(staff, fake, clock=clock, sleep=lambda seconds: None)
+
+    assert len(fake.calls) == 2
+    assert job.error_kind == "timeout"
+
+
+def test_failure_message_for_timeout_warns_sheet_may_have_changed():
+    message = services.failure_message("timeout")
+
+    assert "바뀌었을 수 있" in message
+    assert "확인" in message

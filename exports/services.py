@@ -71,6 +71,9 @@ def export_rows(applications: Iterable[Application]) -> Iterator[list[str]]:
 TAB_TITLE = "신청목록"
 # 일시 오류 뒤에 한 번 더 시도하기 전의 대기(초)
 RETRY_WAIT_SECONDS = 1
+# 다시 시도하려면 남아 있어야 하는 시간(초). 대기와 탭 찾기, 쓰기를 할 만큼이다.
+# 이보다 적게 남았으면 끝내지 못할 쓰기를 시작하지 않고 실패로 끝낸다.
+RETRY_MIN_SECONDS = 10
 # 멈춘 채 남은 기록에 적는 오류 종류
 KIND_STALE = "stale"
 
@@ -90,6 +93,11 @@ FAILURE_MESSAGES = {
     ),
     sheets.KIND_NOT_FOUND: (
         "스프레드시트를 찾을 수 없습니다. 설정의 스프레드시트 ID를 확인해 주세요."
+    ),
+    # 우리가 기다리기를 그만둔 쓰기가 Google에서는 적용됐을 수 있다.
+    sheets.KIND_TIMEOUT: (
+        "시간 안에 끝내지 못했습니다. 시트가 바뀌었을 수 있으니 시트를 확인한 뒤 "
+        "다시 내보내 주세요."
     ),
 }
 
@@ -118,6 +126,7 @@ def export_to_sheets(
     client=None,
     sleep: Callable[[float], None] = time.sleep,
     now: datetime | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> ExportJob:
     """조건에 맞는 신청으로 스프레드시트의 탭을 통째로 바꾸고 그 기록을 돌려준다.
 
@@ -126,8 +135,11 @@ def export_to_sheets(
 
     이 함수를 트랜잭션 안에서 부르지 않는다. 기록을 실행중으로 커밋한 뒤 Google을 부른다.
     그래야 다른 요청이 진행 중임을 보고, 도중에 서버가 멈춰도 흔적이 남는다.
+
+    Google에 쓰는 시간 전체에 마감이 하나 있다(sheets.TOTAL_SECONDS). 다시 시도도 그 안에서 한다.
     """
     now = now or timezone.now()
+    deadline = sheets.Deadline(clock=clock)
     stored = _storable_filters(filters)
 
     if not sheets_configured():
@@ -145,17 +157,30 @@ def export_to_sheets(
     try:
         rows = [list(COLUMNS), *export_rows(queryset)]
         client = client or sheets.get_client()
-        try:
-            url = client.replace_tab(spreadsheet_id, TAB_TITLE, rows)
-        except sheets.TemporarySheetsError:
-            sleep(RETRY_WAIT_SECONDS)
-            url = client.replace_tab(spreadsheet_id, TAB_TITLE, rows)
+        url = _replace_tab_with_one_retry(client, spreadsheet_id, rows, deadline, sleep)
     except sheets.SheetsError as exc:
         return _finish(job, status=ExportJob.Status.FAILED, error_kind=exc.kind)
     except Exception as exc:  # noqa: BLE001 - 무슨 일이 있어도 기록을 실행중으로 남기지 않는다
         # 예외의 문구에는 행의 값이 들어 있을 수 있다. 이름만 남긴다.
         return _finish(job, status=ExportJob.Status.FAILED, error_kind=type(exc).__name__)
     return _finish(job, status=ExportJob.Status.SUCCEEDED, row_count=len(rows) - 1, result_url=url)
+
+
+def _replace_tab_with_one_retry(client, spreadsheet_id: str, rows, deadline, sleep) -> str:
+    """탭을 바꾼다. 일시 오류면 시간이 남았을 때만 한 번 더 한다."""
+    try:
+        return client.replace_tab(spreadsheet_id, TAB_TITLE, rows, deadline=deadline)
+    except sheets.TemporarySheetsError as first:
+        if deadline.remaining() < RETRY_MIN_SECONDS:
+            raise
+        sleep(RETRY_WAIT_SECONDS)
+        try:
+            return client.replace_tab(spreadsheet_id, TAB_TITLE, rows, deadline=deadline)
+        except sheets.TemporarySheetsError:
+            if first.kind == sheets.KIND_TIMEOUT:
+                # 첫 시도에서 끊긴 쓰기가 적용됐을 수 있다. 뒤의 실패가 그 사실을 덮지 않게 한다.
+                raise first from None
+            raise
 
 
 def _storable_filters(filters: Mapping[str, Any]) -> dict[str, str]:
