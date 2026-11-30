@@ -95,6 +95,15 @@ def test_list_rejects_malformed_dates():
     assert errors_of({"contact_date_to": "내일"}) == {"contact_date_to": message}
 
 
+@pytest.mark.parametrize("key", ["q", "course"])
+def test_list_rejects_nul_character_in_text_filters(key):
+    # PostgreSQL은 문자열의 NUL을 받지 않는다. 쿼리까지 가면 500이 된다.
+    make_application()
+
+    assert errors_of({key: "a\x00b"}) == {key: ["쓸 수 없는 문자가 있습니다."]}
+    assert errors_of({key: "\x00"}) == {key: ["쓸 수 없는 문자가 있습니다."]}
+
+
 def test_list_ignores_blank_and_unknown_keys():
     made = make_application()
     filters = {
