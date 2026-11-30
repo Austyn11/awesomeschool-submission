@@ -24,8 +24,21 @@ class _Echo:
 
 
 def stream_csv(queryset: QuerySet[Application]) -> Iterator[str]:
-    """BOM과 머리 행, 이어서 신청마다 한 줄. 쿼리셋은 조금씩 읽는다."""
+    """BOM과 머리 행, 이어서 신청마다 한 줄. 쿼리셋은 조금씩 읽는다.
+
+    첫 조각은 여기서 미리 읽는다. 첫 쿼리가 실패하면 이 함수가 예외를 내므로, 응답을 만들기
+    전이라 머리 행만 있는 200이 아니라 오류 응답이 된다.
+    """
+    rows = export_rows(queryset.iterator(chunk_size=500))
+    first = next(rows, None)
+    return _lines(first, rows)
+
+
+def _lines(first: list[str] | None, rest: Iterator[list[str]]) -> Iterator[str]:
     writer = csv.writer(_Echo())
     yield BOM + writer.writerow(COLUMNS)
-    for row in export_rows(queryset.iterator(chunk_size=500)):
+    if first is None:
+        return
+    yield writer.writerow(first)
+    for row in rest:
         yield writer.writerow(row)

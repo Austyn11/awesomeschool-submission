@@ -47,11 +47,11 @@ class ApplicationCsvExportView(APIView):
         },
     )
     def get(self, request):
-        # 조회 조건의 검증은 여기서 끝난다. 흘려보내기 시작한 뒤에는 상태 코드를 바꿀 수 없다.
+        # 조회 조건의 검증과 첫 쿼리는 응답을 만들기 전에 끝난다(stream_csv가 첫 조각을 미리
+        # 읽는다). 흘려보내기 시작한 뒤에는 상태 코드를 바꿀 수 없다.
         queryset = list_applications(request.GET)
-        response = StreamingHttpResponse(
-            stream_csv(queryset), content_type="text/csv; charset=utf-8"
-        )
+        lines = stream_csv(queryset)
+        response = StreamingHttpResponse(lines, content_type="text/csv; charset=utf-8")
         filename = f"applications-{timezone.localdate():%Y%m%d}.csv"
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response

@@ -3,10 +3,11 @@ import io
 from datetime import date
 
 import pytest
+from django.db import OperationalError
 from django.http import StreamingHttpResponse
 
 from applications import selectors
-from exports import services
+from exports import api, services
 from exports.csv import stream_csv
 from tests.factories import make_application, make_course
 
@@ -114,6 +115,44 @@ def test_csv_reads_rows_lazily():
 
     assert next(stream).startswith("﻿")
     assert len(list(stream)) == 2
+
+
+class BrokenQuerySet:
+    """첫 쿼리에서 실패하는 쿼리셋."""
+
+    def iterator(self, chunk_size=None):
+        raise OperationalError("connection lost")
+        yield
+
+
+def test_csv_runs_first_query_before_any_output():
+    # 흘려보내기 전에 실패해야 응답의 상태 코드를 정할 수 있다.
+    with pytest.raises(OperationalError):
+        stream_csv(BrokenQuerySet())
+
+
+def test_csv_first_query_failure_is_error_response_not_empty_200(staff_client, monkeypatch):
+    monkeypatch.setattr(api, "list_applications", lambda filters: BrokenQuerySet())
+    staff_client.raise_request_exception = False
+
+    response = staff_client.get(URL)
+
+    assert response.status_code == 500
+    assert "attachment" not in response.get("Content-Disposition", "")
+
+
+def test_csv_with_no_rows_is_header_only(staff_client):
+    _, text = download(staff_client)
+
+    assert parse(text) == []
+
+
+@pytest.mark.parametrize("param", ["q", "course"])
+def test_csv_with_nul_in_filter_is_400(staff_client, param):
+    response = staff_client.get(URL, {param: "a\x00b"})
+
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == [param]
 
 
 @pytest.mark.parametrize(
