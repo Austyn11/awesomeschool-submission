@@ -42,8 +42,8 @@ def test_command_twice_sends_each_mail_once():
     second = run()
 
     assert len(mail.outbox) == 2
-    assert first.strip() == "안내 발송: 보냄 2, 재시도 0, 실패 0, 취소 0, 건너뜀 0"
-    assert second.strip() == "안내 발송: 보냄 0, 재시도 0, 실패 0, 취소 0, 건너뜀 0"
+    assert first.strip() == "안내 발송: 보냄 2, 재시도 0, 실패 0, 취소 0, 건너뜀 0, 기록 실패 0"
+    assert second.strip() == "안내 발송: 보냄 0, 재시도 0, 실패 0, 취소 0, 건너뜀 0, 기록 실패 0"
 
 
 def test_command_output_has_counts_only(failing_mail, staff):
@@ -56,6 +56,17 @@ def test_command_output_has_counts_only(failing_mail, staff):
 
     output = run()
 
-    assert output.strip() == "안내 발송: 보냄 0, 재시도 1, 실패 1, 취소 1, 건너뜀 0"
+    assert output.strip() == "안내 발송: 보냄 0, 재시도 1, 실패 1, 취소 1, 건너뜀 0, 기록 실패 0"
     for value in private:
         assert value not in output
+
+
+def test_command_counts_sent_but_unrecorded(monkeypatch):
+    make_notice(make_application(contact_date=TODAY))
+
+    def broken(self, now=None):
+        raise RuntimeError("저장 실패")
+
+    monkeypatch.setattr(ContactNotice, "record_success", broken)
+
+    assert run().strip() == "안내 발송: 보냄 0, 재시도 0, 실패 0, 취소 0, 건너뜀 0, 기록 실패 1"

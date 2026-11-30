@@ -23,7 +23,17 @@ FAILED = "failed"  # 시도를 다 써서 실패로 끝났다
 RETRY = "retry"  # 실패했고 시도가 남았다. 대기로 두어 다음 실행이 다시 집는다
 CANCELED = "canceled"  # 보낼 필요가 없어져 취소로 바꿨다
 SKIPPED = "skipped"  # 아무것도 하지 않았다
-RESULTS = (SENT, RETRY, FAILED, CANCELED, SKIPPED)
+# 보냈으나 결과를 적지 못했다. 기록이 대기로 남아 다음 실행이 한 번 더 보낼 수 있다.
+UNRECORDED = "unrecorded"
+RESULTS = (SENT, RETRY, FAILED, CANCELED, SKIPPED, UNRECORDED)
+
+# 오류 종류를 저장하는 칸(ContactNotice.error_kind)의 길이
+ERROR_KIND_MAX_LENGTH = 100
+
+
+def error_kind_of(exc: BaseException) -> str:
+    """저장하고 로그에 쓰는 오류 종류. 예외의 이름뿐이고 문구는 쓰지 않는다."""
+    return type(exc).__name__[:ERROR_KIND_MAX_LENGTH]
 
 
 def send_contact_notice(notice_id: int, *, now: datetime | None = None) -> str:
@@ -33,14 +43,17 @@ def send_contact_notice(notice_id: int, *, now: datetime | None = None) -> str:
     (작업의 결과, 로그)에 그대로 실린다. 로그에는 번호와 예외의 이름만 쓴다.
     """
     now = now or timezone.now()
+    progress = {"delivered": False}
     try:
-        result, application_id, error_kind = _send_locked(notice_id, now)
+        result, application_id, error_kind = _send_locked(notice_id, now, progress)
     except Exception as exc:  # noqa: BLE001 - 위의 설명
         # 결과를 적지 못한 오류(DB 등)다. 기록은 대기로 남아 다음 실행이 다시 집는다.
+        # 메일이 이미 나갔다면 그 실행이 같은 메일을 한 번 더 보낸다. 그렇게 보고한다.
+        result = UNRECORDED if progress["delivered"] else SKIPPED
         logger.error(
-            "안내 발송 오류: notice=%s result=%s error=%s", notice_id, SKIPPED, type(exc).__name__
+            "안내 발송 오류: notice=%s result=%s error=%s", notice_id, result, error_kind_of(exc)
         )
-        return SKIPPED
+        return result
     logger.info(
         "안내 발송: notice=%s application=%s result=%s error=%s",
         notice_id,
@@ -51,8 +64,12 @@ def send_contact_notice(notice_id: int, *, now: datetime | None = None) -> str:
     return result
 
 
-def _send_locked(notice_id: int, now: datetime) -> tuple[str, int | None, str]:
-    """(결과, 신청의 번호, 오류 종류). 기록의 잠금을 결과를 적을 때까지 쥔다."""
+def _send_locked(notice_id: int, now: datetime, progress: dict) -> tuple[str, int | None, str]:
+    """(결과, 신청의 번호, 오류 종류). 기록의 잠금을 결과를 적을 때까지 쥔다.
+
+    전송이 끝나면 progress["delivered"]를 켠다. 그 뒤에 결과를 적다가(커밋 포함) 실패하면
+    부르는 쪽이 "보냈으나 적지 못했다"를 알 수 있다.
+    """
     with transaction.atomic():
         # 잠그는 것은 기록의 행뿐이다(of). 신청 행을 잠그면 신청, 기록의 순서로 잠그는
         # 수동 요청과 순서가 엇갈려 교착이 생길 수 있다. 다른 작업이 잡고 있는 기록은
@@ -80,9 +97,10 @@ def _send_locked(notice_id: int, now: datetime) -> tuple[str, int | None, str]:
         try:
             _deliver(application)
         except Exception as exc:  # noqa: BLE001 - 어떤 실패든 시도 한 번으로 적는다
-            notice.record_failure(type(exc).__name__, now)
+            notice.record_failure(error_kind_of(exc), now)
             result = FAILED if notice.status == ContactNotice.Status.FAILED else RETRY
             return result, application.pk, notice.error_kind
+        progress["delivered"] = True
         notice.record_success(now)
         return SENT, application.pk, ""
 

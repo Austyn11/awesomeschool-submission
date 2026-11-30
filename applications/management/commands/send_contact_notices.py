@@ -19,6 +19,8 @@ LABELS = {
     mailing.FAILED: "실패",
     mailing.CANCELED: "취소",
     mailing.SKIPPED: "건너뜀",
+    # 보냈으나 결과를 적지 못한 건. 다음 실행이 한 번 더 보낼 수 있다.
+    mailing.UNRECORDED: "기록 실패",
 }
 
 

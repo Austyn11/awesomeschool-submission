@@ -3,7 +3,7 @@ import smtplib
 import pytest
 from django.core import mail as django_mail
 
-from notifications.mail import send_mail
+from notifications.mail import MailNotSent, send_mail
 
 
 def test_send_mail_delivers_one_message_with_both_bodies(settings):
@@ -49,5 +49,13 @@ def test_send_mail_uses_configured_timeout(settings, monkeypatch):
 def test_send_mail_raises_on_failure(failing_mail):
     with pytest.raises(smtplib.SMTPRecipientsRefused):
         send_mail(to="someone@example.com", subject="제목", text_body="본문")
+
+    assert django_mail.outbox == []
+
+
+def test_send_mail_raises_when_nothing_was_sent():
+    # 받는 주소가 비면 Django는 오류 없이 0통을 보낸다. 보낸 것으로 치지 않는다.
+    with pytest.raises(MailNotSent):
+        send_mail(to="", subject="제목", text_body="본문")
 
     assert django_mail.outbox == []

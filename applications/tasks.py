@@ -39,7 +39,7 @@ def dispatch_contact_notices() -> dict:
             send_contact_notice.apply_async(args=[notice_id], expires=QUEUED_TASK_EXPIRES_SECONDS)
             queued += 1
     except Exception as exc:  # noqa: BLE001 - 예외의 문구를 결과와 로그에 싣지 않는다
-        error_kind = type(exc).__name__
+        error_kind = mailing.error_kind_of(exc)
         logger.error("안내 발송 넘기기 오류: queued=%s error=%s", queued, error_kind)
         return {"queued": queued, "error": error_kind}
     logger.info("안내 발송 넘기기: queued=%s", queued)

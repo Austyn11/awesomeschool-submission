@@ -99,6 +99,56 @@ def test_send_does_not_lock_application_row(run_concurrently, gated_mail):
     assert run_concurrently(sending, editing) == ["sent", "edited"]
 
 
+@pytest.mark.django_db(transaction=True)
+def test_mail01_notice_row_stays_locked_until_result_is_recorded(run_concurrently, gated_mail):
+    # 0단계가 넘긴 약속이다. 수동 요청은 이 잠금이 풀리기를 기다린다.
+    notice = auto_notice()
+
+    def sending():
+        return send_contact_notice(notice.pk)
+
+    def looking():
+        assert gated_mail.entered.wait(timeout=5)
+        try:
+            with transaction.atomic():
+                locked = ContactNotice.objects.select_for_update(skip_locked=True)
+                during = list(locked.filter(pk=notice.pk).values_list("status", flat=True))
+        finally:
+            gated_mail.release.set()
+        return during
+
+    # 전송 도중에는 잠겨 있어 건너뛴 결과가 비어 있다.
+    assert run_concurrently(sending, looking) == ["sent", []]
+    assert stored(notice)["status"] == "sent"
+
+
+def test_mail01_sent_but_unrecorded_is_reported(monkeypatch, caplog):
+    # 메일이 나간 뒤에 결과를 적지 못했다. 기록은 대기로 남아 다음 실행이 다시 보낸다.
+    # 그 한 번의 중복은 남기되, "아무것도 하지 않았다"로 보고하지 않는다.
+    private = ["김비밀", "secret@example.com", "서울시 비밀로 1"]
+    notice = auto_notice(name=private[0], email=private[1], address=private[2])
+
+    def broken(self, now=None):
+        raise RuntimeError(f"{private[1]} 저장 실패")
+
+    monkeypatch.setattr(ContactNotice, "record_success", broken)
+
+    assert send_contact_notice(notice.pk) == "unrecorded"
+
+    assert len(mail.outbox) == 1
+    assert stored(notice)["status"] == "pending"
+    ours = [record for record in caplog.records if record.name == "applications.mailing"]
+    assert [record.levelno for record in ours] == [logging.ERROR]
+    message = ours[0].getMessage()
+    assert "unrecorded" in message
+    assert "RuntimeError" in message
+    assert str(notice.pk) in message
+    for record in caplog.records:
+        text = f"{record.getMessage()} {record.args!r} {record.exc_info!r}"
+        for value in private:
+            assert value not in text
+
+
 # --- MAIL-04: 발송 직전의 확인 ---
 
 
@@ -235,6 +285,31 @@ def test_mail_server_timeout_is_recorded_as_failure(failing_mail):
     assert row["status"] == "pending"
 
 
+def test_mail05_long_exception_name_is_cut_and_still_counted(failing_mail):
+    # 오류 종류의 칸은 100자다. 긴 이름이 저장에서 실패하면 시도 횟수가 오르지 않는다.
+    failing_mail[0] = type("E" * 150, (Exception,), {})()
+    notice = auto_notice()
+
+    assert send_contact_notice(notice.pk) == "retry"
+
+    row = stored(notice)
+    assert row["attempts"] == 1
+    assert row["error_kind"] == "E" * 100
+
+
+def test_mail05_empty_recipient_is_a_failed_attempt():
+    notice = auto_notice()
+    Application.objects.filter(pk=notice.application_id).update(email="")
+
+    assert send_contact_notice(notice.pk) == "retry"
+
+    assert mail.outbox == []
+    row = stored(notice)
+    assert row["status"] == "pending"
+    assert row["attempts"] == 1
+    assert row["error_kind"] == "MailNotSent"
+
+
 # --- DATA-02: 로그와 오류 기록 ---
 
 
@@ -315,6 +390,10 @@ def test_mail_text_has_course_and_name_and_no_today():
     assert "&lt;처음&gt;" in html
     for text in (message.subject, message.body, html):
         assert "오늘" not in text
+    # 보내는 주소가 답장을 받지 못한다. 답장하라고 안내하지 않는다.
+    for text in (message.body, html):
+        assert "발신 전용" in text
+        assert "답장해 주세요" not in text
 
 
 def test_unexpected_error_is_not_raised_and_notice_stays_pending(monkeypatch, caplog):
