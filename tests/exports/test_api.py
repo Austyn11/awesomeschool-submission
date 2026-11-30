@@ -211,14 +211,13 @@ def test_export_create_timeout_message_warns_sheet_may_have_changed(staff_client
     assert "바뀌었을 수 있" in body["message"]
 
 
-def test_export_create_without_csrf_token_is_403_and_runs_nothing(staff, fake_sheets):
+def test_export_create_without_csrf_token_is_403_csrf_failed(staff, fake_sheets):
     client = Client(enforce_csrf_checks=True)
     client.force_login(staff)
 
     response = post(client)
 
-    # 로그인한 요청의 CSRF는 DRF의 세션 인증이 확인한다. 응답의 코드는 공통 처리기가 정한다.
     assert response.status_code == 403
-    assert set(response.json()) == {"code", "message"}
+    assert response.json()["code"] == "csrf_failed"
     assert fake_sheets.calls == []
     assert not ExportJob.objects.exists()
