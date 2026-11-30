@@ -31,9 +31,9 @@ def test_business_settings_have_documented_values():
     assert settings.CONTACT_NOTICE_MAX_ATTEMPTS == 3
     assert settings.MANUAL_NOTICE_DAILY_LIMIT == 3
     assert settings.MANUAL_NOTICE_BULK_LIMIT == 100
-    assert settings.SHEETS_EXPORT_MAX_ROWS == 5000
+    assert settings.SHEETS_EXPORT_MAX_ROWS == 2000
     assert settings.EXPORT_STALE_MINUTES == 2
-    assert settings.APPLICATION_THROTTLE_RATE == "300/hour"
+    assert settings.APPLICATION_THROTTLE_RATE == "100/hour"
 
 
 def test_env_list_splits_and_drops_blanks(monkeypatch):

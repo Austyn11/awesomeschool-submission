@@ -35,6 +35,7 @@ MSG_BAD_ORDERING = "지원하지 않는 정렬입니다."
 MSG_BAD_MAIL = "지원하지 않는 안내 조건입니다."
 MSG_BAD_STATUS = "지원하지 않는 상태입니다."
 MSG_BAD_DATE = "날짜 형식이 올바르지 않습니다."
+MSG_BAD_TEXT = "쓸 수 없는 문자가 있습니다."
 
 
 def with_notice_state(
@@ -94,6 +95,11 @@ def _given(filters: Mapping[str, Any], key: str) -> Any:
     return None if value in (None, "") else value
 
 
+def _has_nul(value: Any) -> bool:
+    """PostgreSQL은 문자열의 NUL을 받지 않는다. 쿼리에 넣기 전에 거른다."""
+    return isinstance(value, str) and "\x00" in value
+
+
 def _parse_date(value: Any) -> date | None:
     if isinstance(value, datetime):
         return value.date()
@@ -122,7 +128,10 @@ def list_applications(
 
     course = _given(filters, "course")
     if course is not None:
-        queryset = queryset.filter(course__slug=course)
+        if _has_nul(course):
+            errors["course"] = [MSG_BAD_TEXT]
+        else:
+            queryset = queryset.filter(course__slug=course)
 
     status = _given(filters, "status")
     if status is not None:
@@ -146,7 +155,10 @@ def list_applications(
 
     query = _given(filters, "q")
     if query is not None:
-        queryset = queryset.filter(Q(name__icontains=query) | Q(email__icontains=query))
+        if _has_nul(query):
+            errors["q"] = [MSG_BAD_TEXT]
+        else:
+            queryset = queryset.filter(Q(name__icontains=query) | Q(email__icontains=query))
 
     mail = _given(filters, "mail")
     if mail is not None:

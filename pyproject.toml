@@ -16,6 +16,8 @@ dependencies = [
     "gunicorn",
     "gspread",
     "google-auth",
+    # gspread와 google-auth가 쓰는 HTTP 도구. 내보내기가 그 예외를 직접 가려내므로 적어 둔다.
+    "requests",
     "pillow",
 ]
 
