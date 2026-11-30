@@ -36,6 +36,13 @@ class SerializerView(APIView):
         return Response({})
 
 
+class StaffWriteView(APIView):
+    """로그인한 담당자가 쓰는 API. 세션 인증이 CSRF를 직접 본다."""
+
+    def post(self, request):
+        return Response({}, status=201)
+
+
 @method_decorator(csrf_protect, name="dispatch")
 class CsrfProtectedPublicView(APIView):
     """비회원이 쓰는 API. 세션 인증이 CSRF를 보지 않으므로 뷰가 따로 켠다."""
@@ -60,6 +67,7 @@ class ProtectedView(APIView):
 
 urlpatterns = [
     path("api/csrf-protected/", CsrfProtectedPublicView.as_view()),
+    path("api/staff-write/", StaffWriteView.as_view()),
     path("csrf-protected-page/", csrf_protected_page),
     path("validation-failed/", raising(lambda: ValidationFailed({"email": ["x"]}))),
     path("serializer/", SerializerView.as_view()),
