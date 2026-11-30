@@ -1,1 +1,50 @@
-{# 내보내기 영역. D 갈래가 채운다. 관리자 화면이 이 조각을 끼워 넣는다. #}
+{# 내보내기 영역. 관리자 화면이 값 없이 끼운다. 문맥의 request만 쓰고 나머지는 스스로 챙긴다. #}
+{% load static exports_panel %}
+{% sheets_configured as configured %}
+{% export_panel request as panel %}
+<section class="export-panel" aria-labelledby="export-panel-title">
+  <link rel="stylesheet" href="{% static 'exports/panel.css' %}">
+  <h2 id="export-panel-title" class="export-panel__title">내보내기</h2>
+
+  <div class="export-panel__block">
+    <h3 class="export-panel__heading">CSV</h3>
+    <a class="button" href="{{ panel.csv_url }}" data-export-csv>CSV 내려받기</a>
+    <p class="muted export-panel__note">지금 목록의 조건과 정렬 그대로, 이 페이지뿐 아니라 조건에 맞는 신청 전체를 내려받습니다.</p>
+  </div>
+
+  <form class="export-panel__block" data-export-form data-url="{{ panel.create_url }}" novalidate>
+    <h3 class="export-panel__heading">Google Sheets</h3>
+    <input type="hidden" name="course" value="{{ panel.course }}">
+    <input type="hidden" name="status" value="{{ panel.status }}">
+
+    <div class="export-panel__periods" role="group" aria-label="기간">
+      {% for period in panel.periods %}
+      <button type="button" class="button export-panel__period" data-period-start="{{ period.start }}" aria-pressed="{{ period.pressed|yesno:'true,false' }}">{{ period.label }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="export-panel__dates">
+      <div>
+        <label for="export-date-from">연락 가능 날짜 시작</label>
+        <input type="date" id="export-date-from" name="contact_date_from" value="{{ panel.date_from }}">
+      </div>
+      <div>
+        <label for="export-date-to">연락 가능 날짜 끝</label>
+        <input type="date" id="export-date-to" name="contact_date_to" value="{{ panel.date_to }}">
+      </div>
+    </div>
+    <p class="muted export-panel__note">교육과 상태는 지금 목록의 조건을 따릅니다. 검색어와 안내 조건은 쓰지 않고, 접수 순서로 내보냅니다.</p>
+
+    <div class="export-panel__action">
+      <button type="submit" class="button button--primary" data-export-submit{% if not configured %} disabled{% endif %}>Sheets로 내보내기</button>
+      <p class="export-panel__warning">스프레드시트의 "신청목록" 탭 전체가 교체됩니다. 그 탭에 직접 적어 둔 내용은 사라지고, 고른 기간의 신청만 시트에 남습니다.</p>
+    </div>
+    {% if not configured %}
+    <p class="export-panel__note">Google Sheets 연동이 설정되지 않았습니다. 스프레드시트 ID와 인증 키를 설정하면 쓸 수 있습니다. CSV 내려받기는 지금도 쓸 수 있습니다.</p>
+    {% endif %}
+    <p class="export-panel__status" data-export-status role="status" aria-live="polite"></p>
+  </form>
+
+  {# api.js는 바탕 템플릿이 본문 끝에서 싣는다. defer라서 그 뒤에 실행된다. #}
+  <script src="{% static 'exports/panel.js' %}" defer></script>
+</section>
