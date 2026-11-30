@@ -1,4 +1,4 @@
-.PHONY: setup-dev up down logs db migrate test lint format scope-check harness-check check shell
+.PHONY: setup-dev up down logs db migrate test lint format scope-check harness-check check shell merge
 
 # 사람, AI, CI가 같은 명령을 쓴다.
 
@@ -38,6 +38,9 @@ format: ## 형식을 자동으로 고친다
 
 scope-check: ## 바뀐 파일이 갈래의 담당 경로 안에 있는지 본다. 예: make scope-check TRACK=b
 	bash scripts/check_ownership.sh $(or $(TRACK),auto) $(or $(BASE),main)
+
+merge: ## 풀 리퀘스트를 합친다. CI가 통과했고 브랜치가 지금의 main을 담고 있을 때만. 예: make merge PR=12
+	python3 scripts/merge_pr.py $(PR)
 
 harness-check: ## 문서의 규칙 식별자와 테스트의 연결을 본다
 	python3 scripts/check_harness.py

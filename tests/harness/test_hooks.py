@@ -133,3 +133,27 @@ def test_pre_commit_blocks_file_outside_track(temp_repo):
     write(temp_repo, "portal/views.py")
     git(temp_repo, "add", "portal/views.py")
     assert pre_commit(temp_repo).returncode == 0
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr merge 7 --merge",
+        "cd /tmp && gh pr merge 7 --merge 2>&1 | tail -1",
+        "for i in 1 2; do sleep 1; done; gh pr merge 12 --merge",
+        "gh -R owner/name pr merge 3 --squash",
+    ],
+)
+def test_command_hook_blocks_direct_pr_merge(temp_repo, command):
+    # 합치기는 CI와 최신 여부를 확인하는 make merge로만 한다.
+    result = command_hook(temp_repo, command)
+    assert result.returncode == 2
+    assert "make merge" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["gh pr view 7", "gh pr checks 7", "make merge PR=7", "git commit -m 'gh pr merge를 막는다'"],
+)
+def test_command_hook_allows_other_pr_commands(temp_repo, command):
+    assert command_hook(temp_repo, command).returncode == 0
