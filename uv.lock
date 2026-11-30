@@ -48,6 +48,7 @@ dependencies = [
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
     { name = "redis" },
+    { name = "requests" },
 ]
 
 [package.dev-dependencies]
@@ -72,6 +73,7 @@ requires-dist = [
     { name = "pillow" },
     { name = "psycopg", extras = ["binary"] },
     { name = "redis" },
+    { name = "requests" },
 ]
 
 [package.metadata.requires-dev]

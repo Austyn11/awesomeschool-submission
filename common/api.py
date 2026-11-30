@@ -15,6 +15,7 @@ from .errors import NON_FIELD, Conflict, ValidationFailed
 
 NOT_FOUND_MESSAGE = "요청한 데이터를 찾을 수 없습니다."
 FORBIDDEN_MESSAGE = "로그인한 담당자만 쓸 수 있습니다."
+CSRF_FAILED_MESSAGE = "보안 확인에 실패했습니다. 페이지를 새로 고친 뒤 다시 시도해 주세요."
 THROTTLED_MESSAGE = "요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요."
 
 
@@ -71,11 +72,12 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
 def csrf_failure(request, reason=""):
     """CSRF 검사에 걸린 요청의 응답(설정의 CSRF_FAILURE_VIEW).
 
-    API의 주소면 다른 403과 같은 본문으로 답한다. 비회원이 쓰는 API는 DRF의 세션 인증이
+    API의 주소면 다른 403과 같은 모양의 본문으로 답한다. 코드와 문구는 권한 없음과 따로
+    둔다. 비회원인 신청자도 보는 응답이고, 할 일(새로 고침)이 다르기 때문이다. 비회원이 쓰는 API는 DRF의 세션 인증이
     CSRF를 보지 않아 뷰가 csrf_protect를 따로 거는데, 그 실패는 DRF의 예외 처리를 거치지
     않고 여기로 온다. 화면의 주소는 Django의 기본 응답을 쓴다.
     """
     if request.path.startswith("/api/"):
-        body = {"code": "forbidden", "message": FORBIDDEN_MESSAGE}
+        body = {"code": "csrf_failed", "message": CSRF_FAILED_MESSAGE}
         return JsonResponse(body, status=403)
     return default_csrf_failure(request, reason=reason)

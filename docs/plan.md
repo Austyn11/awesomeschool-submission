@@ -198,7 +198,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=5000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="300/hour"`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -263,7 +263,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기를 실행하는 서비스, API, 내보내기 영역의 템플릿 조각과 스크립트.
 - **부르는 것**: `list_applications`, `notice_state`.
 - **규칙**: spec 10절, 7절의 오류 표.
-- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409이고 멈춘 기록은 다음 요청이 정리함(EXPORT-03), 5,000행 상한(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 한 번 더 시도, 지우기와 쓰기가 한 번의 요청인지.
+- **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409이고 멈춘 기록은 다음 요청이 정리함(EXPORT-03), 2,000행 상한(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 한 번 더 시도, 지우기와 쓰기가 한 번의 요청인지.
 - **실제로 볼 것**: 실제 스프레드시트에 쓰기. 통합 단계에서 기록한다.
 - 내보내기는 요청 안에서 실행한다. Celery 작업과 정기 작업을 만들지 않는다.
 
@@ -279,7 +279,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 ### F. 문서
 
 - **만드는 것**: `README.md`(개요, 실행 방법, 데모 계정, 사용 기술, 설계 의도, 만들지 않은 것과 이유, 알려진 한계), `docs/aws.md`(구성도, 서비스별 선택, SES, 스케줄러를 하나로 유지하는 방법, 모니터링과 알림, 백업, 보유 기간이 지난 신청의 파기, 비용의 어림), `docs/ai-usage.md`(쓴 도구, 맡긴 작업, 결과를 검증한 방법).
-- README의 "알려진 한계"에 적을 것: 결과를 적기 전에 워커가 죽으면 메일이 한 번 더 나갈 수 있음, 수동 발송은 최대 10분 뒤에 나감, 요청 수 제한은 워커마다 따로 셈, CAPTCHA 없음(운영에서는 붙인다), Sheets 5,000행, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 실행 기록의 화면 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
+- README의 "알려진 한계"에 적을 것: 메일이 나간 직후 결과를 적기 전에 DB나 워커가 멈추면 같은 메일이 한 번 더 나갈 수 있고 DB 오류일 때만 로그에 남음(운영에서는 멱등 키를 받는 메일 제공자를 쓴다), 수동 발송은 최대 10분 뒤에 나감, 요청 수 제한은 워커마다 따로 세어 한 IP의 상한이 시간당 100~200건임, CAPTCHA 없음(운영에서는 붙인다), Sheets 2,000행(실제 시트로 재지 않은 계산값), 두 담당자가 같은 항목을 고치면 나중에 저장한 값이 남음, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 실행 기록의 화면 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
 - F는 다른 갈래가 합쳐진 뒤에 마무리한다. 실행 방법과 화면 설명이 실제와 맞아야 한다.
 
 ## 6. 통합
