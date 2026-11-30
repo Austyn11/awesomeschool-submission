@@ -59,6 +59,8 @@ class ApplicationListPagination(PageNumberPagination):
     """한 페이지 20건. 페이지 크기를 바꾸는 파라미터는 받지 않는다. 없는 페이지는 404다."""
 
     page_size = 20
+    # DRF의 기본값은 page=last를 마지막 페이지로 답한다. 숫자가 아닌 값은 모두 404로 둔다.
+    last_page_strings = ()
 
 
 class ApplicationListAPIView(APIView):

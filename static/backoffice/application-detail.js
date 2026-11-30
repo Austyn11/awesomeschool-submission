@@ -64,12 +64,37 @@
     }
   }
 
-  async function save() {
-    clearErrors();
+  // 서버가 그린 값. 브라우저가 새로 고침 뒤 입력값을 되살려도 이 값은 서버의 것이다.
+  function loadedValue(input) {
+    if (input.tagName === "SELECT") {
+      var chosen = Array.prototype.find.call(input.options, function (option) {
+        return option.defaultSelected;
+      });
+      return chosen ? chosen.value : input.options[0].value;
+    }
+    return input.defaultValue;
+  }
+
+  // 화면을 열었을 때와 달라진 항목만 모은다. 고치지 않은 항목을 보내면, 그 사이 다른
+  // 담당자가 바꾼 값(상태 등)을 옛 값으로 되돌리게 된다.
+  function changedFields() {
     var body = {};
     FIELDS.forEach(function (name) {
-      body[name] = form.elements[name].value;
+      var input = form.elements[name];
+      if (input.value !== loadedValue(input)) body[name] = input.value;
     });
+    // 메모는 상태를 바꿀 때의 이력에만 남는다. 상태가 그대로면 보내지 않는다.
+    if (!("status" in body)) delete body.note;
+    return body;
+  }
+
+  async function save() {
+    clearErrors();
+    var body = changedFields();
+    if (!Object.keys(body).length) {
+      showMessage("바뀐 내용이 없습니다.", "");
+      return;
+    }
     setBusy(true);
     var result = await window.api.request("PATCH", root.dataset.url, body);
     if (result.ok) {

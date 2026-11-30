@@ -9,6 +9,7 @@
   <div>
     <label for="filter-q">검색</label>
     <input type="search" id="filter-q" name="q" value="{{ filters.q }}" placeholder="이름, 이메일">
+    {% for message in errors.q %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
   <div>
     <label for="filter-course">교육</label>
@@ -18,6 +19,7 @@
       <option value="{{ course.slug }}" {% if course.slug == filters.course %}selected{% endif %}>{{ course.title }}</option>
       {% endfor %}
     </select>
+    {% for message in errors.course %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
   <div>
     <label for="filter-status">상태</label>

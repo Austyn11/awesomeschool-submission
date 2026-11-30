@@ -4,6 +4,8 @@
 여기에는 POST를 받는 뷰가 없다.
 """
 
+from urllib.parse import urlsplit
+
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import render
@@ -117,7 +119,10 @@ class ApplicationListPageView(StaffRequiredMixin, View):
         else:
             context.update(
                 {
-                    "filters": {name: request.GET.get(name, "") for name in FILTER_NAMES},
+                    # 입력란에 되돌려 보여 줄 값. NUL은 HTML에 둘 수 없어 뺀다.
+                    "filters": {
+                        name: request.GET.get(name, "").replace("\x00", "") for name in FILTER_NAMES
+                    },
                     # 공개 여부와 무관하게 전부. 공개를 내린 교육의 신청도 찾을 수 있어야 한다.
                     "courses": Course.objects.order_by("title", "id"),
                     "mail_choices": [
@@ -139,15 +144,16 @@ class ApplicationListPageView(StaffRequiredMixin, View):
 def _list_url_from(request) -> str:
     """상세에서 돌아갈 목록의 주소. 들어올 때의 필터와 페이지를 next로 받아 유지한다.
 
-    같은 사이트의 목록 주소(/manage/로 시작하는 경로)만 쓴다. 그 밖의 값은 버리고 목록의
-    첫 화면으로 간다.
+    같은 사이트의 목록 주소(경로가 정확히 /manage/이고 쿼리 문자열만 붙은 값)만 쓴다.
+    상세나 로그아웃 같은 /manage/ 아래의 다른 경로, 바깥 주소는 버리고 목록의 첫 화면으로
+    간다.
     """
     list_url = reverse("backoffice:application-list")
     candidate = request.GET.get("next", "")
     is_local = url_has_allowed_host_and_scheme(
         candidate, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     )
-    if is_local and candidate.startswith(list_url):
+    if is_local and urlsplit(candidate).path == list_url:
         return candidate
     return list_url
 

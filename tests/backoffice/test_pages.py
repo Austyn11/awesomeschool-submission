@@ -273,6 +273,33 @@ def test_list_page_clamps_page_after_last_row_is_gone(staff_client, staff):
     assert "전체 0건" in html(empty)
 
 
+def test_list_page_treats_page_last_like_other_non_numbers(staff_client):
+    # 숫자가 아닌 page는 첫 페이지로 맞춘다. "last"를 따로 해석하지 않는다(목록 API는 404).
+    for _ in range(21):
+        make_application()
+
+    for headers in ({}, PARTIAL):
+        response = staff_client.get(LIST_URL, {"page": "last"}, headers=headers)
+        assert response.status_code == 200
+        assert response.context["page"].number == 1
+        assert len(response.context["rows"]) == 20
+
+
+@pytest.mark.parametrize("parameter", ["q", "course"])
+def test_list_page_with_nul_character_shows_error_not_500(staff_client, parameter):
+    make_application(name="김하나")
+
+    for headers in ({}, PARTIAL):
+        response = staff_client.get(LIST_URL, {parameter: "가\x00나"}, headers=headers)
+        assert response.status_code == 400
+        page = html(response)
+        # 다른 조회 조건의 오류와 같다. 문구는 한 번, 목록은 비어 있다.
+        assert page.count(selectors.MSG_BAD_TEXT) == 1
+        assert response.context["rows"] == []
+        assert "김하나" not in page
+        assert "\x00" not in page
+
+
 def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
     make_application(name="김하나")
 
@@ -432,6 +459,13 @@ def test_detail_page_has_delete_dialog_with_irreversible_warning(staff_client):
         "javascript:alert(1)",
         "manage/",
         "",
+        # 같은 사이트의 /manage/ 아래라도 목록의 주소가 아니면 쓰지 않는다.
+        "/manage/applications/3/",
+        "/manage/login/",
+        "/manage/logout/",
+        "/manage/../courses/some-course/",
+        "/manage/x?page=2",
+        "/manage/%2e%2e/",
     ],
 )
 def test_detail_page_ignores_external_next(staff_client, next_url):
@@ -441,6 +475,7 @@ def test_detail_page_ignores_external_next(staff_client, next_url):
 
     assert response.status_code == 200
     assert response.context["list_url"] == LIST_URL
+    assert f'data-list-url="{LIST_URL}"' in html(response)
     assert "evil.example" not in html(response)
     assert "javascript:" not in html(response)
 

@@ -201,7 +201,18 @@ def test_list_api_pages_results_in_drf_shape(staff_client):
     assert len(staff_client.get(API + "?page_size=5").json()["results"]) == 20
 
 
-@pytest.mark.parametrize("page", ["2", "0", "abc", "-1"])
+@pytest.mark.parametrize("parameter", ["q", "course"])
+def test_list_api_rejects_nul_character_with_400_not_500(staff_client, parameter):
+    make_application()
+
+    response = staff_client.get(API, {parameter: "가\x00나"})
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {parameter: [selectors.MSG_BAD_TEXT]}}
+
+
+# "last"도 숫자가 아닌 값이다. DRF의 기본값은 마지막 페이지로 답하지만 여기서는 받지 않는다.
+@pytest.mark.parametrize("page", ["2", "0", "abc", "-1", "last"])
 def test_list_api_out_of_range_or_non_numeric_page_is_404(staff_client, page):
     make_application()
 
@@ -448,6 +459,38 @@ def test_patch_status_creates_log_with_actor_and_note(staff_client, staff):
     assert saved_log.changed_by == staff
 
 
+def test_patch_changes_only_given_fields_and_leaves_status_and_logs(staff_client, staff):
+    # 화면을 연 뒤 다른 담당자가 상태를 바꿨다. 주소만 고치는 요청은 상태를 건드리지 않는다.
+    application = make_application(
+        name="김하나", address="서울시 어딘가", contact_date=date(2026, 3, 20)
+    )
+    other = make_user(email="other@example.com", name="다른 담당자")
+    services.update_application(
+        application_id=application.pk,
+        actor=other,
+        changes={"status": "completed"},
+        note="먼저 바꿈",
+    )
+
+    response = patch(staff_client, application.pk, {"address": "부산시 어딘가"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["address"] == "부산시 어딘가"
+    assert body["status"] == "completed"
+    assert (body["name"], body["contact_date"]) == ("김하나", "2026-03-20")
+    assert [(log["to_status"], log["changed_by"]) for log in body["status_logs"]] == [
+        ("completed", "다른 담당자")
+    ]
+    saved = selectors.get_application(application.pk)
+    assert (saved.status, saved.address, saved.email) == (
+        "completed",
+        "부산시 어딘가",
+        application.email,
+    )
+    assert selectors.status_logs_of(saved).count() == 1
+
+
 @pytest.mark.parametrize("field", ["course", "consented_at", "id", "created_at"])
 def test_patch_rejects_unknown_field_such_as_course(staff_client, field):
     application = make_application(name="원래 이름")
@@ -676,25 +719,69 @@ def test_bulk_notice_rejects_empty_or_non_integer_ids(staff_client, body):
 # CSRF
 
 
-def test_write_api_requires_csrf_token(staff):
+def csrf_checking_client(staff):
+    """CSRF를 검사하는 클라이언트와 그 토큰. 로그인한 담당자다."""
     from django.test import Client
 
-    application = make_application(name="원래 이름")
     client = Client(enforce_csrf_checks=True)
     client.get("/manage/login/")
     token = client.cookies["csrftoken"].value
     client.force_login(staff)
+    return client, token
 
-    response = patch(client, application.pk, {"name": "새 이름"})
+
+def write_requests(application_id):
+    """쓰기 요청 넷. (이름, 메서드, 주소, 본문)"""
+    return {
+        "patch": ("patch", detail(application_id), {"name": "새 이름"}),
+        "delete": ("delete", detail(application_id), None),
+        "notice": ("post", notice(application_id), {}),
+        "bulk_notice": ("post", BULK_NOTICE, {"application_ids": [application_id]}),
+    }
+
+
+WRITES = ["patch", "delete", "notice", "bulk_notice"]
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_write_api_without_csrf_token_is_403_and_changes_nothing(staff, write):
+    application = make_application(name="원래 이름", contact_date=YESTERDAY)
+    client, _token = csrf_checking_client(staff)
+    method, url, body = write_requests(application.pk)[write]
+
+    response = getattr(client, method)(url, body, content_type="application/json")
+
     assert response.status_code == 403
-    assert response.json()["code"] == "forbidden"
-    assert selectors.get_application(application.pk).name == "원래 이름"
+    assert set(response.json()) == {"code", "message"}
+    assert_untouched(application)
 
-    response = client.patch(
-        detail(application.pk),
-        {"name": "새 이름"},
-        content_type="application/json",
-        headers={"X-CSRFToken": token},
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "DRF의 세션 인증이 낸 CSRF 실패는 공통 예외 처리(common/api.py)가 forbidden으로 답한다. "
+        "공통 담당이 csrf_failed로 바꾸면 이 표시를 지운다."
+    ),
+)
+@pytest.mark.parametrize("write", WRITES)
+def test_write_api_without_csrf_token_has_csrf_failed_code(staff, write):
+    application = make_application(contact_date=YESTERDAY)
+    client, _token = csrf_checking_client(staff)
+    method, url, body = write_requests(application.pk)[write]
+
+    response = getattr(client, method)(url, body, content_type="application/json")
+
+    assert response.json()["code"] == "csrf_failed"
+
+
+@pytest.mark.parametrize("write", WRITES)
+def test_write_api_with_csrf_token_passes(staff, write):
+    application = make_application(name="원래 이름", contact_date=YESTERDAY)
+    client, token = csrf_checking_client(staff)
+    method, url, body = write_requests(application.pk)[write]
+
+    response = getattr(client, method)(
+        url, body, content_type="application/json", headers={"X-CSRFToken": token}
     )
-    assert response.status_code == 200
-    assert selectors.get_application(application.pk).name == "새 이름"
+
+    assert response.status_code in (200, 202, 204)
