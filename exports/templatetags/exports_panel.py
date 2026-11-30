@@ -8,6 +8,7 @@ import calendar
 from datetime import date
 
 from django import template
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -25,6 +26,11 @@ def months_ago(day: date, months: int) -> date:
     year, month_index = divmod(day.year * 12 + day.month - 1 - months, 12)
     month = month_index + 1
     return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def _without_nul(value: str) -> str:
+    """NUL을 뺀 값. NUL은 HTML에 둘 수 없다. 목록 화면이 입력란에 되돌려 보여 줄 때와 같다."""
+    return value.replace("\x00", "")
 
 
 def _iso_date_or_blank(value) -> str:
@@ -47,15 +53,20 @@ def export_panel(request) -> dict:
     today = timezone.localdate()
 
     # CSV는 목록의 지금 조건과 정렬을 그대로 따른다. 페이지만 뺀다.
+    # 요청에서 읽은 값은 이름과 값 모두 NUL을 빼고 화면에 싣는다.
     csv_url = reverse("api-manage-application-export-csv")
     if params is not None:
-        query = params.copy()
-        query.pop("page", None)
+        query = QueryDict(mutable=True)
+        for name, values in params.lists():
+            if name != "page":
+                query.setlistdefault(_without_nul(name)).extend(
+                    _without_nul(value) for value in values
+                )
         if query:
             csv_url = f"{csv_url}?{query.urlencode()}"
 
     def given(key: str) -> str:
-        return params.get(key, "").strip() if params is not None else ""
+        return _without_nul(params.get(key, "")).strip() if params is not None else ""
 
     date_from = _iso_date_or_blank(given("contact_date_from"))
     from_list = bool(date_from)

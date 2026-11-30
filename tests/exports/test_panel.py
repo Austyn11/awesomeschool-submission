@@ -167,3 +167,45 @@ def test_panel_script_turns_button_back_on_after_any_outcome():
     assert after.index("} catch (error) {") < after.index("} finally {")
     assert "submit.disabled = false" in after[after.index("} finally {") :]
     assert script.count("submit.disabled = false") == 1
+
+
+NUL_PARAMS = {
+    "course": "가\x00나",
+    "status": "rec\x00eived",
+    "q": "홍\x00길동",
+    "mail": "mis\x00sed",
+    "ordering": "\x00contact_date",
+    "contact_date_from": "2026-03-01\x00",
+    "contact_date_to": "\x002026-03-31",
+    "이\x00름": "값\x00",
+}
+
+
+def test_panel_never_puts_nul_in_page(rf):
+    # NUL은 HTML에 둘 수 없다. 목록 화면이 입력란에 되돌려 보여 줄 때와 같이 뺀다.
+    page = render(rf, **NUL_PARAMS)
+
+    assert "\x00" not in page
+    assert "%00" not in page
+    assert "&#0;" not in page and "&#x0;" not in page
+
+
+def test_panel_keeps_rest_of_value_when_dropping_nul(rf):
+    page = render(rf, **NUL_PARAMS)
+
+    assert 'name="course" value="가나"' in page
+    assert 'name="status" value="received"' in page
+    query = parse_qs(urlsplit(attribute(tag(page, "data-export-csv"), "href")).query)
+    assert query == {
+        "course": ["가나"],
+        "status": ["received"],
+        "q": ["홍길동"],
+        "mail": ["missed"],
+        "ordering": ["contact_date"],
+        "contact_date_from": ["2026-03-01"],
+        "contact_date_to": ["2026-03-31"],
+        "이름": ["값"],
+    }
+    # 날짜도 NUL을 뺀 값으로 읽는다.
+    assert attribute(tag(page, 'id="export-date-from"'), "value") == "2026-03-01"
+    assert attribute(tag(page, 'id="export-date-to"'), "value") == "2026-03-31"
