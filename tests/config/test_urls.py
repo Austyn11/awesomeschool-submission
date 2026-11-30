@@ -128,3 +128,15 @@ def test_media_is_served_by_django_only_in_debug():
     patterns = media_urlpatterns(debug=True)
     assert len(patterns) == 1
     assert patterns[0].pattern.match("media/courses/sample.png")
+
+
+@pytest.mark.django_db
+def test_unknown_page_gets_korean_not_found_page(client):
+    response = client.get("/no-such-page/")
+
+    assert response.status_code == 404
+    page = response.content.decode()
+    assert "찾을 수 없습니다" in page
+    # 돌아갈 곳을 준다.
+    assert 'href="/"' in page
+    assert "Not Found" not in page
