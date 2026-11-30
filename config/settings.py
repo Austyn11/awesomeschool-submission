@@ -137,6 +137,15 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": env_int("NUM_PROXIES", 1),
 }
 
+# API 문서의 열거형 이름. 문서 도구는 입력란의 이름으로 열거형의 이름을 짓는데, 신청과
+# 내보내기 기록이 둘 다 status라는 이름으로 다른 값의 묶음을 내서 이름이 겹친다.
+SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {
+        "ApplicationStatusEnum": "applications.models.Application.Status",
+        "ExportJobStatusEnum": "exports.models.ExportJob.Status",
+    },
+}
+
 # 메일. 로컬은 Mailpit, 운영은 SES다. 메일 서버 호출에는 타임아웃을 건다.
 EMAIL_HOST = env_str("EMAIL_HOST", "localhost")
 EMAIL_PORT = env_int("EMAIL_PORT", 1025)
