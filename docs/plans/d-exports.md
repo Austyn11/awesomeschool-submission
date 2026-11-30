@@ -23,7 +23,7 @@
 | D3 | CSV는 `StreamingHttpResponse`로 흘려보낸다. 쿼리셋은 `iterator()`로 읽는다. 앞에 UTF-8 BOM을 붙인다. 파일 이름은 `applications-YYYYMMDD.csv` | Excel이 한글을 깨뜨리지 않게 한다. 행 수 제한이 없으므로 메모리에 모으지 않는다 |
 | D4 | CSV의 필터 값이 잘못되면 흘려보내기 전에 400을 낸다(쿼리셋을 만드는 시점에 `ValidationFailed`가 난다) | 응답을 시작한 뒤에는 상태 코드를 바꿀 수 없다 |
 | D5 | 오류 코드: 설정 없음은 `sheets_not_configured`, 진행 중은 `export_in_progress`(부가 값 `job_id`) | spec 7절은 코드의 이름을 정하지 않았다 |
-| D6 | 5,000행 초과는 `ValidationFailed({NON_FIELD: [문구]})`(400)이다. Google을 부르기 전에 세고, 기록을 만들지 않는다 | spec 7절과 10절 |
+| D6 | 2,000행 초과는 `ValidationFailed({NON_FIELD: [문구]})`(400)이다. Google을 부르기 전에 세고, 기록을 만들지 않는다 | spec 7절과 10절 |
 | D7 | `error_kind`의 값: `not_shared`(권한 없음), `not_found`(시트 없음), `temporary`(일시 오류가 다시 시도한 뒤에도 남음), `stale`(멈춘 기록), 그 밖은 예외의 이름. 화면의 문구는 `failure_message(error_kind)`가 정한다. 앞의 둘은 담당자가 할 일을, 나머지는 "잠시 뒤 다시 시도해 주세요"를 보여 준다 | spec 10절 "실패". 종류만 저장한다 |
 | D8 | 내보내기는 요청 안에서 실행한다. 기록을 실행중으로 만들어 커밋한 뒤 Google을 부르고, 끝나면 기록을 완료나 실패로 바꾼다. Google을 부르는 동안 DB 트랜잭션을 열어 두지 않는다. 응답은 201과 기록의 표현이고, 쓰기에 실패해도 201이며 기록의 상태가 실패다 | spec 10절 "연동". 기록을 먼저 커밋해야 다른 요청이 진행 중임을 보고(409), 도중에 서버가 멈춰도 흔적이 남는다 |
 | D9 | 진행 중인 기록의 판정은 사전 조회와 DB 제약 둘 다 한다. 제약에 걸린 `IntegrityError`는 세이브포인트 안에서 잡아 같은 409로 바꾼다. 사전 조회에 앞서, 시작한 지 `EXPORT_STALE_MINUTES`(2분)가 지난 실행중 기록을 실패(`stale`)로 바꾼다 | 동시에 두 요청이 사전 조회를 함께 통과할 수 있다. 멈춘 기록의 정리를 정기 작업에 기대지 않는다(spec 10절 "동시 실행") |
