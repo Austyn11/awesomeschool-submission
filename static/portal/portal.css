@@ -1,0 +1,620 @@
+/* 포털의 배치. 모바일을 먼저 쓰고 min-width로 넓힌다.
+   색과 간격은 static/shared/base.css의 변수를 쓴다. 강조색은 버튼과 링크에만 쓴다. */
+
+.portal {
+  --portal-gutter: var(--space-4);
+  --portal-ink-soft: #3d444d;
+  --portal-line: #e4e7eb;
+  --portal-tint: #eef1f4;
+  background: var(--color-surface);
+  /* 띄어쓰기 없는 긴 제목이나 주소가 화면 밖으로 밀려 나가지 않게, 자리가 없을 때만 낱말 안에서 줄을 바꾼다. */
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .portal {
+    --portal-gutter: var(--space-8);
+  }
+}
+
+/* 바탕 */
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -4rem;
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+.site-header {
+  border-bottom: 1px solid var(--portal-line);
+}
+
+.site-header__inner,
+.site-footer__inner,
+.page {
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: var(--portal-gutter);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+}
+
+.site-header__home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.site-header__home:hover {
+  text-decoration: underline;
+}
+
+.page {
+  padding-block: var(--space-8) var(--space-12);
+}
+
+.site-footer {
+  border-top: 1px solid var(--portal-line);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.site-footer__inner {
+  margin-block: 0;
+  padding-block: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .page {
+    padding-block: var(--space-12) 5rem;
+  }
+}
+
+/* 교육 목록 */
+
+.page-intro {
+  max-width: 38rem;
+  margin-bottom: var(--space-8);
+}
+
+.page-intro__title {
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-3);
+}
+
+.page-intro__lead {
+  color: var(--portal-ink-soft);
+  font-size: 1.0625rem;
+  margin: 0;
+}
+
+.course-grid {
+  display: grid;
+  gap: var(--space-8) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .course-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 카드 전체가 링크의 눌리는 영역이다. 링크는 제목 하나라 화면 낭독기는 제목만 읽는다. */
+.course-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.course-card__media {
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--portal-tint);
+}
+
+.course-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.course-card__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #7a838c;
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.course-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: var(--space-4);
+}
+
+.course-card__title {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-2);
+}
+
+.course-card__link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.course-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.course-card:hover .course-card__link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.course-card__link:focus-visible {
+  outline: none;
+}
+
+.course-card__link:focus-visible::after {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.course-card__summary {
+  color: var(--portal-ink-soft);
+  margin-bottom: var(--space-3);
+}
+
+/* 제목이나 소개가 길어도 모집 상태가 카드의 아래에 맞춰진다. */
+.course-card__status {
+  margin: auto 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.course-card__status--closed {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.empty-notice {
+  max-width: 38rem;
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--portal-line);
+  border-radius: var(--radius);
+}
+
+.empty-notice__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.empty-notice p:last-child {
+  margin-bottom: 0;
+}
+
+/* 교육 소개. 좁은 화면은 한 열(소개, 커리큘럼, 신청 폼)이다. */
+
+.course {
+  display: grid;
+  gap: var(--space-12);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.course__main {
+  min-width: 0;
+}
+
+.course__header {
+  margin-bottom: var(--space-8);
+}
+
+.course__back {
+  margin-bottom: var(--space-4);
+  font-size: 0.9375rem;
+}
+
+.course__back a,
+.course__jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.course__back a::before {
+  content: "‹";
+  margin-right: var(--space-2);
+}
+
+.course__title {
+  font-size: clamp(1.875rem, 1.35rem + 2.4vw, 2.75rem);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin-bottom: var(--space-4);
+}
+
+.course__summary {
+  max-width: 36rem;
+  color: var(--portal-ink-soft);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.course__jump {
+  margin: var(--space-3) 0 0;
+  font-weight: 600;
+}
+
+.course__image {
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  margin-bottom: var(--space-8);
+  border-radius: var(--radius);
+  background: var(--portal-tint);
+}
+
+.course__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.course__section {
+  margin-top: var(--space-12);
+}
+
+.course__image + .course__section,
+.course__header + .course__section {
+  margin-top: 0;
+}
+
+.course__section-title {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-4);
+}
+
+/* 본문 한 줄이 너무 길어지지 않게 한다. */
+.course__description {
+  max-width: 40rem;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.course__description p:last-child {
+  margin-bottom: 0;
+}
+
+/* 커리큘럼은 순서가 있는 목록이다. 번호와 세로선으로 순서를 보여 준다. */
+.curriculum {
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: curriculum;
+}
+
+.curriculum__item {
+  position: relative;
+  padding: 0 0 var(--space-6) 3.25rem;
+  counter-increment: curriculum;
+}
+
+.curriculum__item:last-child {
+  padding-bottom: 0;
+}
+
+.curriculum__item::before {
+  content: counter(curriculum);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-text);
+  border-radius: 50%;
+  background: var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.curriculum__item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(1rem - 0.5px);
+  top: 2rem;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+}
+
+.curriculum__title {
+  font-size: 1.0625rem;
+  line-height: 2rem;
+  margin: 0;
+}
+
+.curriculum__description {
+  color: var(--portal-ink-soft);
+  margin: var(--space-1) 0 0;
+}
+
+/* 신청 카드 */
+
+.course__apply {
+  min-width: 0;
+  /* 한 열일 때 입력란이 화면 폭만큼 길어지지 않게 한다. */
+  max-width: 34rem;
+  /* 위쪽의 "신청 폼으로 가기"로 왔을 때 카드가 화면 끝에 붙지 않게 한다. */
+  scroll-margin-top: var(--space-4);
+}
+
+.apply-card {
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--color-surface);
+}
+
+.apply-card__title {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+  margin-bottom: var(--space-2);
+}
+
+.apply-card__title:focus {
+  outline: none;
+}
+
+.apply-card__lead {
+  color: var(--color-muted);
+  margin-bottom: var(--space-4);
+}
+
+.apply-card__last {
+  margin-bottom: 0;
+}
+
+.apply-card__last a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 30rem) {
+  .apply-card {
+    padding: var(--space-6);
+  }
+}
+
+/* 넓은 화면은 두 열이다. 신청 카드가 스크롤을 따라 고정된다. */
+@media (min-width: 60rem) {
+  .course {
+    gap: var(--space-12);
+    grid-template-columns: minmax(0, 1fr) 23.5rem;
+    align-items: start;
+  }
+
+  .course__jump {
+    display: none;
+  }
+
+  .course__apply {
+    max-width: none;
+    position: sticky;
+    top: var(--space-6);
+    /* 카드가 화면보다 길면 카드 안에서 스크롤한다. 아래가 잘리지 않는다. */
+    max-height: calc(100vh - var(--space-6) * 2);
+    overflow-y: auto;
+    border-radius: calc(var(--radius) * 1.5);
+  }
+}
+
+@media (min-width: 72rem) {
+  .course {
+    gap: 5rem;
+  }
+}
+
+/* 신청 폼. 입력란과 버튼은 손가락으로 누르기에 충분한 높이(44px 이상)다. */
+
+.application-form .field {
+  margin-bottom: var(--space-4);
+}
+
+.application-form .field--consent {
+  margin-bottom: var(--space-6);
+}
+
+.application-form input[type="text"],
+.application-form input[type="email"],
+.application-form input[type="date"] {
+  height: 2.75rem;
+  /* iOS가 입력란에 초점을 둘 때 화면을 확대하지 않게 16px 이상으로 둔다. */
+  font-size: 1rem;
+}
+
+.application-form input[type="date"] {
+  /* iOS의 날짜 입력란은 내용만큼 줄어든다. 다른 입력란과 폭을 맞춘다. */
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.application-form input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.field-hint {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  margin: var(--space-1) 0 0;
+}
+
+/* 오류는 색과 글자를 함께 쓴다. 비어 있으면 자리를 차지하지 않는다. */
+.application-form .field-error {
+  font-weight: 600;
+  margin-bottom: 0;
+}
+
+.application-form .field-error:empty {
+  display: none;
+}
+
+.application-form .field-error:not(:empty)::before {
+  content: "오류: ";
+}
+
+.consent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+}
+
+.consent input[type="checkbox"] {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.consent input[aria-invalid="true"] {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+.consent label {
+  margin: 0;
+  padding-block: var(--space-2);
+}
+
+.consent__detail {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  font-size: 0.875rem;
+}
+
+.consent__detail div {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.consent__detail div + div {
+  margin-top: var(--space-1);
+}
+
+.consent__detail dt {
+  flex: none;
+  width: 4.5rem;
+  color: var(--color-muted);
+}
+
+.consent__detail dd {
+  margin: 0;
+}
+
+.application-form__submit {
+  width: 100%;
+  min-height: 3rem;
+  font-weight: 700;
+}
+
+.application-form__submit:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.form-alert {
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.form-alert[hidden] {
+  display: none;
+}
+
+/* 접수 완료 안내 */
+
+.application-done__summary {
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+
+.application-done__summary div + div {
+  margin-top: var(--space-3);
+}
+
+.application-done__summary dt {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.application-done__summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.application-done__next {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
