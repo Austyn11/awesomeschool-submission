@@ -1,0 +1,257 @@
+/* 관리자 화면. 꾸미지 않고 표와 필터 위주로 둔다. 색과 간격은 shared/base.css의 변수를 쓴다. */
+
+.bo-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.bo-header__brand {
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.bo-header__account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.bo-header__logout {
+  margin: 0;
+}
+
+.bo-main {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+}
+
+.bo-login {
+  max-width: 24rem;
+  margin: var(--space-8) auto 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.bo-field {
+  margin-bottom: var(--space-4);
+}
+
+.bo-message {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.bo-message[hidden] {
+  display: none;
+}
+
+.bo-message--error {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.bo-message--success {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.bo-panel {
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* 필터 */
+
+.bo-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.bo-filters label {
+  font-size: 0.875rem;
+}
+
+.bo-filters__actions {
+  display: flex;
+  gap: var(--space-2);
+  align-self: end;
+}
+
+/* 목록 */
+
+.bo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.bo-toolbar p {
+  margin: 0;
+}
+
+.bo-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.bo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.bo-table th,
+.bo-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.bo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.bo-table th {
+  background: var(--color-background);
+  font-size: 0.875rem;
+}
+
+.bo-table td.bo-table__wrap {
+  white-space: normal;
+  min-width: 10rem;
+}
+
+.bo-table select {
+  width: auto;
+  min-width: 6.5rem;
+  padding: var(--space-1) var(--space-2);
+}
+
+.bo-table input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.bo-empty {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  color: var(--color-muted);
+}
+
+/* 안내의 상태. 색만으로 구분하지 않는다. 글자가 항상 함께 있다. */
+
+.bo-notice {
+  font-weight: 600;
+}
+
+.bo-notice--sent {
+  color: var(--color-success);
+}
+
+.bo-notice--due_today,
+.bo-notice--scheduled {
+  color: var(--color-muted);
+}
+
+.bo-notice--missed {
+  color: var(--color-danger);
+}
+
+.bo-tone {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.bo-tone--address {
+  color: var(--color-warning);
+  background: #fff7e0;
+}
+
+.bo-tone--error {
+  color: var(--color-danger);
+  background: #fdecea;
+}
+
+.bo-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+/* 상세 */
+
+.bo-detail {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 60rem) {
+  .bo-detail {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.bo-detail__meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.bo-detail__meta dt {
+  color: var(--color-muted);
+}
+
+.bo-detail__meta dd {
+  margin: 0;
+}
+
+.bo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bo-dialog {
+  max-width: 26rem;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.bo-dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
