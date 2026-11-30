@@ -756,13 +756,6 @@ def test_write_api_without_csrf_token_is_403_and_changes_nothing(staff, write):
     assert_untouched(application)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "DRF의 세션 인증이 낸 CSRF 실패는 공통 예외 처리(common/api.py)가 forbidden으로 답한다. "
-        "공통 담당이 csrf_failed로 바꾸면 이 표시를 지운다."
-    ),
-)
 @pytest.mark.parametrize("write", WRITES)
 def test_write_api_without_csrf_token_has_csrf_failed_code(staff, write):
     application = make_application(contact_date=YESTERDAY)
