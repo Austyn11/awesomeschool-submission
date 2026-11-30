@@ -3,6 +3,7 @@
 import html
 import re
 from datetime import date
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -154,3 +155,15 @@ def test_panel_loads_its_own_script_and_style(rf):
 )
 def test_months_ago_clamps_to_end_of_month(day, months, expected):
     assert exports_panel.months_ago(day, months) == expected
+
+
+def test_panel_script_turns_button_back_on_after_any_outcome():
+    script = Path(finders.find("exports/panel.js")).read_text()
+
+    # 요청이나 결과 표시가 예외로 끝나도 버튼이 꺼진 채 남지 않는다. 동작은 브라우저에서 확인한다.
+    request_at = script.index("window.api.request(")
+    assert script.rindex("try {", 0, request_at) > script.index("submit.disabled = true")
+    after = script[request_at:]
+    assert after.index("} catch (error) {") < after.index("} finally {")
+    assert "submit.disabled = false" in after[after.index("} finally {") :]
+    assert script.count("submit.disabled = false") == 1
