@@ -1,12 +1,13 @@
 {# 신청 폼. 제출은 static/portal/application-form.js가 공개 접수 API로 보낸다. #}
 {# 오류의 문구는 서버가 준 것을 입력란 옆(error-<이름>)에 넣는다. 그래서 브라우저의 검증은 끈다. #}
+{# method="post": 스크립트가 붙지 않았을 때 입력한 값이 주소창과 접근 로그에 실리지 않게 한다. #}
 <div data-application>
   <h2 id="apply-title" class="apply-card__title">교육 신청</h2>
   <p class="apply-card__lead">
     {% if course.application_deadline %}{{ course.application_deadline|date:"n월 j일" }}까지 신청할 수 있습니다.{% else %}지금 신청할 수 있습니다.{% endif %}
   </p>
 
-  <form class="application-form" data-application-form data-course="{{ course.slug }}" data-course-title="{{ course.title }}" novalidate>
+  <form class="application-form" method="post" data-application-form data-course="{{ course.slug }}" data-course-title="{{ course.title }}" novalidate>
     <div class="form-alert" data-form-alert role="alert" tabindex="-1" hidden></div>
 
     <div class="field">

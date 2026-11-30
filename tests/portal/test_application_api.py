@@ -7,7 +7,7 @@ import pytest
 from django.test import Client
 
 from applications.models import Application, ContactNotice
-from tests.factories import make_application, make_course
+from tests.factories import kst, make_application, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -57,6 +57,27 @@ def test_app02_today_or_past_contact_date_is_400(client, course, contact_date):
     assert not Application.objects.exists()
 
 
+def test_app02_tomorrow_contact_date_is_accepted(client, course):
+    # 가장 이른 허용 날짜는 내일이다.
+    response = post(client, contact_date="2026-03-11")
+
+    assert response.status_code == 201
+    assert Application.objects.get().contact_date == date(2026, 3, 11)
+
+
+def test_app02_today_is_korean_date_just_after_midnight(client, course, frozen_today):
+    # 한국 시간 3월 10일 00:30은 UTC로 3월 9일 15:30이다. "오늘"은 한국 날짜인 10일이다.
+    frozen_today.move_to(kst(2026, 3, 10, 0, 30))
+
+    today = post(client, contact_date="2026-03-10")
+    tomorrow = post(client, contact_date="2026-03-11")
+
+    # UTC 날짜(9일)로 세면 10일이 "내일"이 되어 접수된다.
+    assert today.status_code == 400
+    assert list(today.json()["errors"]) == ["contact_date"]
+    assert tomorrow.status_code == 201
+
+
 def test_app03_unpublished_course_is_400_on_course_field(client):
     make_course(slug="hidden", is_published=False)
 
@@ -77,6 +98,26 @@ def test_app03_closed_course_is_400_as_non_field_error(client):
     assert response.status_code == 400
     assert list(response.json()["errors"]) == ["non_field_errors"]
     assert not Application.objects.exists()
+
+
+def test_app03_course_on_deadline_day_is_accepted(client):
+    # 마감일 당일까지 접수한다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+
+    response = post(client, course="last-day")
+
+    assert response.status_code == 201
+
+
+def test_app03_deadline_is_korean_date_just_after_midnight(client, frozen_today):
+    # 한국 시간 3월 11일 00:30은 UTC로 3월 10일 15:30이다. 마감일(10일)은 이미 지났다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    frozen_today.move_to(kst(2026, 3, 11, 0, 30))
+
+    response = post(client, course="last-day", contact_date="2026-03-13")
+
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["non_field_errors"]
 
 
 def test_app06_requests_over_limit_get_429(client, course, settings):
@@ -155,7 +196,9 @@ def test_application_create_without_csrf_token_is_403(course):
 
     assert response.status_code == 403
     assert set(response.json()) == {"code", "message"}
-    assert response.json()["code"] == "forbidden"
+    # 다른 403과 구분되는 코드다. 화면은 message를 그대로 보여 준다.
+    assert response.json()["code"] == "csrf_failed"
+    assert response.json()["message"]
     assert not Application.objects.exists()
 
 

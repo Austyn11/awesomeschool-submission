@@ -1,11 +1,12 @@
 """포털의 화면. docs/spec.md 4절, 6절."""
 
+import re
 from datetime import date
 
 import pytest
 
 from courses.models import CurriculumItem
-from tests.factories import make_course
+from tests.factories import kst, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -119,6 +120,28 @@ def test_course_detail_page_has_form_fields_and_consent_text(client):
     assert "이름, 이메일, 주소, 연락 가능 날짜" in page
     assert "신청의 접수와 교육 안내" in page
     assert "보유" not in page
+
+
+def test_course_detail_page_form_posts_when_script_is_missing(client):
+    make_course(slug="open")
+
+    page = html(client.get("/courses/open/"))
+
+    # 스크립트가 붙지 않으면 브라우저가 폼을 직접 제출한다. method가 없으면 GET이라
+    # 이름, 이메일, 주소가 주소창과 접근 로그에 실린다.
+    form = re.search(r"<form\b[^>]*data-application-form[^>]*>", page)
+    assert form is not None
+    assert re.search(r'\bmethod="post"', form.group(0))
+
+
+def test_app02_detail_page_earliest_contact_date_is_korean_tomorrow(client, frozen_today):
+    make_course(slug="open")
+    # 한국 시간 3월 10일 00:30은 UTC로 3월 9일 15:30이다. 내일은 11일이다.
+    frozen_today.move_to(kst(2026, 3, 10, 0, 30))
+
+    page = html(client.get("/courses/open/"))
+
+    assert 'min="2026-03-11"' in page
 
 
 def test_course_detail_page_of_closed_course_shows_notice_instead_of_form(client):
