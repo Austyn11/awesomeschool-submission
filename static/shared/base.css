@@ -149,3 +149,19 @@ textarea {
   white-space: nowrap;
   border: 0;
 }
+
+/* 없는 주소의 화면(templates/404.html) */
+.not-found {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--space-12) var(--space-4);
+  text-align: center;
+}
+
+.not-found__title {
+  margin-bottom: var(--space-3);
+}
+
+.not-found .button {
+  margin-top: var(--space-6);
+}

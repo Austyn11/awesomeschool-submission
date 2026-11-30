@@ -102,3 +102,27 @@ def test_csrf_protected_api_passes_with_token():
     client.cookies["csrftoken"] = request.META["CSRF_COOKIE"]
     response = client.post("/api/csrf-protected/", {}, headers={"X-CSRFToken": token})
     assert response.status_code == 201
+
+
+@pytest.mark.django_db
+def test_csrf_failure_of_logged_in_request_has_same_code(staff):
+    from django.test import Client
+
+    # 로그인한 요청의 CSRF는 DRF의 세션 인증이 검사한다. CSRF_FAILURE_VIEW를 지나지 않는다.
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(staff)
+    response = client.post("/api/staff-write/", {})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "csrf_failed"
+    assert "새로 고" in response.json()["message"]
+
+
+@pytest.mark.django_db
+def test_logged_out_request_to_staff_api_stays_forbidden():
+    from django.test import Client
+
+    response = Client(enforce_csrf_checks=True).post("/api/staff-write/", {})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "forbidden"

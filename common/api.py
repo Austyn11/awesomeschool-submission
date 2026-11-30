@@ -45,6 +45,10 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
         body = {"code": "not_found", "message": NOT_FOUND_MESSAGE}
         return _respond(body, status.HTTP_404_NOT_FOUND)
 
+    if _is_csrf_failure(exc):
+        body = {"code": "csrf_failed", "message": CSRF_FAILED_MESSAGE}
+        return _respond(body, status.HTTP_403_FORBIDDEN)
+
     if isinstance(
         exc,
         (
@@ -69,13 +73,25 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
     return None
 
 
+def _is_csrf_failure(exc: Exception) -> bool:
+    """로그인한 요청의 CSRF 실패인가.
+
+    DRF의 세션 인증은 로그인한 요청의 CSRF를 직접 검사하고, 실패를 따로 구분되는 예외가
+    아니라 문구가 "CSRF Failed"로 시작하는 PermissionDenied로 올린다. 문구로 가려낸다.
+    """
+    return isinstance(exc, exceptions.PermissionDenied) and str(exc.detail).startswith(
+        "CSRF Failed"
+    )
+
+
 def csrf_failure(request, reason=""):
     """CSRF 검사에 걸린 요청의 응답(설정의 CSRF_FAILURE_VIEW).
 
     API의 주소면 다른 403과 같은 모양의 본문으로 답한다. 코드와 문구는 권한 없음과 따로
     둔다. 비회원인 신청자도 보는 응답이고, 할 일(새로 고침)이 다르기 때문이다. 비회원이 쓰는 API는 DRF의 세션 인증이
     CSRF를 보지 않아 뷰가 csrf_protect를 따로 거는데, 그 실패는 DRF의 예외 처리를 거치지
-    않고 여기로 온다. 화면의 주소는 Django의 기본 응답을 쓴다.
+    않고 여기로 온다. 로그인한 요청의 실패는 DRF가 올리고 exception_handler가 같은 본문으로
+    바꾼다. 화면의 주소는 Django의 기본 응답을 쓴다.
     """
     if request.path.startswith("/api/"):
         body = {"code": "csrf_failed", "message": CSRF_FAILED_MESSAGE}
