@@ -19,10 +19,10 @@
 | 단계 | 브랜치 | 상태 |
 |---|---|---|
 | 0단계 | `feat/foundation` | 완료. 풀 리퀘스트 1번으로 합쳤다. 상세 계획은 `docs/plans/0-foundation.md` |
-| A 포털 | `track/a-portal` | 시작 전. 상세 계획은 `docs/plans/a-portal.md` |
-| B 관리자 화면 | `track/b-backoffice` | 시작 전. 상세 계획은 `docs/plans/b-backoffice.md` |
-| C 메일 | `track/c-mail` | 시작 전. 상세 계획은 `docs/plans/c-mail.md` |
-| D 내보내기 | `track/d-exports` | 시작 전. 상세 계획은 `docs/plans/d-exports.md` |
+| A 포털 | `track/a-portal` | 완료. 풀 리퀘스트 6번으로 합쳤다(`186f418`). 상세 계획은 `docs/plans/a-portal.md` |
+| B 관리자 화면 | `track/b-backoffice` | 완료. 풀 리퀘스트 8번으로 합쳤다(`765c29c`). 상세 계획은 `docs/plans/b-backoffice.md` |
+| C 메일 | `track/c-mail` | 완료. 풀 리퀘스트 5번으로 합쳤다(`18f5e87`). 상세 계획은 `docs/plans/c-mail.md` |
+| D 내보내기 | `track/d-exports` | 완료. 풀 리퀘스트 7번으로 합쳤다(`998d425`). 상세 계획은 `docs/plans/d-exports.md` |
 | E 샘플 데이터 | `track/e-demo` | 완료. 풀 리퀘스트 2번으로 합쳤다 |
 | F 문서 | `track/f-docs` | 시작 전 |
 | 통합 | `feat/integration` | 시작 전 |
@@ -295,6 +295,20 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 5 | 장애 확인: Redis를 내린 채 접수, 워커를 내렸다 올린 뒤 그날의 안내, 같은 발송 작업의 동시 실행 | 기록 |
 | 6 | 독립 검토: 구현하지 않은 검토자가 `main` 전체를 `docs/spec.md`와 대조 | 지적을 테스트부터 써서 반영 |
 | 7 | 제출 전 점검(8절) | |
+
+갈래를 합치면서 통합으로 넘긴 것:
+
+- 오류 응답을 문서에 적는 시리얼라이저가 `courses/serializers.py`, `applications/api/`, `exports/serializers.py`에 따로 있다. `common`으로 모은다.
+- 관리 API의 문서에서 문자열로 적어 둔 네 입력란(`from_status`, `to_status`, 안내 기록의 `status`와 `failure_tone`)을 열거형으로 되돌린다. 이름은 `ENUM_NAME_OVERRIDES`에 적는다.
+- 정적 파일이 이름에 해시 없이 한 시간 캐시된다. 고친 CSS가 이미 열어 본 브라우저에 최대 한 시간 늦게 닿는다. `ManifestStaticFilesStorage`를 쓸지 정한다.
+- `ExportJob.Status.QUEUED`가 쓰이지 않는다. 지우려면 마이그레이션이 필요하다.
+- 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트가 있어야 확인할 수 있다. 없으면 README에 확인하지 못했다고 적는다.
+
+독립 검토의 지적 가운데 고치지 않기로 한 것(README의 "알려진 한계"에 함께 적는다):
+
+- 스크립트가 꺼진 브라우저에서는 신청할 수 없다(405). 화면 전용의 변경 경로를 두지 않는다는 원칙의 결과다.
+- Sheets의 다시 시도는 2초 뒤 한 번이다. 간격을 늘려 가며 여러 번 하지 않는다. 요청 안에서 실행하므로 전체 마감(25초) 안에서만 한다.
+- 목록의 조각 요청을 빠르게 연달아 보내면 늦게 온 응답이 화면에 남을 수 있다. 담당자가 다시 조회하면 맞춰진다.
 
 ## 7. 하네스
 
