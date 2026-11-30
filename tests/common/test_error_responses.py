@@ -78,7 +78,10 @@ def test_csrf_failure_on_api_has_same_shape_as_other_403():
     assert response.status_code == 403
     assert response["Content-Type"].startswith("application/json")
     assert set(response.json()) == {"code", "message"}
-    assert response.json()["code"] == "forbidden"
+    # 권한 없음과 뜻이 다르다. 비회원인 신청자도 보는 응답이라 코드와 문구를 따로 둔다.
+    assert response.json()["code"] == "csrf_failed"
+    assert "담당자" not in response.json()["message"]
+    assert "새로 고" in response.json()["message"]
 
 
 def test_csrf_failure_on_page_stays_html():

@@ -46,7 +46,7 @@ SECRET_KEY = env_str("DJANGO_SECRET_KEY", "dev-only-not-for-production")
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
-# API의 CSRF 실패도 다른 403과 같은 본문으로 답한다.
+# API의 CSRF 실패도 다른 403과 같은 모양의 본문으로 답한다.
 CSRF_FAILURE_VIEW = "common.api.csrf_failure"
 
 INSTALLED_APPS = [
@@ -157,7 +157,7 @@ CONTACT_NOTICE_SEND_HOUR = 8
 CONTACT_NOTICE_MAX_ATTEMPTS = 3
 MANUAL_NOTICE_DAILY_LIMIT = 3
 MANUAL_NOTICE_BULK_LIMIT = 100
-SHEETS_EXPORT_MAX_ROWS = 5000
+SHEETS_EXPORT_MAX_ROWS = 2000
 # 시작한 지 이만큼 지난 실행중 기록은 멈춘 것으로 본다. 요청의 제한 시간(35초)보다 넉넉히 길다.
 EXPORT_STALE_MINUTES = 2
 # 캐시가 프로세스 안의 메모리라 Gunicorn 워커마다 따로 센다. 워커가 둘이면 한 IP의 상한은 200건이다.
