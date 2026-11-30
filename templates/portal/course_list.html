@@ -1,0 +1,44 @@
+{% extends "portal/base.html" %}
+
+{% block title %}교육 안내{% endblock %}
+
+{% block main %}
+<div class="page-intro">
+  <h1 class="page-intro__title">교육 안내</h1>
+  <p class="page-intro__lead">교육을 고르면 소개와 커리큘럼을 보고 그 자리에서 신청할 수 있습니다.</p>
+</div>
+
+{% if courses %}
+<ul class="course-grid">
+  {% for course, is_open in courses %}
+  <li class="course-card">
+    <div class="course-card__media">
+      {% if course.image %}
+      <img src="{{ course.image.url }}" alt="" width="1200" height="630" loading="lazy">
+      {% else %}
+      <div class="course-card__placeholder" aria-hidden="true">{{ course.title|slice:":1" }}</div>
+      {% endif %}
+    </div>
+    <div class="course-card__body">
+      <h2 class="course-card__title">
+        <a class="course-card__link" href="{% url 'portal:course-detail' slug=course.slug %}">{{ course.title }}</a>
+      </h2>
+      <p class="course-card__summary">{{ course.summary }}</p>
+      {% if not is_open %}
+      <p class="course-card__status course-card__status--closed">모집 마감</p>
+      {% elif course.application_deadline %}
+      <p class="course-card__status">{{ course.application_deadline|date:"n월 j일" }}까지 모집</p>
+      {% else %}
+      <p class="course-card__status">모집 중</p>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-notice">
+  <p class="empty-notice__title">지금은 신청할 수 있는 교육이 없습니다.</p>
+  <p class="muted">새 교육이 열리면 이 페이지에 올라옵니다.</p>
+</div>
+{% endif %}
+{% endblock %}

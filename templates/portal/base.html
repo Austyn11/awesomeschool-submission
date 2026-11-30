@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block head %}<link rel="stylesheet" href="{% static 'portal/portal.css' %}">{% endblock %}
+
+{% block body_class %}portal{% endblock %}
+
+{% block content %}
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="site-header__home" href="{% url 'portal:course-list' %}">교육 안내</a>
+  </div>
+</header>
+<main id="main" class="page">
+  {% block main %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <p class="site-footer__inner">신청하신 교육의 안내는 적어 주신 연락 가능 날짜에 이메일로 보내 드립니다.</p>
+</footer>
+{% endblock %}

@@ -1,0 +1,65 @@
+{# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태를 바꾸거나 안내를 요청한 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
+<div data-list-fragment data-page="{{ page.number }}">
+  {# 전체 페이지에서는 필터의 입력란 옆에 문구가 있다. 조각만 받을 때는 여기에 보여 준다. #}
+  {% if is_partial %}{% for message in error_list %}
+  <p class="bo-message bo-message--error" role="alert">{{ message }}</p>
+  {% endfor %}{% endif %}
+  <div class="bo-toolbar">
+    <p>전체 {{ page.paginator.count }}건 · {{ page.number }} / {{ page.paginator.num_pages }} 페이지</p>
+    <button type="button" class="button" data-bulk-notice{% if not rows %} disabled{% endif %}>고른 신청에 안내 보내기</button>
+  </div>
+  <div class="bo-table-wrap">
+    <table class="bo-table">
+      <thead>
+        <tr>
+          <th scope="col"><input type="checkbox" data-select-all aria-label="이 페이지의 신청을 모두 고르기"></th>
+          <th scope="col">번호</th>
+          <th scope="col">교육</th>
+          <th scope="col">이름</th>
+          <th scope="col">이메일</th>
+          <th scope="col"{% if sort.contact_date.direction %} aria-sort="{% if sort.contact_date.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
+            <a href="{{ sort.contact_date.url }}">연락 가능 날짜</a>{% if sort.contact_date.direction %} <span class="muted">{{ sort.contact_date.direction }}</span>{% endif %}
+          </th>
+          <th scope="col">상태</th>
+          <th scope="col">안내</th>
+          <th scope="col"{% if sort.created_at.direction %} aria-sort="{% if sort.created_at.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
+            <a href="{{ sort.created_at.url }}">접수 시각</a>{% if sort.created_at.direction %} <span class="muted">{{ sort.created_at.direction }}</span>{% endif %}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% with application=row.application %}
+        <tr>
+          <td><input type="checkbox" data-select-row value="{{ application.pk }}" aria-label="신청 {{ application.pk }} 고르기"></td>
+          <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}">{{ application.pk }}</a></td>
+          <td class="bo-table__wrap">{{ application.course.title }}</td>
+          <td>{{ application.name }}</td>
+          <td>{{ application.email }}</td>
+          <td>{{ application.contact_date|date:"Y-m-d" }}</td>
+          <td>
+            <select data-status-select data-url="{% url 'api-manage-application-detail' application.pk %}" data-current="{{ application.status }}" aria-label="신청 {{ application.pk }}의 상태">
+              {% for value, label in status_choices %}
+              <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            {% if row.notice_label %}<span class="bo-notice bo-notice--{{ row.notice_state }}">{{ row.notice_label }}</span>{% endif %}
+            {% if row.failure_tone %}<span class="bo-tone bo-tone--{{ row.failure_tone }}">{{ row.failure_label }}</span>{% endif %}
+          </td>
+          <td>{{ application.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        <tr><td colspan="9" class="bo-empty">조건에 맞는 신청이 없습니다.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="bo-pagination" aria-label="페이지 이동">
+    {% if previous_url %}<a class="button" href="{{ previous_url }}" rel="prev">이전</a>{% else %}<span class="button" aria-disabled="true">이전</span>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if next_url %}<a class="button" href="{{ next_url }}" rel="next">다음</a>{% else %}<span class="button" aria-disabled="true">다음</span>{% endif %}
+  </nav>
+</div>

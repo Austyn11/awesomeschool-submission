@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{# 관리자 화면의 바탕. 화면은 page 블록을 채운다. #}
+{% block title %}신청 관리{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'backoffice/backoffice.css' %}">{% endblock %}
+{% block body_class %}backoffice{% endblock %}
+{% block content %}
+<header class="bo-header">
+  <a class="bo-header__brand" href="{% url 'backoffice:application-list' %}">교육 신청 관리</a>
+  {% if user.is_authenticated %}
+  <div class="bo-header__account">
+    <span class="bo-header__user">{{ user }}</span>
+    {# 로그아웃은 CSRF 토큰을 담은 POST다(docs/spec.md 6절). #}
+    <form method="post" action="{% url 'logout' %}" class="bo-header__logout">
+      {% csrf_token %}
+      <button type="submit" class="button">로그아웃</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+{# 정기 작업의 이상 표시가 들어갈 자리. 통합 단계가 채운다. #}
+{% block status_banner %}{% endblock %}
+<main class="bo-main">
+  {% block page %}{% endblock %}
+</main>
+{% endblock %}

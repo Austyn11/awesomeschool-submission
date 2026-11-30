@@ -1,0 +1,149 @@
+{% extends "backoffice/base.html" %}
+{% load static %}
+{% block title %}신청 {{ application.pk }} · 신청 관리{% endblock %}
+{% block page %}
+<p><a href="{{ list_url }}">← 신청 목록</a></p>
+<h1>신청 {{ application.pk }}</h1>
+
+<p id="detail-message" class="bo-message" role="status" aria-live="polite" hidden></p>
+
+{# 저장, 안내 보내기, 삭제는 application-detail.js가 API를 부른다. 이 페이지는 조회만 한다. #}
+<div class="bo-detail" id="application-detail"
+     data-url="{% url 'api-manage-application-detail' application.pk %}"
+     data-notice-url="{% url 'api-manage-application-notice' application.pk %}"
+     data-list-url="{{ list_url }}">
+
+  <section class="bo-panel" aria-labelledby="edit-title">
+    <h2 id="edit-title">신청 내용</h2>
+    <dl class="bo-detail__meta">
+      <dt>교육</dt><dd>{{ application.course.title }}</dd>
+      <dt>접수 시각</dt><dd>{{ application.created_at|date:"Y-m-d H:i" }}</dd>
+      <dt>안내</dt>
+      <dd>
+        {% if notice_label %}<span class="bo-notice bo-notice--{{ notice_state }}">{{ notice_label }}</span>{% else %}<span class="muted">없음</span>{% endif %}
+        {% if failure_tone %}<span class="bo-tone bo-tone--{{ failure_tone }}">{{ failure_label }}</span>{% endif %}
+      </dd>
+    </dl>
+
+    <form id="edit-form" novalidate>
+      <div class="bo-field">
+        <label for="edit-name">이름</label>
+        <input type="text" id="edit-name" name="name" value="{{ application.name }}" maxlength="100" required>
+        <p class="field-error" data-error-for="name" hidden></p>
+      </div>
+      <div class="bo-field">
+        <label for="edit-email">이메일</label>
+        <input type="email" id="edit-email" name="email" value="{{ application.email }}" maxlength="254" required>
+        <p class="field-error" data-error-for="email" hidden></p>
+      </div>
+      <div class="bo-field">
+        <label for="edit-address">주소</label>
+        <input type="text" id="edit-address" name="address" value="{{ application.address }}" maxlength="255" required>
+        <p class="field-error" data-error-for="address" hidden></p>
+      </div>
+      <div class="bo-field">
+        <label for="edit-contact-date">연락 가능 날짜</label>
+        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" required>
+        <p class="field-error" data-error-for="contact_date" hidden></p>
+      </div>
+      <div class="bo-field">
+        <label for="edit-status">상태</label>
+        <select id="edit-status" name="status">
+          {% for value, label in status_choices %}
+          <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <p class="field-error" data-error-for="status" hidden></p>
+      </div>
+      <div class="bo-field">
+        <label for="edit-note">메모 <span class="muted">(선택. 상태를 바꿀 때 이력에 남습니다)</span></label>
+        <input type="text" id="edit-note" name="note" value="" maxlength="500">
+        <p class="field-error" data-error-for="note" hidden></p>
+      </div>
+      <div class="bo-actions">
+        <button type="submit" class="button button--primary" data-save>저장</button>
+        <button type="button" class="button" data-notice-send>안내 보내기</button>
+        <button type="button" class="button button--danger" data-delete-open>삭제</button>
+      </div>
+    </form>
+  </section>
+
+  <div>
+    <section class="bo-panel" id="status-logs" aria-labelledby="logs-title">
+      <h2 id="logs-title">상태 변경 이력</h2>
+      <div class="bo-table-wrap">
+        <table class="bo-table">
+          <thead>
+            <tr><th scope="col">시각</th><th scope="col">이전 상태</th><th scope="col">새 상태</th><th scope="col">바꾼 사람</th><th scope="col">메모</th></tr>
+          </thead>
+          <tbody>
+            {% for log in status_logs %}
+            <tr>
+              <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ log.get_from_status_display }}</td>
+              <td>{{ log.get_to_status_display }}</td>
+              <td>{{ log.changed_by }}</td>
+              <td class="bo-table__wrap">{{ log.note }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="bo-empty">상태를 바꾼 적이 없습니다.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bo-panel" id="contact-notices" aria-labelledby="notices-title">
+      <h2 id="notices-title">안내 기록</h2>
+      <p class="muted">안내 보내기를 누르면 다음 정기 실행(최대 10분 뒤)이 보냅니다.</p>
+      <div class="bo-table-wrap">
+        <table class="bo-table">
+          <thead>
+            <tr><th scope="col">구분</th><th scope="col">기준 날짜</th><th scope="col">누른 사람</th><th scope="col">결과</th><th scope="col">요청 시각</th><th scope="col">발송 시각</th></tr>
+          </thead>
+          <tbody>
+            {% for row in notices %}
+            {% with notice=row.notice %}
+            <tr>
+              <td>{{ notice.get_kind_display }}</td>
+              <td>{{ notice.target_date|date:"Y-m-d" }}</td>
+              <td>{% if notice.requested_by %}{{ notice.requested_by }}{% else %}<span class="muted">-</span>{% endif %}</td>
+              <td>
+                {{ notice.get_status_display }}
+                {% if row.failure_label %}<span class="bo-tone bo-tone--{{ notice.failure_tone }}">{{ row.failure_label }}</span>{% endif %}
+              </td>
+              <td>{{ notice.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{% if notice.sent_at %}{{ notice.sent_at|date:"Y-m-d H:i" }}{% else %}<span class="muted">-</span>{% endif %}</td>
+            </tr>
+            {% endwith %}
+            {% empty %}
+            <tr><td colspan="6" class="bo-empty">안내 기록이 없습니다.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+{# 삭제의 확인 창. 확인을 눌러야 삭제 요청을 보낸다. #}
+<dialog id="delete-dialog" class="bo-dialog" aria-labelledby="delete-dialog-title">
+  <h2 id="delete-dialog-title">신청 {{ application.pk }}을(를) 삭제할까요?</h2>
+  <p>신청과 상태 변경 이력, 안내 기록이 함께 지워집니다. <strong>삭제하면 되돌릴 수 없습니다.</strong></p>
+  <div class="bo-actions">
+    <button type="button" class="button button--danger" data-delete-confirm>삭제</button>
+    <button type="button" class="button" data-dialog-cancel autofocus>취소</button>
+  </div>
+</dialog>
+
+{# 이미 보낸 신청에 다시 보낼 때의 확인 창. #}
+<dialog id="resend-dialog" class="bo-dialog" aria-labelledby="resend-dialog-title">
+  <h2 id="resend-dialog-title">안내를 다시 보낼까요?</h2>
+  <p>이 신청에는 이미 안내를 보냈습니다. 다시 보내면 같은 안내가 한 번 더 나갑니다.</p>
+  <div class="bo-actions">
+    <button type="button" class="button button--primary" data-resend-confirm>다시 보내기</button>
+    <button type="button" class="button" data-dialog-cancel autofocus>취소</button>
+  </div>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="{% static 'backoffice/application-detail.js' %}"></script>{% endblock %}
