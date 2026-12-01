@@ -46,8 +46,8 @@ def test_seed_creates_courses_curriculum_staff_and_applications():
     assert Course.objects.published().count() >= 3
     for course in Course.objects.all():
         assert course.curriculum_items.count() >= 3, course.slug
-    assert User.objects.filter(email__in=STAFF_EMAILS, is_active=True).count() == 2
-    assert len(STAFF_EMAILS) == 2
+    assert User.objects.filter(email__in=STAFF_EMAILS, is_active=True).count() == 1
+    assert len(STAFF_EMAILS) == 1
     assert 18 <= samples().count() <= 24
     assert samples().count() == SAMPLE_COUNT == Application.objects.count()
 

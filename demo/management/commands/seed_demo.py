@@ -38,7 +38,6 @@ IMAGES = Path(__file__).resolve().parents[2] / "images"
 DEMO_PASSWORD = "demo-password-2026"
 STAFF = [
     ("kim.manager@example.com", "김담당"),
-    ("lee.manager@example.com", "이담당"),
 ]
 STAFF_EMAILS = [email for email, _ in STAFF]
 
