@@ -71,6 +71,7 @@ MIDDLEWARE = [
     # 허용 호스트 검사보다 먼저 답해야 하므로 맨 앞에 둔다.
     "common.middleware.HealthCheckMiddleware",
     "common.middleware.RequestIdMiddleware",
+    "common.middleware.StaffNoStoreMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -78,6 +79,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# 브라우저가 응답을 저장하지 않게 하는 주소. 담당자 화면과 담당자 전용 API다.
+NO_STORE_PATH_PREFIXES = ["/manage/", "/api/v1/manage/", "/api/v1/exports/"]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -142,6 +146,13 @@ REST_FRAMEWORK = {
 # API 문서의 열거형 이름. 문서 도구는 입력란의 이름으로 열거형의 이름을 짓는데, 신청과
 # 내보내기 기록이 둘 다 status라는 이름으로 다른 값의 묶음을 내서 이름이 겹친다.
 SPECTACULAR_SETTINGS = {
+    "TITLE": "교육 신청 관리 API",
+    "VERSION": "1.0.0",
+    "DESCRIPTION": (
+        "교육 조회와 신청 접수는 누구나 쓴다. 신청 관리와 내보내기는 로그인한 담당자만 쓴다"
+        "(세션 인증, CSRF 보호). 오류의 본문은 두 모양이다. "
+        "400은 errors 아래에 입력란별 문구 목록, 그 밖은 code와 message다."
+    ),
     "ENUM_NAME_OVERRIDES": {
         "ApplicationStatusEnum": "applications.models.Application.Status",
         "ExportJobStatusEnum": "exports.models.ExportJob.Status",

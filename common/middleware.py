@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.http import HttpResponse
 
 from .logs import request_id_var
@@ -43,4 +44,23 @@ class RequestIdMiddleware:
         finally:
             request_id_var.reset(token)
         response[self.HEADER] = request.request_id
+        return response
+
+
+class StaffNoStoreMiddleware:
+    """담당자 화면과 담당자 전용 API의 응답을 브라우저가 저장하지 않게 한다.
+
+    신청자의 이름, 이메일, 주소가 든 응답이다. 로그아웃한 뒤 뒤로 가기를 눌러도 다시 보이지
+    않게 한다. 로그인 화면과 거절하는 응답(302, 403)에도 붙인다. 주소로만 가르는 편이
+    빠뜨릴 일이 없다. 공개 화면, 공개 API, 정적 파일은 건드리지 않는다.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.prefixes = tuple(settings.NO_STORE_PATH_PREFIXES)
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path.startswith(self.prefixes):
+            response["Cache-Control"] = "no-store"
         return response
