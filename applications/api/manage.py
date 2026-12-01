@@ -51,7 +51,7 @@ LIST_PARAMETERS = [
         "mail",
         str,
         enum=selectors.MAIL_FILTERS,
-        description="안내의 상태. missed는 미발송, failed는 실패",
+        description="안내 메일의 상태. scheduled 예정, sent 발송 완료, failed 실패, missed 미발송",
     ),
     OpenApiParameter("page", int, description="페이지 번호. 한 페이지는 20건이다"),
 ]

@@ -160,7 +160,7 @@ def test_mail03_pending_manual_notice_follows_date_change(staff):
     manual.refresh_from_db()
     assert (manual.target_date, manual.status) == (MAR_15, "pending")
     assert auto_notices(application) == {MAR_12: "canceled"}
-    assert notice_state(get_application(application.pk)) == "due_today"
+    assert notice_state(get_application(application.pk)) == "scheduled"
 
     # 다른 수정을 해도, 날짜를 한 번 더 옮겨도 자동 안내는 예약되지 않는다.
     update(application, staff, name="박수정")
@@ -178,7 +178,7 @@ def test_mail03_pending_manual_notice_follows_date_change_of_completed_applicati
 
     manual.refresh_from_db()
     assert manual.target_date == MAR_15
-    assert notice_state(get_application(application.pk)) == "due_today"
+    assert notice_state(get_application(application.pk)) == "scheduled"
     assert auto_notices(application) == {}
 
 

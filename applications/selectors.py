@@ -30,15 +30,13 @@ from .models import Application, ApplicationStatusLog, ContactNotice
 
 # 안내의 상태와 화면의 문구(docs/spec.md 8절 "안내의 상태")
 NOTICE_STATE_LABELS = {
-    "sent": "발송 완료",
-    "due_today": "오늘 발송 예정",
     "scheduled": "예정",
+    "sent": "발송 완료",
     "failed": "실패",
-    "none": "",
     "missed": "미발송",
 }
-# 목록의 mail 조건으로 고를 수 있는 값. 담당자가 직접 보낼 신청을 찾는 데 쓴다.
-MAIL_FILTERS = ("missed", "failed")
+# 목록의 mail 조건으로 고를 수 있는 값. 칸에 보이는 값 전부다.
+MAIL_FILTERS = tuple(NOTICE_STATE_LABELS)
 # 허용하는 정렬. 첫 값이 기본이다.
 ORDERING_CHOICES = ("-created_at", "created_at", "contact_date", "-contact_date")
 
@@ -65,7 +63,7 @@ def with_notice_state(
     - notice_error_kind: 지금 날짜의 가장 최근 실패 기록의 오류 종류(없으면 빈 문자열)
 
     안내의 상태를 정하는 식은 여기 한 곳에만 있다. notice_state()와 목록의 mail 조건이
-    이 식을 쓴다. 그래서 필터 "미발송"은 값이 미발송인 신청과 정확히 같다.
+    이 식을 쓴다. 그래서 필터의 값은 칸에 그 값이 보이는 신청과 정확히 같다.
 
     지금의 연락 가능 날짜에 대한 기록만 본다. 취소된 기록은 없는 것과 같다.
     값은 저장하지 않는다. 날짜가 지난 대기 기록의 상태를 바꿔 적지 않고 여기서 계산한다.
@@ -83,6 +81,7 @@ def with_notice_state(
     manual_pending = has(kind=ContactNotice.Kind.MANUAL, status=ContactNotice.Status.PENDING)
     auto_pending = has(kind=ContactNotice.Kind.AUTO, status=ContactNotice.Status.PENDING)
     failed = has(status=ContactNotice.Status.FAILED)
+    not_completed = ~Q(status=Application.Status.COMPLETED)
 
     latest_failure = (
         current.filter(status=ContactNotice.Status.FAILED).order_by("-id").values("error_kind")[:1]
@@ -91,14 +90,18 @@ def with_notice_state(
     # 위에서부터 먼저 맞는 것이 답이다.
     return queryset.annotate(
         notice_state_value=Case(
+            # 나갔다.
             When(sent, then=Value("sent")),
-            When(manual_pending | (auto_pending & Q(contact_date=today)), then=Value("due_today")),
-            When(auto_pending & Q(contact_date__gt=today), then=Value("scheduled")),
-            When(failed, then=Value("failed")),
+            # 보낼 메일이 대기 중이다. 수동 요청은 곧, 자동 안내는 그 날짜에 나간다.
             When(
-                Q(status=Application.Status.COMPLETED) | Q(contact_date__gt=today),
-                then=Value("none"),
+                manual_pending | (auto_pending & Q(contact_date__gte=today)),
+                then=Value("scheduled"),
             ),
+            # 보냈어야 하는데 시스템 문제로 나가지 않았다. 시도했으나 실패한 것과, 발송 작업이
+            # 돌지 않아 대기인 채 날짜를 넘긴 것이다. 담당자가 직접 다시 보낸다.
+            When(failed | (auto_pending & not_completed), then=Value("failed")),
+            # 보낼 예약이 없어 나가지 않았다. 수동 발송 없이 완료로 바꿨거나, 날짜 당일이나
+            # 그 뒤에 완료를 되돌린 경우다.
             default=Value("missed"),
         ),
         notice_error_kind=Coalesce(Subquery(latest_failure), Value("")),

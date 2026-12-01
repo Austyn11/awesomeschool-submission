@@ -197,15 +197,13 @@
   color: var(--color-success);
 }
 
-.bo-notice--due_today,
 .bo-notice--scheduled {
   color: var(--color-muted);
 }
 
-/* 실패와 미발송은 담당자가 손봐야 하는 값이다. 빨간 글자로 쓴다. 색만으로 구분하지 않고
-   글자가 값을 말한다. */
-.bo-notice--failed,
-.bo-notice--missed {
+/* 실패는 시스템이 보내지 못한 것이라 담당자가 손봐야 한다. 빨간 글자로 쓴다.
+   미발송은 보낼 예약이 없었다는 사실의 표시라 보통 글자다. */
+.bo-notice--failed {
   color: var(--color-danger);
 }
 

@@ -41,7 +41,8 @@ def test_rows_have_nine_columns_in_documented_order():
         "서울시 중구",
         "2026-03-20",
         "접수",
-        "",
+        # 안내 기록이 없는 신청이다. 보낼 예약이 없어 미발송이다. 빈칸은 없다.
+        "미발송",
         "2026-03-10 12:00",
     ]
     assert all(isinstance(value, str) for value in row)

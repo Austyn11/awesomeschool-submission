@@ -304,7 +304,7 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
     for headers in ({}, PARTIAL):
         response = staff_client.get(
             LIST_URL,
-            {"ordering": "name", "mail": "sent", "contact_date_from": "어제"},
+            {"ordering": "name", "mail": "due_today", "contact_date_from": "어제"},
             headers=headers,
         )
         assert response.status_code == 400
@@ -404,7 +404,7 @@ def test_detail_page_shows_fields_logs_and_notices(staff_client, staff):
     assert f'data-url="/api/v1/manage/applications/{application.pk}/"' in page
     assert f'data-notice-url="/api/v1/manage/applications/{application.pk}/notice/"' in page
     assert "안내 메일 발송" in page
-    assert response.context["notice_label"] == "오늘 발송 예정"
+    assert response.context["notice_label"] == "예정"
 
     # 상태 이력: 이전 상태, 새 상태, 바꾼 사람, 메모
     history = page[page.index('id="status-logs"') : page.index('id="contact-notices"')]

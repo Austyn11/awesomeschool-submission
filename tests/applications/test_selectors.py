@@ -85,7 +85,7 @@ def test_list_ordering_breaks_ties_by_id():
 
 def test_list_rejects_unknown_ordering_mail_and_status():
     assert errors_of({"ordering": "name"}) == {"ordering": ["지원하지 않는 정렬입니다."]}
-    assert errors_of({"mail": "sent"}) == {"mail": ["지원하지 않는 안내 조건입니다."]}
+    assert errors_of({"mail": "due_today"}) == {"mail": ["지원하지 않는 안내 조건입니다."]}
     assert errors_of({"status": "canceled"}) == {"status": ["지원하지 않는 상태입니다."]}
     assert set(errors_of({"ordering": "x", "mail": "y", "status": "z"})) == {
         "ordering",

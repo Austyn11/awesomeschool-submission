@@ -25,7 +25,7 @@ def test_mail06_notice_state_matches_table(case, staff):
     assert notice_state(application) == expected
 
 
-@pytest.mark.parametrize("mail", ["missed", "failed"])
+@pytest.mark.parametrize("mail", ["scheduled", "sent", "failed", "missed"])
 def test_mail06_mail_filters_select_exactly_those_states(mail, staff):
     built = [(build_case(case, staff), case[-1]) for case in NOTICE_CASES]
     expected = {application.pk for application, state in built if state == mail}
@@ -41,11 +41,13 @@ def test_mail06_state_is_computed_for_given_today():
     make_notice(application)
 
     assert notice_state(application) == "scheduled"
-    assert notice_state(application, today=date(2026, 3, 11)) == "due_today"
-    assert notice_state(application, today=date(2026, 3, 12)) == "missed"
+    # 날짜 당일에도 대기 중이면 예정이다.
+    assert notice_state(application, today=date(2026, 3, 11)) == "scheduled"
+    # 대기인 채 날짜를 넘기면 발송 작업이 돌지 않은 것이다. 실패로 본다.
+    assert notice_state(application, today=date(2026, 3, 12)) == "failed"
     # 주석이 붙은 신청이어도 날짜를 주면 그 날짜로 다시 계산한다.
     annotated = get_application(application.pk)
-    assert notice_state(annotated, today=date(2026, 3, 12)) == "missed"
+    assert notice_state(annotated, today=date(2026, 3, 12)) == "failed"
 
 
 def test_mail06_failure_kind_is_annotated_for_failed_rows():
@@ -66,13 +68,13 @@ def test_mail06_failure_kind_is_annotated_for_failed_rows():
 
 def test_mail06_labels_cover_all_states():
     assert NOTICE_STATE_LABELS == {
-        "sent": "발송 완료",
-        "due_today": "오늘 발송 예정",
         "scheduled": "예정",
+        "sent": "발송 완료",
         "failed": "실패",
-        "none": "",
         "missed": "미발송",
     }
+    # 빈칸은 없다. 값마다 문구가 있다.
+    assert all(NOTICE_STATE_LABELS.values())
     assert {case[-1] for case in NOTICE_CASES} == set(NOTICE_STATE_LABELS)
 
 
@@ -84,3 +86,25 @@ def test_mail06_list_reads_states_in_one_query(staff, django_assert_num_queries)
         states = [notice_state(application) for application in list_applications()]
 
     assert len(states) == 5
+
+
+def test_mail06_completing_without_sending_shows_missed_before_and_after_the_date(staff):
+    # 수동 발송 없이 완료로 바꾸면 예약이 취소된다. 메일이 나가지 않았다는 사실이 보인다.
+    from applications.services import update_application
+
+    application = make_application(contact_date=date(2026, 3, 12))
+    make_notice(application)
+    assert notice_state(get_application(application.pk)) == "scheduled"
+
+    update_application(application_id=application.pk, actor=staff, changes={"status": "completed"})
+
+    assert notice_state(get_application(application.pk)) == "missed"
+    assert notice_state(application, today=date(2026, 3, 13)) == "missed"
+
+
+def test_mail06_completed_application_with_overdue_pending_record_is_not_failed():
+    # 완료된 신청에는 자동 안내를 보내지 않는다. 대기 기록이 남아 있어도 실패가 아니다.
+    application = make_application(contact_date=date(2026, 3, 9), status="completed")
+    make_notice(application)
+
+    assert notice_state(get_application(application.pk)) == "missed"

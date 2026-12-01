@@ -143,7 +143,8 @@ def test_list_api_filters_by_every_parameter(staff_client, four_applications):
     assert listed("?ordering=created_at") == [a1, a2, a3, a4]
     assert listed("?ordering=contact_date") == [a4, a1, a2, a3]
     assert listed("?ordering=-contact_date") == [a3, a2, a1, a4]
-    assert listed("?mail=missed") == [a4]
+    # 넷 다 안내 기록이 없다. 보낼 예약이 없어 미발송이다.
+    assert listed("?mail=missed") == [a4, a3, a2, a1]
     assert listed("?mail=failed") == []
     # 날짜가 지난 접수 상태의 신청은 미처리로 보인다. 접수의 조건에는 나오지 않는다(APP-10).
     assert listed("?course=course-b&status=closed&q=nemo") == [a4]
@@ -163,7 +164,7 @@ def test_list_api_filters_by_every_parameter(staff_client, four_applications):
     "parameter, value",
     [
         ("ordering", "name"),
-        ("mail", "sent"),
+        ("mail", "due_today"),
         ("status", "canceled"),
         ("contact_date_from", "어제"),
     ],
@@ -246,7 +247,7 @@ def applications_in_every_notice_state(staff):
         made.setdefault(state, []).append(application.pk)
 
     add("sent", make_application(course=course, contact_date=TODAY), {"status": "sent"})
-    add("due_today", make_application(course=course, contact_date=TODAY), {"status": "pending"})
+    add("scheduled", make_application(course=course, contact_date=TODAY), {"status": "pending"})
     add("scheduled", make_application(course=course, contact_date=future), {"status": "pending"})
     add(
         "failed",
@@ -258,10 +259,11 @@ def applications_in_every_notice_state(staff):
         make_application(course=course, contact_date=YESTERDAY),
         {"kind": "manual", "status": "failed", "requested_by": staff, "error_kind": "TimeoutError"},
     )
-    add("none", make_application(course=course, contact_date=future))
-    add("none", make_application(course=course, contact_date=YESTERDAY, status="completed"))
-    # 대기 기록이 날짜를 넘겼다.
-    add("missed", make_application(course=course, contact_date=YESTERDAY), {"status": "pending"})
+    # 보낼 예약이 없다. 날짜 전이든, 완료된 신청이든 미발송이다.
+    add("missed", make_application(course=course, contact_date=future))
+    add("missed", make_application(course=course, contact_date=YESTERDAY, status="completed"))
+    # 대기 기록이 날짜를 넘겼다. 발송 작업이 돌지 않은 것이라 실패다.
+    add("failed", make_application(course=course, contact_date=YESTERDAY), {"status": "pending"})
     # 기록이 아예 없다(당일에 완료에서 되돌린 신청).
     add("missed", make_application(course=course, contact_date=TODAY))
     # 취소된 기록은 없는 것과 같다.
@@ -282,11 +284,12 @@ def test_mail06_list_api_mail_filter_matches_notice_state(
     assert {state: sorted(found) for state, found in by_state.items()} == made
 
     # 필터의 결과는 그 값인 신청과 정확히 같다.
-    for mail in ("missed", "failed"):
+    for mail in ("scheduled", "sent", "failed", "missed"):
         filtered = staff_client.get(API, {"mail": mail}).json()["results"]
         assert sorted(row["id"] for row in filtered) == made[mail]
         assert {row["notice_state"] for row in filtered} == {mail}
-    assert len(made["missed"]) == 3
+    assert len(made["missed"]) == 4
+    assert len(made["failed"]) == 3
     assert {row["notice_label"] for row in rows if row["notice_state"] == "missed"} == {"미발송"}
 
 
@@ -312,7 +315,7 @@ def test_mail06_list_api_reports_failure_tone(staff_client, staff):
         refused.pk: ("failed", "address"),
         broken.pk: ("failed", "error"),
         resent.pk: ("sent", None),
-        plain.pk: ("none", None),
+        plain.pk: ("missed", None),
     }
     # 오류 종류의 원문은 내보내지 않는다.
     assert "SMTP" not in response.content.decode()
@@ -341,8 +344,8 @@ def test_detail_api_has_status_logs_and_notices(staff_client, staff):
     assert set(body) == ROW_KEYS | {"status_logs", "contact_notices"}
     assert body["id"] == application.pk
     assert body["status"] == "reviewing"
-    assert body["notice_state"] == "due_today"
-    assert body["notice_label"] == "오늘 발송 예정"
+    assert body["notice_state"] == "scheduled"
+    assert body["notice_label"] == "예정"
 
     assert len(body["status_logs"]) == 1
     log = body["status_logs"][0]
@@ -591,7 +594,7 @@ def test_mail07_notice_request_returns_202_and_records_actor(staff_client, staff
     response = post(staff_client, notice(application.pk))
 
     assert response.status_code == 202
-    assert response.json() == {"notice_state": "due_today", "notice_label": "오늘 발송 예정"}
+    assert response.json() == {"notice_state": "scheduled", "notice_label": "예정"}
     record = selectors.contact_notices_of(application).get()
     assert (record.kind, record.status, record.requested_by) == ("manual", "pending", staff)
     # 메일이 나가도, 요청해도 신청의 상태는 바뀌지 않는다.

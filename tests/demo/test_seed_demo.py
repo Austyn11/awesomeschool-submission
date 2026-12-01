@@ -116,11 +116,9 @@ def test_seed_covers_all_application_statuses_and_notice_states():
     rows = list(list_applications())
     assert {row.status for row in rows} == {"received", "reviewing", "completed"}
     assert {row.notice_state_value for row in rows} == {
-        "sent",
-        "due_today",
         "scheduled",
+        "sent",
         "failed",
-        "none",
         "missed",
     }
     tones = {
@@ -129,15 +127,17 @@ def test_seed_covers_all_application_statuses_and_notice_states():
     assert tones == {"address", "error"}
 
 
-def test_seed_shows_both_kinds_of_missed_and_a_manual_notice():
+def test_seed_shows_both_kinds_of_failure_and_missed_and_a_manual_notice():
     seed()
 
-    missed = [row for row in list_applications({"mail": "missed"})]
-    with_pending = [row for row in missed if row.contact_notices.filter(status="pending").exists()]
-    without_reservation = [
-        row for row in missed if not row.contact_notices.filter(status="pending").exists()
-    ]
-    assert with_pending and without_reservation
+    # 실패: 시도했으나 실패한 것과, 발송 작업이 돌지 않아 대기인 채 날짜를 넘긴 것.
+    failed = list(list_applications({"mail": "failed"}))
+    assert [row for row in failed if row.contact_notices.filter(status="failed").exists()]
+    assert [row for row in failed if row.contact_notices.filter(status="pending").exists()]
+    # 미발송: 보낼 예약이 없다. 완료로 바꾼 신청과, 완료가 아닌데 예약이 없는 신청.
+    missed = list(list_applications({"mail": "missed"}))
+    assert not [row for row in missed if row.contact_notices.filter(status="pending").exists()]
+    assert {row.status == "completed" for row in missed} == {True, False}
     manual = ContactNotice.objects.filter(kind="manual")
     assert manual.exists()
     assert all(notice.requested_by.email in STAFF_EMAILS for notice in manual)

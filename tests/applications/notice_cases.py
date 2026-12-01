@@ -24,15 +24,15 @@ NOTICE_CASES = [
         [("auto", "sent", 10), ("manual", "pending", 10)],
         "sent",
     ),
-    ("수동 대기", "completed", 9, [("manual", "pending", 9)], "due_today"),
+    ("수동 대기", "completed", 9, [("manual", "pending", 9)], "scheduled"),
     (
         "실패 뒤 다시 보내는 중",
         "received",
         10,
         [("auto", "failed", 10), ("manual", "pending", 10)],
-        "due_today",
+        "scheduled",
     ),
-    ("오늘의 자동 대기", "received", 10, [("auto", "pending", 10)], "due_today"),
+    ("오늘의 자동 대기", "received", 10, [("auto", "pending", 10)], "scheduled"),
     ("내일의 자동 대기", "reviewing", 11, [("auto", "pending", 11)], "scheduled"),
     ("자동 실패", "received", 10, [("auto", "failed", 10)], "failed"),
     (
@@ -50,9 +50,12 @@ NOTICE_CASES = [
         [("auto", "canceled", 12), ("manual", "failed", 12)],
         "failed",
     ),
-    ("완료된 신청", "completed", 9, [("auto", "canceled", 9)], "none"),
-    ("날짜가 오지 않음", "received", 12, [("auto", "canceled", 12)], "none"),
-    ("대기 기록이 날짜를 넘김", "received", 9, [("auto", "pending", 9)], "missed"),
+    # 미발송: 보낼 예약이 없어 나가지 않았다. 담당자의 조작에서 온다.
+    ("날짜가 지난 완료 신청", "completed", 9, [("auto", "canceled", 9)], "missed"),
+    ("날짜 전에 완료로 바꿈", "completed", 12, [("auto", "canceled", 12)], "missed"),
+    ("날짜 전인데 예약이 없음", "received", 12, [("auto", "canceled", 12)], "missed"),
+    # 실패: 보냈어야 하는데 시스템 문제로 나가지 않았다. 시도조차 못 한 것도 든다.
+    ("대기 기록이 날짜를 넘김", "received", 9, [("auto", "pending", 9)], "failed"),
     ("당일에 되돌려 예약이 없음", "received", 10, [("auto", "canceled", 10)], "missed"),
     ("기록이 아예 없음", "received", 8, [], "missed"),
     (
