@@ -202,6 +202,9 @@
   color: var(--color-muted);
 }
 
+/* 실패와 미발송은 담당자가 손봐야 하는 값이다. 빨간 글자로 쓴다. 색만으로 구분하지 않고
+   글자가 값을 말한다. */
+.bo-notice--failed,
 .bo-notice--missed {
   color: var(--color-danger);
 }
