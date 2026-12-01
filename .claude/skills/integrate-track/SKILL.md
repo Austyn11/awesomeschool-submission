@@ -75,7 +75,7 @@ make up
 - `docs/verification.md`의 표: 그 갈래가 확인한 규칙의 "테스트" 칸에 테스트 파일의 이름을 적는다. `make harness-check`로 확인한다.
 - `docs/plan.md`의 진행 상태.
 - 구현하면서 바뀐 규칙이 있으면 `docs/spec.md`. 규칙이 바뀐 것이면 다른 갈래에 영향이 있는지 확인하고 알린다.
-- 구현한 작업의 이름이 `pending_tasks.txt`에서 지워졌는지.
+- 스케줄에 적힌 작업의 이름마다 등록된 작업이 있는지(`tests/config/test_schedule.py`).
 
 ## 6. 합친다
 
