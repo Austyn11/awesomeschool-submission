@@ -9,7 +9,18 @@ from datetime import date, datetime
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Case, Exists, OuterRef, Q, QuerySet, Subquery, Value, When
+from django.db.models import (
+    BooleanField,
+    Case,
+    Exists,
+    ExpressionWrapper,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -30,6 +41,13 @@ NOTICE_STATE_LABELS = {
 MAIL_FILTERS = ("missed", "failed")
 # 허용하는 정렬. 첫 값이 기본이다.
 ORDERING_CHOICES = ("-created_at", "created_at", "contact_date", "-contact_date")
+
+# 종료(docs/spec.md 5절 "종료"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
+CLOSED = "closed"
+CLOSED_LABEL = "종료"
+# 목록의 status 조건으로 고를 수 있는 값과 문구. 저장된 세 상태에 "종료"를 더한 "보이는 상태"다.
+SHOWN_STATUS_CHOICES = (*Application.Status.choices, (CLOSED, CLOSED_LABEL))
+SHOWN_STATUS_VALUES = tuple(value for value, _ in SHOWN_STATUS_CHOICES)
 
 MSG_BAD_ORDERING = "지원하지 않는 정렬입니다."
 MSG_BAD_MAIL = "지원하지 않는 안내 조건입니다."
@@ -87,6 +105,31 @@ def with_notice_state(
     )
 
 
+def with_closed_state(
+    queryset: QuerySet[Application], today: date | None = None
+) -> QuerySet[Application]:
+    """신청마다 종료 여부(is_closed)를 주석으로 붙인다.
+
+    완료되지 않은 채 연락 가능 날짜가 지난 신청이 종료다. Application.is_closed_on과 같은
+    식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
+    """
+    today = today or timezone.localdate()
+    closed = ~Q(status=Application.Status.COMPLETED) & Q(contact_date__lt=today)
+    return queryset.annotate(is_closed=ExpressionWrapper(closed, output_field=BooleanField()))
+
+
+def status_label(application: Application, today: date | None = None) -> str:
+    """화면과 내보내기의 "상태" 문구. 종료된 신청은 저장된 상태 대신 "종료"다.
+
+    목록이나 get_application으로 얻은 신청은 주석의 값을 쓴다.
+    """
+    if today is None and hasattr(application, "is_closed"):
+        closed = application.is_closed
+    else:
+        closed = application.is_closed_on(today or timezone.localdate())
+    return CLOSED_LABEL if closed else application.get_status_display()
+
+
 def _given(filters: Mapping[str, Any], key: str) -> Any:
     """필터의 값. 빈 문자열과 None은 주지 않은 것으로 본다."""
     value = filters.get(key)
@@ -125,6 +168,7 @@ def list_applications(
     filters = filters or {}
     errors: dict[str, list[str]] = {}
     queryset = with_notice_state(Application.objects.select_related("course"), today)
+    queryset = with_closed_state(queryset, today)
 
     course = _given(filters, "course")
     if course is not None:
@@ -135,8 +179,11 @@ def list_applications(
 
     status = _given(filters, "status")
     if status is not None:
-        if status in Application.Status.values:
-            queryset = queryset.filter(status=status)
+        # 보이는 상태로 거른다. 종료된 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
+        if status == CLOSED:
+            queryset = queryset.filter(is_closed=True)
+        elif status in Application.Status.values:
+            queryset = queryset.filter(status=status, is_closed=False)
         else:
             errors["status"] = [MSG_BAD_STATUS]
 
@@ -183,7 +230,7 @@ def list_applications(
 def get_application(application_id: int) -> Application:
     """신청 한 건. 없으면(지운 신청 포함) Application.DoesNotExist다."""
     queryset = with_notice_state(Application.objects.select_related("course"))
-    return queryset.get(pk=application_id)
+    return with_closed_state(queryset).get(pk=application_id)
 
 
 def status_logs_of(application: Application) -> QuerySet[ApplicationStatusLog]:

@@ -44,7 +44,7 @@ def test_app01_duplicate_email_is_400_on_email_field(client, course):
     response = post(client, email="Hong@Example.com")
 
     assert response.status_code == 400
-    assert response.json() == {"errors": {"email": ["이미 이 교육에 신청한 이메일입니다."]}}
+    assert response.json() == {"errors": {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}}
     assert Application.objects.count() == 1
 
 
@@ -275,3 +275,22 @@ def test_app09_contact_date_beyond_ninety_days_is_400(client, course):
         "errors": {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
     }
     assert not Application.objects.exists()
+
+
+def test_app01_reapplying_after_closed_application_is_201(client, course):
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이라 다시 신청할 수 있다.
+    make_application(course=course, email="hong@example.com", contact_date=date(2026, 3, 9))
+
+    response = post(client)
+
+    assert response.status_code == 201
+    assert Application.objects.filter(email="hong@example.com").count() == 2
+
+
+def test_app01_reapplying_with_another_date_while_active_is_400(client, course):
+    make_application(course=course, email="hong@example.com", contact_date=date(2026, 3, 20))
+
+    response = post(client, contact_date="2026-03-12")
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}}

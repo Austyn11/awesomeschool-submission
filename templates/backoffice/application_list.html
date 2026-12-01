@@ -25,7 +25,7 @@
     <label for="filter-status">상태</label>
     <select id="filter-status" name="status">
       <option value="">전체</option>
-      {% for value, label in status_choices %}
+      {% for value, label in status_filter_choices %}
       <option value="{{ value }}" {% if value == filters.status %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>

@@ -13,7 +13,6 @@ from rest_framework.views import APIView
 from common.serializers import ErrorSerializer, FieldErrorsSerializer
 
 from .. import selectors, services, tasks
-from ..models import Application
 from .serializers_manage import (
     ApplicationDetailSerializer,
     ApplicationPageSerializer,
@@ -29,7 +28,12 @@ TAG = "신청 관리"
 
 LIST_PARAMETERS = [
     OpenApiParameter("course", str, description="교육의 슬러그"),
-    OpenApiParameter("status", str, enum=Application.Status.values, description="상태"),
+    OpenApiParameter(
+        "status",
+        str,
+        enum=list(selectors.SHOWN_STATUS_VALUES),
+        description="보이는 상태. closed는 종료(완료되지 않은 채 연락 가능 날짜가 지난 신청)",
+    ),
     OpenApiParameter(
         "contact_date_from",
         str,
