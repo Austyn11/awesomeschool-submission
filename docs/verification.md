@@ -23,7 +23,7 @@
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
 | APP-06 | 공개 신청 API는 요청 수 제한을 넘으면 접수하지 않는다 | `test_application_api` |
 | APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
-| APP-08 | 이름에 줄바꿈, 제어 문자, 인터넷 주소를 받지 않는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
+| APP-08 | 이름은 글자, 띄어쓰기, 하이픈, 작은따옴표, 가운뎃점, 뒤가 띄어쓰기이거나 끝인 마침표만 받는다. 접수와 수정이 같다 | `test_validators`, `test_application_api`, `test_manage_api` |
 | APP-09 | 연락 가능 날짜는 교육의 모집 마감 7일 전까지 받는다. 수정할 때도 같다 | `test_create_application`, `test_update_application`, `test_application_api` |
 | APP-10 | 완료되지 않은 채 연락 가능 날짜가 지난 신청은 종료다. 종료된 신청은 고칠 수 없다. 완료된 신청도 날짜가 지나면 날짜와 상태를 고칠 수 없다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "종료"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
@@ -148,3 +148,4 @@
 | 2026-12-01 | `b5b3330` | `make up` 뒤 없는 주소에 GET, 컨테이너의 환경변수 | 실제로 실행해 확인. `/api/` 아래의 없는 주소는 404와 JSON(`not_found`)이고, 그 밖의 없는 주소와 없는 교육은 안내 화면이다. `NUM_PROXIES`가 웹 서버 컨테이너에 1로 들어간다 |
 | 2026-12-01 | `bad72b5` | `.env`에 Gmail의 발송 계정을 적고 `make up`, 워커 컨테이너에서 메일 설정과 서버 로그인 | 실제로 실행해 확인. 주소, 포트, 암호화, 계정이 컨테이너에 들어가고 Gmail의 SMTP 서버가 로그인을 받는다. 메일은 보내지 않았다. 실제 수신함에 도착하는지는 확인하지 못함 |
 | 2026-12-01 | `bad72b5` 다음 커밋 | `make up` 뒤 교육 소개 페이지 둘(모집 중, 마감)과 교육 상세 API | 실제로 실행해 확인. 모집 마감이 12월 31일인 교육의 날짜 입력란이 12월 2일부터 24일까지이고, "12월 23일까지 신청할 수 있습니다"와 모집 마감일을 함께 보여 준다. API가 `last_contact_date`를 준다. 마감된 교육은 신청을 받은 마지막 날과 모집 마감일을 알린다. 이 컴퓨터의 DB는 예전 마감일로 만들어져 있어 교육의 마감일을 새 샘플 값으로 직접 고친 뒤 봤다. 범위 밖 날짜의 거절은 자동 테스트로만 확인했다 |
+| 2026-12-01 | `4feeb0a` 다음 커밋 | `make up` 뒤 접수 API에 이름 여섯 가지를 보냄(다른 항목을 비워 저장되지 않게 함) | 실제로 실행해 확인. 이메일 주소와 전화번호는 글자 종류의 문구로, `evil.example 접속`은 마침표의 문구로 거절된다. `Martin Luther King Jr.`, `J. R. R. Tolkien`, `홍길동`은 이름 입력란에 오류가 없다 |

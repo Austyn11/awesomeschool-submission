@@ -798,11 +798,12 @@ def test_app07_patch_rejects_non_ascii_email(staff_client):
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("홍길동\n당첨 안내", "이름에 줄바꿈은 쓸 수 없습니다."),
-        ("당첨 http://evil.example", "이름에 인터넷 주소는 쓸 수 없습니다."),
+        ("홍길동\n당첨 안내", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("당첨 http://evil.example", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("evil.example 확인", "이름의 마침표 뒤에는 한 칸을 띄워 주세요."),
     ],
 )
-def test_app08_patch_rejects_line_break_or_link_in_name(staff_client, value, message):
+def test_app08_patch_rejects_names_outside_the_allowed_characters(staff_client, value, message):
     application = make_application()
 
     response = patch(staff_client, application.pk, {"name": value})

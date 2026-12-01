@@ -239,23 +239,32 @@ def test_app08_name_with_line_break_or_control_character_is_400(client, course, 
     response = post(client, name=name)
 
     assert response.status_code == 400
-    assert response.json() == {"errors": {"name": ["이름에 줄바꿈은 쓸 수 없습니다."]}}
+    assert response.json() == {
+        "errors": {"name": ["이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."]}
+    }
     assert not Application.objects.exists()
 
 
 @pytest.mark.parametrize(
-    "name", ["당첨 http://evil.example", "HTTPS://evil.example", "www.evil.example 확인"]
+    ("name", "message"),
+    [
+        ("당첨 http://evil.example", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("scam@evil.example", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("010-1234-5678", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("evil.example 확인", "이름의 마침표 뒤에는 한 칸을 띄워 주세요."),
+        ("www.evil.example 확인", "이름의 마침표 뒤에는 한 칸을 띄워 주세요."),
+    ],
 )
-def test_app08_name_with_link_is_400(client, course, name):
+def test_app08_name_with_address_or_number_is_400(client, course, name, message):
     response = post(client, name=name)
 
     assert response.status_code == 400
-    assert response.json() == {"errors": {"name": ["이름에 인터넷 주소는 쓸 수 없습니다."]}}
+    assert response.json() == {"errors": {"name": [message]}}
     assert not Application.objects.exists()
 
 
 def test_app08_ordinary_names_are_accepted(client, course):
-    for number, name in enumerate(["홍길동", "Mary-Jane O'Neil", "김 www 아님"]):
+    for number, name in enumerate(["홍길동", "Mary-Jane O'Neil", "김 www 아님", "King Jr."]):
         response = post(client, name=name, email=f"n{number}@example.com")
         assert response.status_code == 201, response.content
 
