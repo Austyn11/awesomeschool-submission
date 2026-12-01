@@ -226,9 +226,11 @@ def test_mail03_reopening_after_contact_date_is_refused_and_reserves_nothing(sta
     assert auto_notices(application) == {}
 
 
-def test_mail03_reopening_with_a_new_date_reserves_for_that_date(staff):
+def test_mail03_reopening_with_a_new_date_after_contact_date_is_refused(staff):
+    # 날짜가 지나면 날짜도 고칠 수 없다. 날짜를 옮겨 되돌리는 길이 없다(APP-10).
     application = make_application(contact_date=date(2026, 3, 9), status="completed")
 
-    update(application, staff, status="received", contact_date=MAR_12)
+    with pytest.raises(Conflict):
+        update(application, staff, status="received", contact_date=MAR_12)
 
-    assert auto_notices(application) == {MAR_12: "pending"}
+    assert auto_notices(application) == {}

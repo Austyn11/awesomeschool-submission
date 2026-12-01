@@ -39,10 +39,8 @@ MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 접수일부터 {days}일 �
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
 MSG_CLOSED = "종료된 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
-MSG_WOULD_CLOSE = (
-    "연락 가능 날짜가 지난 완료 신청은 상태를 되돌릴 수 없습니다. "
-    "되돌리려면 연락 가능 날짜를 함께 내일 이후로 바꿔 주세요."
-)
+CODE_DATE_PASSED = "contact_date_passed"
+MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
 MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
@@ -162,8 +160,8 @@ def update_application(
     바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
 
     종료된 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
-    날짜가 지나도 내용을 고칠 수 있지만, 고친 결과가 종료가 되는 요청(날짜가 지난 완료
-    신청의 상태를 되돌리는 것)은 받지 않는다. 삭제와 수동 안내는 이 규칙과 무관하다.
+    날짜가 지나도 이름, 이메일, 주소를 고칠 수 있지만 날짜와 상태는 고칠 수 없다. 삭제와
+    수동 안내는 이 규칙과 무관하다.
 
     신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
     어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
@@ -186,6 +184,10 @@ def update_application(
 
         if changed and application.is_closed_on(today):
             raise Conflict(CODE_CLOSED, MSG_CLOSED)
+        if application.contact_date < today and ({"contact_date", "status"} & set(changed)):
+            # 날짜가 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만 날짜와
+            # 상태는 고칠 수 없다. 날짜를 옮겨 다시 여는 길을 두지 않는다.
+            raise Conflict(CODE_DATE_PASSED, MSG_DATE_PASSED)
 
         errors: dict[str, list[str]] = {}
         new_date = application.contact_date
@@ -207,9 +209,6 @@ def update_application(
         )
         new_email = changed.get("email", application.email)
 
-        if changed and "contact_date" not in changed and result.is_closed_on(today):
-            # 날짜가 지난 완료 신청의 상태를 되돌리는 요청이다. 되돌리는 순간 종료가 된다.
-            raise Conflict(CODE_CLOSED, MSG_WOULD_CLOSE)
         became_active = result.is_active_on(today) and not application.is_active_on(today)
         if result.is_active_on(today) and ("email" in changed or became_active):
             # 진행 중인 신청은 교육과 이메일마다 하나다. 이메일을 바꿨거나 완료를 되돌려

@@ -893,7 +893,10 @@ def test_app10_reopening_completed_application_after_its_date_is_409(staff_clien
     response = patch(staff_client, application.pk, {"status": "received"})
 
     assert response.status_code == 409
-    assert response.json()["code"] == "application_closed"
+    assert response.json() == {
+        "code": "contact_date_passed",
+        "message": "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다.",
+    }
 
 
 def test_app10_closed_application_can_still_be_deleted_and_noticed(staff_client, queued_tasks):

@@ -31,6 +31,9 @@
       종료된 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 보내기와 삭제는 할 수 있습니다.
     </p>
     {% endif %}
+    {% if application.is_date_passed and not application.is_closed %}
+    <p class="bo-message bo-message--info" id="date-passed-reason">연락 가능 날짜가 지난 신청입니다. 날짜와 상태는 고칠 수 없고, 이름, 이메일, 주소는 고칠 수 있습니다.</p>
+    {% endif %}
     <form id="edit-form" novalidate>
       {# 종료된 신청은 입력란 전체를 잠근다. 서버도 409로 거절한다. #}
       <fieldset{% if application.is_closed %} disabled aria-describedby="closed-reason"{% endif %} class="bo-fieldset">
@@ -51,12 +54,12 @@
       </div>
       <div class="bo-field">
         <label for="edit-contact-date">연락 가능 날짜</label>
-        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" required>
+        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" required{% if application.is_date_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
         <p class="field-error" data-error-for="contact_date" hidden></p>
       </div>
       <div class="bo-field">
         <label for="edit-status">상태</label>
-        <select id="edit-status" name="status">
+        <select id="edit-status" name="status"{% if application.is_date_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
           {% for value, label in status_choices %}
           <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
           {% endfor %}

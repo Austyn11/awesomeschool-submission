@@ -542,3 +542,29 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
     assert "종료된 신청입니다" not in page
     assert "<fieldset disabled" not in page
     assert "data-save" in page
+
+
+def test_app10_completed_application_after_its_date_locks_date_and_status_only(staff_client):
+    application = make_application(contact_date=YESTERDAY, status="completed")
+
+    page = html(staff_client.get(detail_url(application)))
+
+    assert "연락 가능 날짜가 지난 신청입니다" in page
+    assert re.search(r'id="edit-contact-date"[^>]*disabled', page)
+    assert re.search(r'id="edit-status"[^>]*disabled', page)
+    # 이름, 이메일, 주소는 고칠 수 있다.
+    assert "<fieldset disabled" not in page
+    assert not re.search(r'id="edit-name"[^>]*disabled', page)
+    assert "data-save" in page
+
+
+def test_app10_list_page_has_no_status_select_for_completed_application_after_its_date(
+    staff_client,
+):
+    make_application(contact_date=YESTERDAY, status="completed")
+    editable = make_application(contact_date=TODAY, status="completed")
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert page.count("data-status-select") == 1
+    assert f'aria-label="신청 {editable.pk}의 상태"' in page

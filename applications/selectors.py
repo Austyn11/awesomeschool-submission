@@ -108,14 +108,19 @@ def with_notice_state(
 def with_closed_state(
     queryset: QuerySet[Application], today: date | None = None
 ) -> QuerySet[Application]:
-    """신청마다 종료 여부(is_closed)를 주석으로 붙인다.
+    """신청마다 종료 여부(is_closed)와 날짜가 지났는지(is_date_passed)를 주석으로 붙인다.
 
     완료되지 않은 채 연락 가능 날짜가 지난 신청이 종료다. Application.is_closed_on과 같은
     식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
     """
     today = today or timezone.localdate()
     closed = ~Q(status=Application.Status.COMPLETED) & Q(contact_date__lt=today)
-    return queryset.annotate(is_closed=ExpressionWrapper(closed, output_field=BooleanField()))
+    # 날짜가 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는 데 쓴다.
+    passed = Q(contact_date__lt=today)
+    return queryset.annotate(
+        is_closed=ExpressionWrapper(closed, output_field=BooleanField()),
+        is_date_passed=ExpressionWrapper(passed, output_field=BooleanField()),
+    )
 
 
 def status_label(application: Application, today: date | None = None) -> str:

@@ -318,24 +318,41 @@ def test_app10_completed_application_with_past_date_can_change_its_contents(staf
 
 @pytest.mark.parametrize("status", ["received", "reviewing"])
 def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, status):
-    # 되돌리면 그 순간 종료가 된다. 수정의 결과가 종료인 요청은 받지 않는다.
+    # 날짜가 지난 신청은 완료됐어도 상태를 되돌릴 수 없다.
     application = make_application(contact_date=YESTERDAY, status="completed")
 
-    assert conflict_of(application, staff, status=status) == "application_closed"
+    assert conflict_of(application, staff, status=status) == "contact_date_passed"
 
     application.refresh_from_db()
     assert application.status == "completed"
     assert not ApplicationStatusLog.objects.exists()
 
 
-def test_app10_completed_application_can_be_reopened_with_a_new_date(staff):
-    # 같은 요청에서 날짜를 내일 이후로 옮기면 결과가 종료가 아니다.
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"contact_date": TOMORROW},
+        {"status": "received", "contact_date": TOMORROW},
+    ],
+)
+def test_app10_date_of_completed_application_cannot_change_after_it_passed(staff, changes):
+    # 날짜가 지나면 담당자도 날짜를 고칠 수 없다. 날짜를 옮겨 되돌리는 길도 없다.
     application = make_application(contact_date=YESTERDAY, status="completed")
 
-    update(application, staff, status="received", contact_date=TOMORROW)
+    assert conflict_of(application, staff, **changes) == "contact_date_passed"
 
     application.refresh_from_db()
-    assert (application.status, application.contact_date) == ("received", TOMORROW)
+    assert (application.status, application.contact_date) == ("completed", YESTERDAY)
+
+
+def test_app10_date_of_completed_application_can_change_until_its_date(staff):
+    # 날짜 당일까지는 고칠 수 있다.
+    application = make_application(contact_date=TODAY, status="completed")
+
+    update(application, staff, contact_date=TOMORROW)
+
+    application.refresh_from_db()
+    assert application.contact_date == TOMORROW
 
 
 def test_app01_reopening_is_rejected_when_another_application_is_active(staff):
