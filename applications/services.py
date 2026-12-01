@@ -28,14 +28,21 @@ logger = logging.getLogger(__name__)
 # 담당자가 고칠 수 있는 항목. 신청한 교육과 동의 시각은 바꿀 수 없다.
 EDITABLE_FIELDS = ("name", "email", "address", "contact_date", "status")
 
-UNIQUE_COURSE_EMAIL = "applications_application_unique_course_email"
+UNIQUE_COURSE_EMAIL_DATE = "applications_application_unique_course_email_date"
+CODE_CLOSED = "application_closed"
 
 MSG_COURSE_UNAVAILABLE = "신청할 수 없는 교육입니다."
 MSG_COURSE_CLOSED = "모집이 마감된 교육입니다."
 MSG_CONSENT_REQUIRED = "개인정보 수집·이용에 동의해 주세요."
 MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해 주세요."
 MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 접수일부터 {days}일 이내로 선택해 주세요."
-MSG_DUPLICATE_EMAIL = "이미 이 교육에 신청한 이메일입니다."
+MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
+MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
+MSG_CLOSED = "종료된 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
+MSG_WOULD_CLOSE = (
+    "연락 가능 날짜가 지난 완료 신청은 상태를 되돌릴 수 없습니다. "
+    "되돌리려면 연락 가능 날짜를 함께 내일 이후로 바꿔 주세요."
+)
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
 MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
@@ -56,10 +63,31 @@ def _contact_date_error(contact_date: date, *, today: date, received_on: date) -
     return None
 
 
-def _is_duplicate_email_error(exc: IntegrityError) -> bool:
-    """(교육, 이메일) 고유 제약에 걸린 오류인지. 다른 제약의 오류는 그대로 올린다."""
+def _is_same_application_error(exc: IntegrityError) -> bool:
+    """(교육, 이메일, 연락 가능 날짜) 고유 제약에 걸린 오류인지. 다른 제약의 오류는 그대로 올린다."""
     diag = getattr(exc.__cause__, "diag", None)
-    return getattr(diag, "constraint_name", None) == UNIQUE_COURSE_EMAIL
+    return getattr(diag, "constraint_name", None) == UNIQUE_COURSE_EMAIL_DATE
+
+
+def _others(course_id: int, email: str, exclude_id: int | None = None):
+    """같은 교육에 같은 이메일로 들어온 다른 신청."""
+    others = Application.objects.filter(course_id=course_id, email=email)
+    return others if exclude_id is None else others.exclude(pk=exclude_id)
+
+
+def _has_active(course_id: int, email: str, today: date, exclude_id: int | None = None) -> bool:
+    """같은 교육에 같은 이메일로 진행 중인(완료도 종료도 아닌) 다른 신청이 있는가.
+
+    Application.is_active_on과 같은 식이다. 같은 순간에 들어온 두 요청은 서로를 보지 못한다.
+    내용이 같은 두 요청은 DB의 제약이 하나를 거절하고, 날짜만 다른 두 요청은 둘 다 접수된다
+    (docs/spec.md 5절).
+    """
+    return (
+        _others(course_id, email, exclude_id)
+        .exclude(status=Application.Status.COMPLETED)
+        .filter(contact_date__gte=today)
+        .exists()
+    )
 
 
 def create_application(
@@ -91,13 +119,17 @@ def create_application(
         date_error = _contact_date_error(contact_date, today=today, received_on=today)
         if date_error:
             errors["contact_date"] = [date_error]
-        if Application.objects.filter(course=course, email=email).exists():
+        if _has_active(course.pk, email, today):
             errors["email"] = [MSG_DUPLICATE_EMAIL]
+        elif _others(course.pk, email).filter(contact_date=contact_date).exists():
+            # 끝난 신청과 날짜까지 같다. DB의 제약에 걸릴 것을 먼저 문구로 답한다.
+            errors["email"] = [MSG_SAME_DATE]
         if errors:
             raise ValidationFailed(errors)
 
         try:
-            # 같은 신청이 동시에 들어오면 위의 검사를 둘 다 통과한다. 고유 제약이 하나만 받는다.
+            # 같은 신청이 동시에 두 번 들어오면 위의 검사를 둘 다 통과한다. 고유 제약이 하나만
+            # 받는다.
             with transaction.atomic():
                 application = Application.objects.create(
                     course=course,
@@ -108,8 +140,8 @@ def create_application(
                     consented_at=timezone.now(),
                 )
         except IntegrityError as exc:
-            if _is_duplicate_email_error(exc):
-                raise ValidationFailed({"email": [MSG_DUPLICATE_EMAIL]}) from None
+            if _is_same_application_error(exc):
+                raise ValidationFailed({"email": [MSG_SAME_DATE]}) from None
             raise
 
         _sync_contact_notice(application)
@@ -127,8 +159,11 @@ def update_application(
 ) -> Application:
     """신청의 내용과 상태를 고친다(docs/spec.md 5절 "수정과 상태 변경").
 
-    바뀐 항목만 검사한다. 그래서 연락 가능 날짜가 이미 지난 신청도 주소나 상태를 고칠 수
-    있다. 지금과 같은 상태가 실려 오면 이력을 만들지 않고 거부하지도 않는다.
+    바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
+
+    종료된 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
+    날짜가 지나도 내용을 고칠 수 있지만, 고친 결과가 종료가 되는 요청(날짜가 지난 완료
+    신청의 상태를 되돌리는 것)은 받지 않는다. 삭제와 수동 안내는 이 규칙과 무관하다.
 
     신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
     어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
@@ -149,13 +184,11 @@ def update_application(
             field: value for field, value in values.items() if getattr(application, field) != value
         }
 
+        if changed and application.is_closed_on(today):
+            raise Conflict(CODE_CLOSED, MSG_CLOSED)
+
         errors: dict[str, list[str]] = {}
-        if "email" in changed:
-            duplicates = Application.objects.filter(
-                course_id=application.course_id, email=changed["email"]
-            ).exclude(pk=application.pk)
-            if duplicates.exists():
-                errors["email"] = [MSG_DUPLICATE_EMAIL]
+        new_date = application.contact_date
         if "contact_date" in changed:
             date_error = _contact_date_error(
                 changed["contact_date"],
@@ -164,6 +197,33 @@ def update_application(
             )
             if date_error:
                 errors["contact_date"] = [date_error]
+            else:
+                new_date = changed["contact_date"]
+
+        # 고친 뒤의 모습. 저장하기 전에 결과를 놓고 규칙을 본다. 받을 수 없는 날짜는 위에서
+        # 따로 답하고, 여기서는 지금의 날짜로 본다.
+        result = Application(
+            status=changed.get("status", application.status), contact_date=new_date
+        )
+        new_email = changed.get("email", application.email)
+
+        if changed and "contact_date" not in changed and result.is_closed_on(today):
+            # 날짜가 지난 완료 신청의 상태를 되돌리는 요청이다. 되돌리는 순간 종료가 된다.
+            raise Conflict(CODE_CLOSED, MSG_WOULD_CLOSE)
+        became_active = result.is_active_on(today) and not application.is_active_on(today)
+        if result.is_active_on(today) and ("email" in changed or became_active):
+            # 진행 중인 신청은 교육과 이메일마다 하나다. 이메일을 바꿨거나 완료를 되돌려
+            # 진행 중이 된 경우에 본다.
+            if _has_active(application.course_id, new_email, today, application.pk):
+                field = "email" if "email" in changed else "status"
+                errors[field] = [MSG_DUPLICATE_EMAIL]
+        if ("email" in changed or "contact_date" in changed) and not errors:
+            same = _others(application.course_id, new_email, application.pk).filter(
+                contact_date=new_date
+            )
+            if same.exists():
+                field = "email" if "email" in changed else "contact_date"
+                errors[field] = [MSG_SAME_DATE]
         if errors:
             raise ValidationFailed(errors)
 
@@ -183,8 +243,9 @@ def update_application(
                 with transaction.atomic():
                     application.save(update_fields=[*changed, "updated_at"])
             except IntegrityError as exc:
-                if _is_duplicate_email_error(exc):
-                    raise ValidationFailed({"email": [MSG_DUPLICATE_EMAIL]}) from None
+                if _is_same_application_error(exc):
+                    field = "email" if "email" in changed else "contact_date"
+                    raise ValidationFailed({field: [MSG_SAME_DATE]}) from None
                 raise
 
         _sync_contact_notice(application)

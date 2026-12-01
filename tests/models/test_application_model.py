@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
@@ -8,11 +10,41 @@ from tests.factories import make_application, make_course, make_notice, make_use
 pytestmark = pytest.mark.django_db
 
 
-def test_app01_same_course_and_email_violates_unique_constraint():
+def test_app01_same_course_email_and_contact_date_violates_unique_constraint():
+    # 같은 신청이 동시에 두 번 들어오는 것을 DB가 막는다. 내용이 같으면 날짜도 같다.
     course = make_course()
-    make_application(course=course, email="kim@example.com")
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 12))
     with pytest.raises(IntegrityError), transaction.atomic():
-        make_application(course=course, email="kim@example.com")
+        make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 12))
+
+
+def test_app01_same_course_and_email_with_another_date_is_allowed_by_database():
+    # 끝난 신청 뒤의 재신청이다. 진행 중인 신청이 하나인지는 서비스가 본다.
+    course = make_course()
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 12))
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 13))
+    assert Application.objects.count() == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "contact_date", "closed"),
+    [
+        ("received", date(2026, 3, 9), True),
+        ("reviewing", date(2026, 3, 9), True),
+        # 날짜 당일은 종료가 아니다.
+        ("received", date(2026, 3, 10), False),
+        ("received", date(2026, 3, 11), False),
+        # 완료된 신청은 날짜가 지나도 종료가 아니다.
+        ("completed", date(2026, 3, 9), False),
+    ],
+)
+def test_app10_closed_means_not_completed_and_contact_date_passed(status, contact_date, closed):
+    application = make_application(status=status, contact_date=contact_date)
+    today = date(2026, 3, 10)
+
+    assert application.is_closed_on(today) is closed
+    # 진행 중은 완료도 종료도 아닌 것이다.
+    assert application.is_active_on(today) is (status != "completed" and not closed)
 
 
 def test_app01_same_email_on_another_course_is_allowed():

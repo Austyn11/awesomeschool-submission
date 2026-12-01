@@ -5,7 +5,7 @@ import pytest
 from applications import services
 from applications.models import Application, ApplicationStatusLog
 from applications.services import update_application
-from common.errors import ValidationFailed
+from common.errors import Conflict, ValidationFailed
 from tests.factories import kst, make_application, make_course, make_user
 
 pytestmark = pytest.mark.django_db
@@ -89,7 +89,7 @@ def test_app01_update_to_email_used_by_another_application_is_rejected(staff):
 
     errors = errors_of(application, staff, email="Taken@example.com")
 
-    assert errors == {"email": ["이미 이 교육에 신청한 이메일입니다."]}
+    assert errors == {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}
     application.refresh_from_db()
     assert application.email == "mine@example.com"
 
@@ -109,15 +109,15 @@ def test_app01_update_keeping_own_email_is_allowed(staff):
     assert (application.email, application.name) == ("mine@example.com", "박수정")
 
 
-def test_app02_past_contact_date_does_not_block_other_edits(staff):
-    application = make_application(contact_date=date(2026, 3, 9))
+def test_app02_unchanged_past_contact_date_is_not_checked_again(staff):
+    # 날짜가 지난 완료 신청이다. 같은 날짜가 실려 와도 "내일 이후"를 다시 묻지 않는다.
+    # (완료되지 않은 채 날짜가 지난 신청은 종료라서 고칠 수 없다. APP-10)
+    application = make_application(contact_date=date(2026, 3, 9), status="completed")
 
-    update(
-        application, staff, address="부산시 1", status="completed", contact_date=date(2026, 3, 9)
-    )
+    update(application, staff, address="부산시 1", contact_date=date(2026, 3, 9))
 
     application.refresh_from_db()
-    assert (application.address, application.status) == ("부산시 1", "completed")
+    assert application.address == "부산시 1"
     assert application.contact_date == date(2026, 3, 9)
 
 
@@ -144,7 +144,7 @@ def test_update_reports_field_errors_together_and_changes_nothing(staff):
         email="taken@example.com",
         contact_date=date(2026, 3, 1),
         name="바뀜",
-        status="completed",
+        status="reviewing",
     )
 
     assert set(errors) == {"email", "contact_date"}
@@ -225,7 +225,8 @@ def test_app05_concurrent_status_changes_keep_log_chain(run_concurrently):
 
 def test_app09_contact_date_limit_counts_from_received_date(staff, frozen_today):
     # 3월 10일에 접수했다. 한도는 고치는 날이 아니라 접수일부터 센다.
-    application = make_application()
+    # 한 달 뒤에도 진행 중이도록 연락 가능 날짜를 넉넉히 둔다.
+    application = make_application(contact_date=date(2026, 5, 1))
     frozen_today.move_to(kst(2026, 4, 10))
 
     update(application, staff, contact_date=date(2026, 6, 8))
@@ -242,3 +243,174 @@ def test_app09_other_fields_can_change_when_stored_date_is_beyond_limit(staff):
 
     application.refresh_from_db()
     assert application.address == "부산시 1"
+
+
+YESTERDAY = date(2026, 3, 9)
+TODAY = date(2026, 3, 10)
+TOMORROW = date(2026, 3, 11)
+DUPLICATE = "이미 이 교육에 진행 중인 신청이 있습니다."
+SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
+
+
+def conflict_of(application, staff, **changes):
+    with pytest.raises(Conflict) as caught:
+        update(application, staff, **changes)
+    return caught.value.code
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"name": "바뀜"},
+        {"email": "new@example.com"},
+        {"address": "부산시 1"},
+        {"contact_date": date(2026, 3, 20)},
+        {"status": "completed"},
+        {"status": "reviewing"},
+    ],
+)
+def test_app10_closed_application_cannot_be_changed(staff, changes):
+    application = make_application(contact_date=YESTERDAY)
+    before = Application.objects.filter(pk=application.pk).values().get()
+
+    assert conflict_of(application, staff, **changes) == "application_closed"
+
+    assert Application.objects.filter(pk=application.pk).values().get() == before
+    assert not ApplicationStatusLog.objects.exists()
+
+
+def test_app10_application_due_today_can_still_be_changed(staff):
+    application = make_application(contact_date=TODAY)
+
+    update(application, staff, status="completed", address="부산시 1")
+
+    application.refresh_from_db()
+    assert (application.status, application.address) == ("completed", "부산시 1")
+
+
+def test_app10_application_closes_just_after_korean_midnight(staff, frozen_today):
+    application = make_application(contact_date=TODAY)
+    # 한국 시간 3월 11일 00:01. UTC로는 아직 3월 10일이다.
+    frozen_today.move_to(kst(2026, 3, 11, 0, 1))
+
+    assert conflict_of(application, staff, status="completed") == "application_closed"
+
+
+def test_app10_request_that_changes_nothing_on_closed_application_is_not_rejected(staff):
+    # 지금과 같은 값만 실린 요청은 고치는 것이 없다. 거부하지 않는다.
+    application = make_application(contact_date=YESTERDAY, name="그대로")
+
+    update(application, staff, name="그대로", status="received")
+
+
+def test_app10_completed_application_with_past_date_can_change_its_contents(staff):
+    application = make_application(contact_date=YESTERDAY, status="completed")
+
+    update(application, staff, name="박수정", email="park@example.com", address="부산시 1")
+
+    application.refresh_from_db()
+    assert (application.name, application.email, application.address) == (
+        "박수정",
+        "park@example.com",
+        "부산시 1",
+    )
+
+
+@pytest.mark.parametrize("status", ["received", "reviewing"])
+def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, status):
+    # 되돌리면 그 순간 종료가 된다. 수정의 결과가 종료인 요청은 받지 않는다.
+    application = make_application(contact_date=YESTERDAY, status="completed")
+
+    assert conflict_of(application, staff, status=status) == "application_closed"
+
+    application.refresh_from_db()
+    assert application.status == "completed"
+    assert not ApplicationStatusLog.objects.exists()
+
+
+def test_app10_completed_application_can_be_reopened_with_a_new_date(staff):
+    # 같은 요청에서 날짜를 내일 이후로 옮기면 결과가 종료가 아니다.
+    application = make_application(contact_date=YESTERDAY, status="completed")
+
+    update(application, staff, status="received", contact_date=TOMORROW)
+
+    application.refresh_from_db()
+    assert (application.status, application.contact_date) == ("received", TOMORROW)
+
+
+def test_app01_reopening_is_rejected_when_another_application_is_active(staff):
+    course = make_course()
+    done = make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
+    )
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 25))
+
+    assert errors_of(done, staff, status="received") == {"status": [DUPLICATE]}
+
+    done.refresh_from_db()
+    assert done.status == "completed"
+
+
+def test_app01_reopening_is_accepted_when_the_other_application_is_finished(staff):
+    course = make_course()
+    done = make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
+    )
+    make_application(course=course, email="kim@example.com", contact_date=YESTERDAY)
+    make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 21), status="completed"
+    )
+
+    update(done, staff, status="received")
+
+    done.refresh_from_db()
+    assert done.status == "received"
+
+
+def test_app01_email_can_change_to_one_used_only_by_finished_applications(staff):
+    course = make_course()
+    make_application(course=course, email="taken@example.com", contact_date=YESTERDAY)
+    make_application(
+        course=course, email="taken@example.com", contact_date=date(2026, 3, 30), status="completed"
+    )
+    application = make_application(course=course, contact_date=TOMORROW)
+
+    update(application, staff, email="taken@example.com")
+
+    application.refresh_from_db()
+    assert application.email == "taken@example.com"
+
+
+def test_app01_completed_application_may_share_email_with_an_active_one(staff):
+    # 완료된 신청은 진행 중이 아니다. 진행 중인 신청과 이메일이 같아도 된다.
+    course = make_course()
+    make_application(course=course, email="taken@example.com", contact_date=TOMORROW)
+    done = make_application(course=course, contact_date=date(2026, 3, 20), status="completed")
+
+    update(done, staff, email="taken@example.com")
+
+    done.refresh_from_db()
+    assert done.email == "taken@example.com"
+
+
+def test_app01_email_change_to_same_email_and_date_of_another_is_rejected(staff):
+    # DB의 제약(교육, 이메일, 날짜)에 걸리는 경우다. 500이 아니라 이메일 입력란의 400이다.
+    course = make_course()
+    make_application(
+        course=course, email="taken@example.com", contact_date=TOMORROW, status="completed"
+    )
+    done = make_application(course=course, contact_date=TOMORROW, status="completed")
+
+    assert errors_of(done, staff, email="taken@example.com") == {"email": [SAME_DATE]}
+
+
+def test_app01_date_change_to_the_date_of_another_application_is_rejected(staff):
+    course = make_course()
+    make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
+    )
+    done = make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 25), status="completed"
+    )
+
+    assert errors_of(done, staff, contact_date=date(2026, 3, 20)) == {"contact_date": [SAME_DATE]}
