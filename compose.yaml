@@ -9,7 +9,7 @@
 x-app: &app
   build: .
   image: awesomeschool-app
-  environment:
+  environment: &app-environment
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-not-for-production}
     DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
@@ -23,14 +23,9 @@ x-app: &app
     EMAIL_HOST: mailpit
     EMAIL_PORT: "1025"
     DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-no-reply@example.com}
-    # Sheets 내보내기. 비어 있으면 Sheets 버튼만 꺼진다. 키 파일은 ./secrets/에 두고
-    # 컨테이너 안의 경로(/app/secrets/...)를 적는다. 내보내기는 웹 서버가 요청 안에서 실행한다.
-    GOOGLE_SHEETS_SPREADSHEET_ID: ${GOOGLE_SHEETS_SPREADSHEET_ID:-}
-    GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-}
   volumes:
     - static-files:/app/staticfiles
     - media-files:/app/media
-    - ./secrets:/app/secrets:ro
 
 services:
   db:
@@ -71,7 +66,8 @@ services:
     restart: unless-stopped
 
   mailpit:
-    image: axllent/mailpit:latest
+    # 확인한 버전으로 고정한다. 평가하는 날에 다른 버전이 받아지지 않게 한다.
+    image: axllent/mailpit:v1.34.0
     # 받은 메일에 신청자의 주소가 있다. 이 컴퓨터 안에서만 연다.
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
@@ -88,6 +84,18 @@ services:
   web:
     <<: *app
     command: ["gunicorn", "-c", "docker/gunicorn.conf.py", "config.wsgi:application"]
+    # Sheets 내보내기는 웹 서버가 요청 안에서 실행한다. Google의 인증 키와 설정은 여기에만
+    # 준다. 워커, 스케줄러, 초기화 컨테이너는 키를 볼 일이 없다.
+    # 비어 있으면 Sheets 버튼만 꺼진다. 키 파일은 ./secrets/에 두고 컨테이너 안의 경로
+    # (/app/secrets/...)를 적는다.
+    environment:
+      <<: *app-environment
+      GOOGLE_SHEETS_SPREADSHEET_ID: ${GOOGLE_SHEETS_SPREADSHEET_ID:-}
+      GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-}
+    volumes:
+      - static-files:/app/staticfiles
+      - media-files:/app/media
+      - ./secrets:/app/secrets:ro
     # Redis를 기다리지 않는다. Redis가 멈춰 있어도 접수와 예약은 된다.
     depends_on:
       init:
