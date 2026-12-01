@@ -4,9 +4,8 @@
 <div data-application>
   <h2 id="apply-title" class="apply-card__title">교육 신청</h2>
   <p class="apply-card__lead">
-    {{ course.last_application_day|date:"n월 j일" }}까지 신청할 수 있습니다.
+    모집 마감일은 {{ course.application_deadline|date:"n월 j일" }}입니다. 연락 가능 날짜는 마감 {{ contact_date_gap_days }}일 전까지 지정할 수 있습니다.
   </p>
-  <p class="field-hint">모집 마감일은 {{ course.application_deadline|date:"n월 j일" }}입니다. 연락 가능 날짜를 마감 {{ contact_date_gap_days }}일 전까지로 골라야 해서 신청은 그보다 먼저 닫힙니다.</p>
 
   <form class="application-form" method="post" data-application-form data-course="{{ course.slug }}" data-course-title="{{ course.title }}" novalidate>
     <div class="form-alert" data-form-alert role="alert" tabindex="-1" hidden></div>
@@ -32,7 +31,7 @@
     <div class="field">
       <label for="field-contact_date">연락 가능 날짜</label>
       <input type="date" id="field-contact_date" name="contact_date" min="{{ min_contact_date|date:'Y-m-d' }}" max="{{ max_contact_date|date:'Y-m-d' }}" required aria-describedby="error-contact_date hint-contact_date">
-      <p class="field-hint" id="hint-contact_date">내일부터 {{ max_contact_date|date:"n월 j일" }}(모집 마감 {{ contact_date_gap_days }}일 전)까지의 날짜를 골라 주세요. 그 날짜에 위 이메일로 교육 안내를 보내 드립니다.</p>
+      <p class="field-hint" id="hint-contact_date">그 날짜에 위 이메일로 교육 안내를 보내 드립니다.</p>
       <p class="field-error" id="error-contact_date"></p>
     </div>
 

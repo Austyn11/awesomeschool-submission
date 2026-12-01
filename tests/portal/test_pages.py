@@ -179,9 +179,11 @@ def test_course_detail_page_has_form_fields_and_consent_text(client):
     assert 'min="2026-03-11"' in page
     # 가장 늦은 날짜는 모집 마감(6월 15일)의 7일 전이다.
     assert 'max="2026-06-08"' in page
-    # 신청을 받는 마지막 날과 모집 마감일을 함께 알린다.
-    assert "6월 7일까지 신청할 수 있습니다" in page
-    assert "모집 마감일은 6월 15일입니다" in page
+    # 모집 마감일과 날짜를 고를 수 있는 범위를 한 문장씩 알린다.
+    assert (
+        "모집 마감일은 6월 15일입니다. 연락 가능 날짜는 마감 7일 전까지 지정할 수 있습니다." in page
+    )
+    assert "신청은 그보다 먼저 닫힙니다" not in page
     # 동의 문구에 수집하는 항목과 이용 목적을 적는다. 보유 기간은 약속하지 않는다.
     assert "이름, 이메일, 주소, 연락 가능 날짜" in page
     assert "신청의 접수와 교육 안내" in page
