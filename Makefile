@@ -1,4 +1,4 @@
-.PHONY: setup-dev up down logs db migrate test lint format scope-check harness-check check shell merge
+.PHONY: setup-dev up down logs db migrate test lint format scope-check harness-check check shell merge outage-check
 
 # 사람, AI, CI가 같은 명령을 쓴다.
 
@@ -56,6 +56,9 @@ check: lint harness-check ## 검사, 문서 연결, 누락된 마이그레이션
 	uv run python manage.py makemigrations --check --dry-run
 	uv run lint-imports
 	uv run pytest -q
+
+outage-check: ## 장애 시나리오 확인. 별도의 한 벌을 띄워 Redis, 워커, 스케줄러, 메일 서버를 내렸다 올린다(한 시간쯤)
+	scripts/check_outage.sh all
 
 shell: ## Django 셸
 	docker compose exec web python manage.py shell
