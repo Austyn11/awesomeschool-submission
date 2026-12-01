@@ -174,6 +174,11 @@ CELERY_TASK_PUBLISH_RETRY = False
 CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3, "socket_timeout": 3}
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
+# 로그인 실패의 제한. 한 주소에서 이 시간 안에 이만큼 실패하면 그 뒤의 시도를 받지 않는다.
+# 워커마다 따로 센다(accounts/views.py).
+LOGIN_FAILURE_LIMIT = 10
+LOGIN_FAILURE_WINDOW_SECONDS = 600
+
 # 업무 설정
 # 연락 가능 날짜는 접수일부터 이 날수까지 받는다.
 CONTACT_DATE_MAX_DAYS = 90

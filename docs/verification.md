@@ -12,6 +12,7 @@
 |---|---|---|
 | AUTH-01 | 관리자 화면과 관리 API는 로그인한 활성 담당자만 쓴다 | `test_access`, `test_pages`, `test_manage_api` |
 | AUTH-02 | 로그인 실패는 사유를 구분하지 않고 같은 문구로 거절한다 | `test_login` |
+| AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
 | COURSE-01 | 공개된 교육만 포털과 공개 API에 보인다 | `test_course_api`, `test_pages` |
 | APP-01 | 같은 교육에 같은 이메일로는 한 번만 신청할 수 있다. 동시에 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api` |
 | APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다 | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
