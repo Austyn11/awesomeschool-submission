@@ -6,6 +6,13 @@
 -include .env
 export
 
+# 설정은 DJANGO_SECRET_KEY 없이는 뜨지 않는다. 이 컴퓨터에서 도는 명령(테스트, 마이그레이션)
+# 에는 개발용 값을 넘긴다. .env에 값이 있으면 그 값을 쓴다. 저장소에 공개된 값이라 운영에는
+# 쓰지 않는다. compose.yaml의 기본값과 같다.
+ifeq ($(strip $(DJANGO_SECRET_KEY)),)
+DJANGO_SECRET_KEY := dev-only-not-for-production
+endif
+
 setup-dev: ## 개발 도구를 설치하고 커밋 전 훅을 켠다. 작업 폴더마다 한 번
 	uv sync
 	git config core.hooksPath .githooks

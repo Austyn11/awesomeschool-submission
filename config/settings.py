@@ -41,8 +41,15 @@ def database_name_for_tests(base_dir: Path) -> str:
     return f"test_{slug}"[:63]
 
 
-# 기본값은 로컬 개발과 테스트 전용이다. 운영에서는 반드시 환경변수로 준다.
-SECRET_KEY = env_str("DJANGO_SECRET_KEY", "dev-only-not-for-production")
+# 기본값을 두지 않는다. 이 값으로 세션 쿠키에 서명하므로, 값을 아는 사람은 담당자의
+# 세션을 만들어 낼 수 있다. 저장소에 적힌 기본값으로 조용히 뜨느니 시작하지 않는다.
+# 로컬 실행은 compose.yaml이, 호스트의 명령은 Makefile이 개발용 값을 넘긴다.
+SECRET_KEY = env_str("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY가 비어 있습니다. 운영에서는 임의의 긴 값을 환경변수로 줍니다. "
+        "로컬에서는 make 명령이나 docker compose로 실행하면 개발용 값이 들어갑니다."
+    )
 DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")

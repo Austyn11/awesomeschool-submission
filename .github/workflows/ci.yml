@@ -72,5 +72,6 @@ jobs:
 
       - name: 운영 이미지에서 설정과 작업 불러오기
         run: |
-          docker run --rm awesomeschool-app:ci python manage.py check
-          docker run --rm awesomeschool-app:ci python -c "import config.wsgi, config.celery; config.celery.app.loader.import_default_modules(); print(sorted(n for n in config.celery.app.tasks if n.startswith('applications.')))"
+          # 설정은 DJANGO_SECRET_KEY 없이는 뜨지 않는다. 검사용 값을 넘긴다.
+          docker run --rm -e DJANGO_SECRET_KEY=ci-only awesomeschool-app:ci python manage.py check
+          docker run --rm -e DJANGO_SECRET_KEY=ci-only awesomeschool-app:ci python -c "import config.wsgi, config.celery; config.celery.app.loader.import_default_modules(); print(sorted(n for n in config.celery.app.tasks if n.startswith('applications.')))"

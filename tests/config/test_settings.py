@@ -83,3 +83,36 @@ def test_queue_publish_is_intercepted(queued_tasks):
     sample_task.delay(1)
 
     assert queued_tasks == [("tests.sample_task", (1,), {})]
+
+
+def _load_settings(**env):
+    """새 프로세스에서 설정을 읽는다. 이 프로세스의 설정은 이미 읽혀 있다."""
+    import os
+    import subprocess
+    import sys
+
+    clean = {key: value for key, value in os.environ.items() if key != "DJANGO_SECRET_KEY"}
+    return subprocess.run(
+        [sys.executable, "-c", "import django; django.setup()"],
+        cwd=settings.BASE_DIR,
+        env={**clean, "DJANGO_SETTINGS_MODULE": "config.settings", **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("env", [{}, {"DJANGO_SECRET_KEY": ""}])
+def test_settings_refuse_to_load_without_secret_key(env):
+    # 저장소에 공개된 기본값으로 조용히 뜨지 않는다. 그 값을 아는 사람은 세션을 위조할 수 있다.
+    result = _load_settings(**env)
+
+    assert result.returncode != 0
+    assert "ImproperlyConfigured" in result.stderr
+    assert "DJANGO_SECRET_KEY" in result.stderr
+
+
+def test_settings_load_with_secret_key():
+    result = _load_settings(DJANGO_SECRET_KEY="any-value-for-this-test")
+
+    assert result.returncode == 0, result.stderr
