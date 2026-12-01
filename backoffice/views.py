@@ -4,6 +4,7 @@
 여기에는 POST를 받는 뷰가 없다.
 """
 
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.core.paginator import Paginator
@@ -191,6 +192,9 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             "notices": notices,
             "status_choices": Application.Status.choices,
             "closed_label": selectors.CLOSED_LABEL,
+            # 날짜 입력란의 min이다. max는 교육의 마지막 연락 가능 날짜다. 화면의 편의이고
+            # 검증은 서비스가 한다.
+            "min_contact_date": timezone.localdate() + timedelta(days=1),
             "list_url": _list_url_from(request),
         }
         return render(request, "backoffice/application_detail.html", context)

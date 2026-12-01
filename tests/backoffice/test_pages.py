@@ -658,3 +658,16 @@ def test_list_page_rows_can_be_opened_by_clicking_anywhere(staff_client):
     assert re.search(
         rf'<a href="/manage/applications/{application.pk}/\?next=[^"]*" data-row-target>', row
     )
+
+
+def test_detail_page_date_input_only_offers_dates_in_range(staff_client):
+    # 오늘은 2026-03-10이다. 달력에서 내일부터 모집 마감 7일 전까지만 고를 수 있다.
+    # 화면의 편의이고, 범위 밖의 값은 서비스가 거절한다.
+    course = make_course(application_deadline=date(2026, 6, 15))
+    application = make_application(course=course, contact_date=date(2026, 3, 20))
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
+    assert 'min="2026-03-11"' in field
+    assert 'max="2026-06-08"' in field
