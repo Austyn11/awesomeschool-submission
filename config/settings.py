@@ -167,8 +167,12 @@ SPECTACULAR_SETTINGS = {
 }
 
 # 메일. 로컬은 Mailpit, 운영은 SES다. 메일 서버 호출에는 타임아웃을 건다.
+# 계정을 주지 않으면 로그인 없이 보낸다(Mailpit). 실제 메일 서버는 계정과 암호화를 요구한다.
 EMAIL_HOST = env_str("EMAIL_HOST", "localhost")
 EMAIL_PORT = env_int("EMAIL_PORT", 1025)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS")
+EMAIL_HOST_USER = env_str("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env_str("EMAIL_HOST_PASSWORD")
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "no-reply@example.com")
 

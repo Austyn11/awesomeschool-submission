@@ -67,3 +67,25 @@ def test_proxy_count_reaches_the_containers():
     # .env에 적은 값이 컨테이너까지 가야 한다.
     shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
     assert "NUM_PROXIES: ${NUM_PROXIES:-1}" in shared
+
+
+def test_mail_server_can_be_changed_and_defaults_to_mailpit():
+    # 값을 주지 않으면 가짜 메일함으로 간다. 워커가 메일을 보내므로 모든 컨테이너가 같이 받는다.
+    shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
+    for line in (
+        "EMAIL_HOST: ${EMAIL_HOST:-mailpit}",
+        'EMAIL_PORT: "${EMAIL_PORT:-1025}"',
+        "EMAIL_USE_TLS: ${EMAIL_USE_TLS:-0}",
+        "EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}",
+        "EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}",
+    ):
+        assert line in shared, line
+
+
+def test_copied_example_env_still_sends_to_mailpit():
+    # README는 포트가 겹칠 때 .env.example을 .env로 복사하라고 한다. 그대로 복사해도
+    # 메일 서버가 컨테이너 밖(localhost)을 가리키지 않게 주소와 포트를 비워 둔다.
+    example = (settings.BASE_DIR / ".env.example").read_text()
+    assert "\nEMAIL_HOST=\n" in example
+    assert "\nEMAIL_PORT=\n" in example
+    assert "\nEMAIL_HOST_PASSWORD=\n" in example
