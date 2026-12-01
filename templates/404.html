@@ -6,6 +6,11 @@
 <main class="not-found">
   <h1 class="not-found__title">페이지를 찾을 수 없습니다</h1>
   <p class="muted">주소가 바뀌었거나 더 이상 제공하지 않는 페이지입니다.</p>
+  {# 관리자 화면에서 만난 404는 신청 목록으로 돌아가게 한다(지운 신청의 주소 등). #}
+  {% if request.path|slice:":8" == "/manage/" %}
+  <p><a class="button button--primary" href="/manage/">신청 목록으로</a></p>
+  {% else %}
   <p><a class="button button--primary" href="/">교육 목록으로</a></p>
+  {% endif %}
 </main>
 {% endblock %}

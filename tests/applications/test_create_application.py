@@ -95,22 +95,21 @@ def test_app02_today_is_korean_date(frozen_today):
     assert apply(course, contact_date=date(2026, 3, 12)).pk
 
 
-def test_app03_missing_or_unpublished_course_is_rejected():
-    hidden = make_course(is_published=False)
+def test_app03_missing_course_is_rejected():
+    course = make_course()
     message = {"course": ["신청할 수 없는 교육입니다."]}
 
-    assert errors_of(hidden) == message
-    assert errors_of(hidden, course_slug="no-such-course") == message
+    assert errors_of(course, course_slug="no-such-course") == message
     assert Application.objects.count() == 0
 
 
 def test_app03_closed_course_is_rejected_as_non_field_error():
-    closed = make_course(application_deadline=date(2026, 3, 9))
+    closed = make_course(application_deadline=date(2026, 3, 17))
     assert errors_of(closed) == {"non_field_errors": ["모집이 마감된 교육입니다."]}
 
 
 def test_app03_course_is_open_on_deadline_day():
-    assert apply(make_course(application_deadline=date(2026, 3, 10))).pk
+    assert apply(make_course(application_deadline=date(2026, 3, 18))).pk
 
 
 def test_missing_consent_is_rejected():
@@ -167,14 +166,23 @@ def test_mail03_sync_twice_gives_same_result():
     assert list(ContactNotice.objects.values()) == before
 
 
-def test_app09_contact_date_limit_counts_from_today():
-    # 오늘은 2026-03-10이다.
-    course = make_course()
+def test_app09_contact_date_is_at_most_a_week_before_deadline():
+    # 오늘은 2026-03-10이다. 모집 마감이 6월 15일이면 마지막 날짜는 6월 8일이다.
+    course = make_course(application_deadline=date(2026, 6, 15))
 
     apply(course, contact_date=date(2026, 6, 8))
 
     errors = errors_of(course, email="late@example.com", contact_date=date(2026, 6, 9))
-    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+    assert errors == {
+        "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+    }
+
+
+def test_app09_contact_date_has_no_limit_counted_from_received_date():
+    # 접수일부터 세는 한도는 없다. 마감이 멀면 먼 날짜도 고를 수 있다.
+    course = make_course(application_deadline=date(2027, 3, 10))
+
+    assert apply(course, contact_date=date(2027, 3, 3)).pk
 
 
 DUPLICATE = {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}
@@ -196,15 +204,14 @@ def test_app01_application_due_today_still_blocks_reapplying():
     assert errors_of(course) == DUPLICATE
 
 
-def test_app01_reapplying_is_accepted_after_the_application_is_closed():
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이다.
+def test_app01_reapplying_is_refused_while_an_overdue_application_is_not_completed():
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 모집 마감일 전이라 미처리가 아니고 진행 중이다.
+    # 담당자가 모집 마감일까지 그 신청을 처리한다. 같은 이메일로 하나 더 받지 않는다.
     course = make_course()
     make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 9))
 
-    again = apply(course)
-
-    assert Application.objects.filter(course=course, email="kim@example.com").count() == 2
-    assert ContactNotice.objects.filter(application=again, kind="auto").count() == 1
+    assert errors_of(course) == DUPLICATE
+    assert Application.objects.filter(course=course, email="kim@example.com").count() == 1
 
 
 def test_app01_reapplying_is_accepted_after_the_application_is_completed():

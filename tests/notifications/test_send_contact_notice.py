@@ -434,3 +434,19 @@ def test_unexpected_error_is_not_raised_and_notice_stays_pending(monkeypatch, ca
     assert stored(notice)["status"] == "pending"
     assert "RuntimeError" in caplog.text
     assert "secret@example.com" not in caplog.text
+
+
+def test_mail_tells_received_date_and_application_deadline():
+    # 오늘은 2026-03-10이다. 접수한 날과 그 교육의 모집 마감일을 함께 알린다.
+    course = make_course(title="파이썬 입문", application_deadline=date(2026, 6, 15))
+    notice = auto_notice(course=course, contact_date=date(2026, 3, 10))
+
+    send_contact_notice(notice.pk)
+
+    message = mail.outbox[0]
+    for text in (message.body, message.alternatives[0][0]):
+        assert "신청하신 교육에 대해 안내해 드립니다." in text
+        assert "2026년 3월 10일" in text
+        assert "2026년 6월 15일" in text
+    assert "접수일: 2026년 3월 10일" in message.body
+    assert "모집 마감일: 2026년 6월 15일" in message.body

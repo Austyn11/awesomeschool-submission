@@ -29,8 +29,6 @@ def test_time_zone_is_seoul():
 def test_business_settings_have_documented_values():
     assert settings.CONTACT_NOTICE_SEND_HOUR == 8
     assert settings.CONTACT_NOTICE_MAX_ATTEMPTS == 3
-    assert settings.MANUAL_NOTICE_DAILY_LIMIT == 3
-    assert settings.MANUAL_NOTICE_BULK_LIMIT == 100
     assert settings.SHEETS_EXPORT_MAX_ROWS == 2000
     assert settings.EXPORT_STALE_MINUTES == 2
     assert settings.APPLICATION_THROTTLE_RATE == "100/hour"
@@ -116,3 +114,46 @@ def test_settings_load_with_secret_key():
     result = _load_settings(DJANGO_SECRET_KEY="any-value-for-this-test")
 
     assert result.returncode == 0, result.stderr
+
+
+def _mail_settings(**env):
+    """새 프로세스에서 읽은 메일 설정. 비밀번호는 값이 아니라 길이만 낸다."""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    # make가 .env의 값을 넘긴다. 이 테스트가 보려는 값만 남긴다.
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("EMAIL_")}
+    code = (
+        "import django, json; django.setup(); from django.conf import settings as s; "
+        "print(json.dumps([s.EMAIL_HOST, s.EMAIL_PORT, s.EMAIL_USE_TLS, s.EMAIL_HOST_USER, "
+        "len(s.EMAIL_HOST_PASSWORD)]))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=settings.BASE_DIR,
+        env={**clean, "DJANGO_SETTINGS_MODULE": "config.settings", **env},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def test_mail_goes_to_local_mailbox_without_login_by_default():
+    # 계정을 주지 않으면 로그인도 암호화도 없이 로컬의 가짜 메일함으로 보낸다.
+    assert _mail_settings() == ["localhost", 1025, False, "", 0]
+
+
+def test_mail_server_account_comes_from_environment():
+    # 실제 메일 서버로 보내려면 계정과 암호화를 환경변수로 준다(docs/spec.md 8절).
+    values = _mail_settings(
+        EMAIL_HOST="smtp.example.com",
+        EMAIL_PORT="587",
+        EMAIL_USE_TLS="1",
+        EMAIL_HOST_USER="sender@example.com",
+        EMAIL_HOST_PASSWORD="sixteen-letters!",
+    )
+
+    assert values == ["smtp.example.com", 587, True, "sender@example.com", 16]

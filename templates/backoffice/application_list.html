@@ -4,7 +4,8 @@
 {% block page %}
 <h1>신청 목록</h1>
 
-{# 검색, 필터, 정렬은 쿼리 문자열로 처리하는 일반 페이지 이동이다. #}
+{# 검색과 필터는 쿼리 문자열로 처리하는 일반 페이지 이동이다. 정렬은 표의 머리글에서 하고, #}
+{# application-list.js가 목록 조각만 다시 받아 바꾼다. 스크립트가 없으면 링크로 이동한다. #}
 <form method="get" action="{% url 'backoffice:application-list' %}" class="bo-panel bo-filters">
   <div>
     <label for="filter-q">검색</label>
@@ -42,7 +43,7 @@
     {% for message in errors.contact_date_to %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
   <div>
-    <label for="filter-mail">안내</label>
+    <label for="filter-mail">안내 메일</label>
     <select id="filter-mail" name="mail">
       <option value="">전체</option>
       {% for value, label in mail_choices %}
@@ -51,29 +52,25 @@
     </select>
     {% for message in errors.mail %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
-  <div>
-    <label for="filter-ordering">정렬</label>
-    <select id="filter-ordering" name="ordering">
-      {% for value, label in ordering_choices %}
-      <option value="{{ value }}" {% if value == ordering %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    {% for message in errors.ordering %}<p class="field-error">{{ message }}</p>{% endfor %}
-  </div>
+  {# 정렬은 표의 머리글에서 한다. "조회"를 눌러도 지금의 정렬이 유지되게 값을 함께 보낸다. #}
+  <input type="hidden" name="ordering" value="{{ filters.ordering }}" data-ordering-field>
+  {# 주소를 손으로 고쳐 정렬의 값이 틀린 경우다. 입력란이 없으니 여기에 알린다. #}
+  {% for message in errors.ordering %}<p class="field-error">{{ message }}</p>{% endfor %}
   <div class="bo-filters__actions">
     <button type="submit" class="button button--primary">조회</button>
     <a class="button" href="{% url 'backoffice:application-list' %}">초기화</a>
   </div>
 </form>
 
-{# 내보내기 영역. 내보내기 갈래의 조각이고, 자기 스크립트와 스타일을 스스로 싣는다. #}
-{% include "exports/_panel.html" %}
-
 <p id="list-message" class="bo-message" role="status" aria-live="polite" hidden></p>
 
 {# 목록 영역. 데이터를 바꾼 뒤에는 서버가 그린 조각을 다시 받아 이 안을 교체한다. #}
-<section id="application-list" aria-label="신청 목록" data-bulk-url="{% url 'api-manage-application-bulk-notice' %}">
+<section id="application-list" aria-label="신청 목록">
   {% include "backoffice/_application_list.html" %}
 </section>
+
+{# 내보내기 영역. 목록 아래에 둔다. 담당자가 먼저 보는 것은 목록이다. #}
+{# 내보내기 갈래의 조각이고, 자기 스크립트와 스타일을 스스로 싣는다. #}
+{% include "exports/_panel.html" %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'backoffice/application-list.js' %}"></script>{% endblock %}

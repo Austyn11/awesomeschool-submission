@@ -11,7 +11,7 @@ from applications.selectors import (
 )
 from applications.services import delete_application
 from common.errors import ValidationFailed
-from tests.factories import kst, make_application, make_course
+from tests.factories import kst, make_application, make_closed_course, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -80,12 +80,27 @@ def test_list_ordering_breaks_ties_by_id():
     # 접수 시각이 모두 같다(시각을 고정했다). 번호가 순서를 정한다.
     assert ids({"ordering": "created_at"}) == [*same_day, earlier]
     assert ids({"ordering": "-created_at"}) == [earlier, *reversed(same_day)]
-    assert ORDERING_CHOICES == ("-created_at", "created_at", "contact_date", "-contact_date")
+    # 첫 값이 기본이다. 여덟 기준마다 오름차순과 내림차순이 있다.
+    assert ORDERING_CHOICES[0] == "-created_at"
+    assert set(ORDERING_CHOICES) == {
+        f"{sign}{field}"
+        for field in (
+            "id",
+            "course",
+            "name",
+            "email",
+            "contact_date",
+            "status",
+            "mail",
+            "created_at",
+        )
+        for sign in ("", "-")
+    }
 
 
 def test_list_rejects_unknown_ordering_mail_and_status():
-    assert errors_of({"ordering": "name"}) == {"ordering": ["지원하지 않는 정렬입니다."]}
-    assert errors_of({"mail": "sent"}) == {"mail": ["지원하지 않는 안내 조건입니다."]}
+    assert errors_of({"ordering": "address"}) == {"ordering": ["지원하지 않는 정렬입니다."]}
+    assert errors_of({"mail": "due_today"}) == {"mail": ["지원하지 않는 안내 조건입니다."]}
     assert errors_of({"status": "canceled"}) == {"status": ["지원하지 않는 상태입니다."]}
     assert set(errors_of({"ordering": "x", "mail": "y", "status": "z"})) == {
         "ordering",
@@ -204,15 +219,19 @@ def test_contact_notices_are_newest_first_with_requester(staff, django_assert_nu
 
 
 def test_app10_status_filter_uses_the_shown_state():
-    # 오늘은 2026-03-10이다. 완료되지 않은 채 날짜가 지난 신청은 종료로 보인다.
+    # 오늘은 2026-03-10이다. 완료되지 않은 채 모집 마감일이 지난 신청은 미처리로 보인다.
     received = make_application(contact_date=date(2026, 3, 10))
     reviewing = make_application(contact_date=date(2026, 3, 11), status="reviewing")
     completed = make_application(contact_date=date(2026, 3, 11), status="completed")
-    completed_past = make_application(contact_date=date(2026, 3, 9), status="completed")
-    closed_received = make_application(contact_date=date(2026, 3, 9))
-    closed_reviewing = make_application(contact_date=date(2026, 3, 1), status="reviewing")
+    completed_past = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 9), status="completed"
+    )
+    closed_received = make_application(course=make_closed_course(), contact_date=date(2026, 3, 9))
+    closed_reviewing = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="reviewing"
+    )
 
-    # 종료된 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
+    # 미처리 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
     assert ids({"status": "received"}) == [received.pk]
     assert ids({"status": "reviewing"}) == [reviewing.pk]
     assert set(ids({"status": "completed"})) == {completed.pk, completed_past.pk}
@@ -221,21 +240,87 @@ def test_app10_status_filter_uses_the_shown_state():
 
 
 def test_app10_rows_carry_closed_flag_and_shown_status(frozen_today):
-    active = make_application(contact_date=date(2026, 3, 10), status="reviewing")
-    closed = make_application(contact_date=date(2026, 3, 9), status="reviewing")
-    done = make_application(contact_date=date(2026, 3, 9), status="completed")
+    # 오늘은 2026-03-10이다. 미처리의 기준은 연락 가능 날짜가 아니라 교육의 모집 마감일이다.
+    closing = make_course(application_deadline=date(2026, 3, 10))
+    overdue = make_application(contact_date=date(2026, 3, 9), status="reviewing")
+    last_day = make_application(course=closing, contact_date=date(2026, 3, 3), status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="reviewing"
+    )
+    done = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="completed"
+    )
 
     rows = {application.pk: application for application in list_applications()}
 
-    assert [rows[pk].is_closed for pk in (active.pk, closed.pk, done.pk)] == [False, True, False]
-    assert [status_label(rows[pk]) for pk in (active.pk, closed.pk, done.pk)] == [
-        "확인중",
-        "종료",
-        "완료",
-    ]
+    shown = [(rows[pk].is_closed, status_label(rows[pk])) for pk in (overdue.pk, last_day.pk)]
+    # 연락 가능 날짜가 지났어도, 모집 마감일 당일에도 미처리가 아니다.
+    assert shown == [(False, "확인중"), (False, "확인중")]
+    assert (rows[closed.pk].is_closed, status_label(rows[closed.pk])) == (True, "미처리")
+    assert (rows[done.pk].is_closed, status_label(rows[done.pk])) == (False, "완료")
+    assert rows[done.pk].is_deadline_passed is True
     assert get_application(closed.pk).is_closed is True
 
-    # 날짜 당일의 신청은 한국 시간 자정이 지나면 종료로 보인다.
+    # 모집 마감일 당일의 신청은 한국 시간 자정이 지나면 미처리로 보인다.
     frozen_today.move_to(kst(2026, 3, 11, 0, 1))
-    assert get_application(active.pk).is_closed is True
-    assert set(ids({"status": "closed"})) == {closed.pk, active.pk}
+    assert get_application(last_day.pk).is_closed is True
+    assert get_application(overdue.pk).is_closed is False
+    assert set(ids({"status": "closed"})) == {closed.pk, last_day.pk}
+
+
+def names(filters):
+    return [application.name for application in list_applications(filters)]
+
+
+def test_list_orders_by_number_name_email_and_course():
+    # 한글은 가나다순, 영문은 대소문자를 가리지 않는 순서다.
+    ai = make_course(slug="b-course", title="인공지능과 윤리")
+    data = make_course(slug="a-course", title="데이터로 생각하기")
+    make_application(course=ai, name="홍길동", email="c@example.com")
+    make_application(course=data, name="강하늘", email="a@example.com")
+    make_application(course=ai, name="alice", email="d@example.com")
+    make_application(course=data, name="Bob", email="b@example.com")
+
+    assert names({"ordering": "id"}) == ["홍길동", "강하늘", "alice", "Bob"]
+    assert names({"ordering": "-id"}) == ["Bob", "alice", "강하늘", "홍길동"]
+    assert names({"ordering": "name"}) == ["강하늘", "홍길동", "alice", "Bob"]
+    assert names({"ordering": "-name"}) == ["Bob", "alice", "홍길동", "강하늘"]
+    assert names({"ordering": "email"}) == ["강하늘", "Bob", "홍길동", "alice"]
+    assert names({"ordering": "-email"}) == ["alice", "홍길동", "Bob", "강하늘"]
+    # 교육의 제목 순서다. 같은 교육 안에서는 번호 순서다.
+    assert names({"ordering": "course"}) == ["강하늘", "Bob", "홍길동", "alice"]
+    assert names({"ordering": "-course"}) == ["alice", "홍길동", "Bob", "강하늘"]
+
+
+def test_list_orders_by_shown_status_with_closed_last():
+    # 오늘은 2026-03-10이다. 화면에 보이는 상태의 순서다: 접수, 확인중, 완료, 미처리.
+    yesterday, tomorrow = date(2026, 3, 9), date(2026, 3, 11)
+    make_application(
+        course=make_closed_course(), name="완료", status="completed", contact_date=yesterday
+    )
+    make_application(
+        course=make_closed_course(), name="미처리", status="reviewing", contact_date=yesterday
+    )
+    make_application(name="확인중", status="reviewing", contact_date=tomorrow)
+    make_application(name="접수", status="received", contact_date=tomorrow)
+
+    assert names({"ordering": "status"}) == ["접수", "확인중", "완료", "미처리"]
+    assert names({"ordering": "-status"}) == ["미처리", "완료", "확인중", "접수"]
+
+
+def test_list_orders_by_notice_state():
+    # 안내 메일의 순서다: 예정, 발송 완료, 실패, 미발송.
+    from tests.factories import make_notice
+
+    today, tomorrow = date(2026, 3, 10), date(2026, 3, 11)
+    missed = make_application(name="미발송", contact_date=today)
+    failed = make_application(name="실패", contact_date=today)
+    make_notice(failed, status="failed", error_kind="TimeoutError")
+    sent = make_application(name="발송 완료", contact_date=today)
+    make_notice(sent, status="sent")
+    scheduled = make_application(name="예정", contact_date=tomorrow)
+    make_notice(scheduled)
+    assert missed.pk
+
+    assert names({"ordering": "mail"}) == ["예정", "발송 완료", "실패", "미발송"]
+    assert names({"ordering": "-mail"}) == ["미발송", "실패", "발송 완료", "예정"]

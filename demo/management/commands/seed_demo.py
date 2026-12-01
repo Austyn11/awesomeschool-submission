@@ -38,11 +38,11 @@ IMAGES = Path(__file__).resolve().parents[2] / "images"
 DEMO_PASSWORD = "demo-password-2026"
 STAFF = [
     ("kim.manager@example.com", "김담당"),
-    ("lee.manager@example.com", "이담당"),
 ]
 STAFF_EMAILS = [email for email, _ in STAFF]
 
-# deadline은 실행한 날로부터의 일수다. None이면 마감이 없다.
+# deadline은 실행한 날로부터 모집 마감일까지의 일수다. 한 달에서 넉 달 사이로 둔다.
+# 음수는 이미 마감된 교육이다. 연락 가능 날짜는 마감 7일 전까지라, 신청은 그보다 먼저 닫힌다.
 COURSES = [
     {
         "slug": "ai-literacy-basics",
@@ -53,8 +53,7 @@ COURSES = [
             "마주치는 인공지능 서비스가 어떤 원리로 답을 내는지 살펴봅니다. 매주 짧은 실습으로 "
             "질문을 다듬는 법과 답을 검증하는 법을 연습합니다."
         ),
-        "is_published": True,
-        "deadline": 30,
+        "deadline": 60,
         "curriculum": [
             (
                 "인공지능은 어떻게 배우는가",
@@ -77,8 +76,7 @@ COURSES = [
             "조사처럼 자주 하는 일을 예제로 다룹니다. 회사의 정보를 다룰 때 지켜야 할 것과 "
             "결과물을 검토하는 기준도 함께 정리합니다."
         ),
-        "is_published": True,
-        "deadline": None,
+        "deadline": 120,
         "curriculum": [
             ("업무에 맞는 도구 고르기", "글, 표, 이미지마다 맞는 도구와 한계를 비교합니다."),
             ("초안을 함께 쓰기", "보고서와 메일의 초안을 만들고 고쳐 쓰는 흐름을 연습합니다."),
@@ -96,7 +94,6 @@ COURSES = [
             "메일을 알아보는 법, 비밀번호와 2단계 인증의 설정, 서비스에 남긴 개인정보를 "
             "확인하고 지우는 방법을 실습합니다."
         ),
-        "is_published": True,
         "deadline": -1,
         "curriculum": [
             ("속이는 메시지 알아보기", "피싱 문자와 메일의 공통된 특징을 실제 형태로 살펴봅니다."),
@@ -108,15 +105,74 @@ COURSES = [
         ],
     },
     {
+        "slug": "prompt-writing",
+        "title": "질문을 잘하는 법",
+        "summary": "생성형 AI에게 원하는 답을 얻는 질문을 쓰고 고치는 연습을 합니다.",
+        "description": (
+            "같은 도구를 써도 질문에 따라 답이 달라집니다. 목적, 맥락, 형식을 담아 질문을 쓰는 "
+            "법과, 받은 답을 보고 질문을 고쳐 가는 법을 실습으로 익힙니다."
+        ),
+        "deadline": 30,
+        "curriculum": [
+            ("좋은 질문의 세 가지", "목적, 맥락, 원하는 형식을 한 번에 담는 법을 살펴봅니다."),
+            ("답을 보고 다시 묻기", "첫 답이 아쉬울 때 무엇을 고쳐 물을지 연습합니다."),
+            ("내 일에 맞는 질문 모음", "자주 하는 일을 질문의 틀로 정리해 둡니다."),
+        ],
+    },
+    {
+        "slug": "ai-ethics",
+        "title": "인공지능과 윤리",
+        "summary": "편향, 저작권, 책임의 문제를 사례로 살펴보고 함께 토론합니다.",
+        "description": (
+            "인공지능이 내놓은 답을 누가 책임지는지, 학습에 쓰인 자료의 권리는 누구에게 있는지를 "
+            "사례 중심으로 다룹니다. 정답을 주기보다 판단의 기준을 세우는 과정입니다."
+        ),
+        "deadline": 90,
+        "curriculum": [
+            ("편향은 어디서 오는가", "학습한 자료가 답에 남기는 흔적을 예제로 봅니다."),
+            ("만든 것의 주인", "생성한 글과 그림의 저작권을 둘러싼 논의를 정리합니다."),
+            ("책임의 자리", "잘못된 답으로 생긴 일의 책임을 사례로 토론합니다."),
+        ],
+    },
+    {
+        "slug": "media-literacy",
+        "title": "가짜 정보 가려내기",
+        "summary": "출처를 확인하고 조작된 글과 이미지를 알아보는 방법을 익힙니다.",
+        "description": (
+            "온라인에서 만나는 정보의 출처를 확인하는 절차를 배웁니다. 조작된 이미지와 영상의 "
+            "특징, 믿을 만한 자료를 찾는 법을 직접 해 보며 익힙니다."
+        ),
+        "deadline": 45,
+        "curriculum": [
+            ("출처를 거슬러 올라가기", "처음 올린 곳과 날짜를 찾는 절차를 따라 해 봅니다."),
+            ("조작된 이미지의 흔적", "합성하거나 생성한 이미지에서 자주 보이는 특징을 살펴봅니다."),
+            ("확인하고 공유하기", "공유하기 전에 거칠 확인의 목록을 만듭니다."),
+        ],
+    },
+    {
+        "slug": "coding-first-steps",
+        "title": "코딩 첫걸음",
+        "summary": "프로그래밍을 처음 해 보는 분이 작은 프로그램을 끝까지 만들어 봅니다.",
+        "description": (
+            "설치 없이 브라우저에서 시작합니다. 변수, 조건, 반복을 익히고 마지막 주에는 각자 "
+            "고른 작은 프로그램을 완성합니다. 인공지능 도구에게 도움을 받는 법도 함께 다룹니다."
+        ),
+        "deadline": 75,
+        "curriculum": [
+            ("순서대로 시키기", "컴퓨터에게 일을 시키는 가장 작은 단위를 써 봅니다."),
+            ("조건과 반복", "상황에 따라 다르게, 여러 번 하게 만드는 법을 익힙니다."),
+            ("작은 프로그램 완성하기", "각자 고른 주제로 끝까지 만들어 봅니다."),
+        ],
+    },
+    {
         "slug": "data-thinking",
         "title": "데이터로 생각하기",
-        "summary": "표와 그래프를 읽고 숫자로 판단하는 연습을 합니다. 개설을 준비하고 있습니다.",
+        "summary": "표와 그래프를 읽고 숫자로 판단하는 연습을 합니다.",
         "description": (
             "뉴스와 보고서의 숫자를 비판적으로 읽는 과정입니다. 평균과 비율의 함정, 그래프가 "
-            "주는 인상, 표본의 크기를 예제로 다룹니다. 아직 공개하지 않은 과정입니다."
+            "주는 인상, 표본의 크기를 예제로 다룹니다."
         ),
-        "is_published": False,
-        "deadline": None,
+        "deadline": 100,
         "curriculum": [
             ("숫자를 의심하는 법", "평균과 비율이 감추는 것을 예제로 살펴봅니다."),
             ("그래프 읽기", "축과 눈금이 인상을 어떻게 바꾸는지 비교합니다."),
@@ -130,7 +186,7 @@ AI, WORK, SAFETY = "ai-literacy-basics", "generative-ai-at-work", "digital-safet
 # 샘플 신청. 날짜는 모두 실행한 날로부터의 일수다.
 # (이메일, 이름, 주소, 교육, 연락 가능 날짜, 상태, 안내 기록들, 며칠 전에 접수했는지)
 # 안내 기록은 (구분, 상태, 기준 날짜, 오류 종류)다.
-# 주석은 목록의 "안내" 칸에 보일 값이다. 여섯 값이 모두 있다.
+# 주석은 목록의 "안내 메일" 칸에 보일 값이다. 네 값이 모두 있다.
 SAMPLES = [
     # 예정
     (
@@ -203,7 +259,7 @@ SAMPLES = [
         [("auto", "pending", 1, "")],
         0,
     ),
-    # 오늘 발송 예정. 정기 작업이 08시 이후에 실제로 보낸다.
+    # 예정(오늘). 정기 작업이 08시 이후에 실제로 보낸다.
     (
         "sample08@example.com",
         "박나래",
@@ -240,9 +296,9 @@ SAMPLES = [
         "손민재",
         "대구시 수성구 샘플로 11",
         SAFETY,
-        -6,
+        -9,
         "completed",
-        [("auto", "sent", -6, "")],
+        [("auto", "sent", -9, "")],
         12,
     ),
     (
@@ -272,20 +328,20 @@ SAMPLES = [
         "오수아",
         "강원도 춘천시 샘플로 14",
         SAFETY,
-        -2,
+        -8,
         "reviewing",
-        [("auto", "failed", -2, "SMTPServerDisconnected")],
+        [("auto", "failed", -8, "SMTPServerDisconnected")],
         9,
     ),
-    # 빈칸: 완료된 신청
+    # 미발송: 수동 발송 없이 완료로 바꾼 신청
     (
         "sample15@example.com",
         "유건우",
         "충청북도 청주시 샘플로 15",
         SAFETY,
-        -5,
+        -9,
         "completed",
-        [("auto", "canceled", -5, "")],
+        [("auto", "canceled", -9, "")],
         11,
     ),
     (
@@ -298,7 +354,7 @@ SAMPLES = [
         [("auto", "canceled", 4, "")],
         7,
     ),
-    # 미발송: 대기 기록이 날짜를 넘김
+    # 실패: 대기 기록이 날짜를 넘김(그날 발송 작업이 돌지 않음)
     (
         "sample17@example.com",
         "이로운",
@@ -326,12 +382,12 @@ SAMPLES = [
         "장하준",
         "서울시 노원구 샘플로 19",
         SAFETY,
-        -4,
+        -8,
         "reviewing",
-        [("auto", "failed", -4, "TimeoutError"), ("manual", "sent", -4, "")],
+        [("auto", "failed", -8, "TimeoutError"), ("manual", "sent", -8, "")],
         10,
     ),
-    # 오늘 발송 예정: 담당자가 방금 직접 보내기를 누름
+    # 예정: 담당자가 방금 직접 발송을 누름
     (
         "sample20@example.com",
         "정아린",
@@ -342,16 +398,16 @@ SAMPLES = [
         [("auto", "canceled", -1, ""), ("manual", "pending", -1, "")],
         6,
     ),
-    # 다시 신청: 위의 sample17(종료된 신청)과 같은 사람이 같은 교육에 다시 신청했다.
-    # 진행 중인 신청은 교육과 이메일마다 하나이고, 끝난 신청 뒤에는 다시 신청할 수 있다.
+    # 다시 신청: 위의 sample16(완료된 신청)과 같은 사람이 같은 교육에 다시 신청했다.
+    # 진행 중인 신청은 교육과 이메일마다 하나이고, 완료된 뒤에는 다시 신청할 수 있다.
     (
-        "sample17@example.com",
-        "이로운",
-        "경상남도 창원시 샘플로 17",
-        AI,
-        6,
+        "sample16@example.com",
+        "윤채원",
+        "전라북도 전주시 샘플로 16",
+        WORK,
+        9,
         "received",
-        [("auto", "pending", 6, "")],
+        [("auto", "pending", 9, "")],
         0,
     ),
 ]
@@ -426,8 +482,7 @@ class Command(BaseCommand):
             title=spec["title"],
             summary=spec["summary"],
             description=spec["description"],
-            is_published=spec["is_published"],
-            application_deadline=None if deadline is None else today + timedelta(days=deadline),
+            application_deadline=today + timedelta(days=deadline),
         )
         with (IMAGES / f"{spec['slug']}.png").open("rb") as image:
             course.image.save(f"{spec['slug']}.png", File(image), save=False)

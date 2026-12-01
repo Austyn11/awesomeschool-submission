@@ -8,9 +8,8 @@
 """
 
 import logging
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from collections.abc import Mapping
+from datetime import date
 from typing import Any
 
 from django.conf import settings
@@ -21,7 +20,6 @@ from common.errors import NON_FIELD, Conflict, ValidationFailed
 from courses.models import Course
 
 from .models import Application, ApplicationStatusLog, ContactNotice
-from .selectors import MAIL_FILTERS, notice_state
 
 logger = logging.getLogger(__name__)
 
@@ -35,29 +33,29 @@ MSG_COURSE_UNAVAILABLE = "신청할 수 없는 교육입니다."
 MSG_COURSE_CLOSED = "모집이 마감된 교육입니다."
 MSG_CONSENT_REQUIRED = "개인정보 수집·이용에 동의해 주세요."
 MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해 주세요."
-MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 접수일부터 {days}일 이내로 선택해 주세요."
+MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 모집 마감 {days}일 전인 {last}까지 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
-MSG_CLOSED = "종료된 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
-CODE_DATE_PASSED = "contact_date_passed"
-MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다."
+MSG_CLOSED = "미처리 신청은 고칠 수 없습니다. 모집 마감일이 지났습니다."
+CODE_DEADLINE_PASSED = "deadline_passed"
+MSG_DEADLINE_PASSED = "모집 마감일이 지난 신청은 날짜와 상태를 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
-MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
-MSG_BULK_LIMIT = "한 번에 {limit}건까지 요청할 수 있습니다."
 
 
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def _contact_date_error(contact_date: date, *, today: date, received_on: date) -> str | None:
-    """연락 가능 날짜의 범위. 내일부터, 접수일에서 정해진 날수까지다(docs/spec.md 5절)."""
+def _contact_date_error(contact_date: date, *, today: date, course: Course) -> str | None:
+    """연락 가능 날짜의 범위. 내일부터, 교육의 모집 마감 며칠 전까지다(docs/spec.md 5절)."""
     if contact_date <= today:
         return MSG_CONTACT_DATE_TOO_EARLY
-    days = settings.CONTACT_DATE_MAX_DAYS
-    if contact_date > received_on + timedelta(days=days):
-        return MSG_CONTACT_DATE_TOO_LATE.format(days=days)
+    last = course.last_contact_date()
+    if contact_date > last:
+        return MSG_CONTACT_DATE_TOO_LATE.format(
+            days=settings.CONTACT_DATE_DEADLINE_GAP_DAYS, last=f"{last.month}월 {last.day}일"
+        )
     return None
 
 
@@ -74,7 +72,10 @@ def _others(course_id: int, email: str, exclude_id: int | None = None):
 
 
 def _has_active(course_id: int, email: str, today: date, exclude_id: int | None = None) -> bool:
-    """같은 교육에 같은 이메일로 진행 중인(완료도 종료도 아닌) 다른 신청이 있는가.
+    """같은 교육에 같은 이메일로 진행 중인(완료도 미처리도 아닌) 다른 신청이 있는가.
+
+    모집 중인 교육에서는 완료되지 않은 신청이 모두 진행 중이다. 미처리는 모집 마감일이
+    지나야 되고, 그때는 교육이 이미 닫혀 있다.
 
     Application.is_active_on과 같은 식이다. 같은 순간에 들어온 두 요청은 서로를 보지 못한다.
     내용이 같은 두 요청은 DB의 제약이 하나를 거절하고, 날짜만 다른 두 요청은 둘 다 접수된다
@@ -83,7 +84,7 @@ def _has_active(course_id: int, email: str, today: date, exclude_id: int | None 
     return (
         _others(course_id, email, exclude_id)
         .exclude(status=Application.Status.COMPLETED)
-        .filter(contact_date__gte=today)
+        .filter(course__application_deadline__gte=today)
         .exists()
     )
 
@@ -105,7 +106,7 @@ def create_application(
     today = timezone.localdate()
 
     with transaction.atomic():
-        course = Course.objects.published().filter(slug=course_slug).first()
+        course = Course.objects.filter(slug=course_slug).first()
         if course is None:
             raise ValidationFailed({"course": [MSG_COURSE_UNAVAILABLE]})
         if not course.is_open_on(today):
@@ -114,7 +115,7 @@ def create_application(
         errors: dict[str, list[str]] = {}
         if not consented:
             errors["consented"] = [MSG_CONSENT_REQUIRED]
-        date_error = _contact_date_error(contact_date, today=today, received_on=today)
+        date_error = _contact_date_error(contact_date, today=today, course=course)
         if date_error:
             errors["contact_date"] = [date_error]
         if _has_active(course.pk, email, today):
@@ -159,9 +160,10 @@ def update_application(
 
     바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
 
-    종료된 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
-    날짜가 지나도 이름, 이메일, 주소를 고칠 수 있지만 날짜와 상태는 고칠 수 없다. 삭제와
-    수동 안내는 이 규칙과 무관하다.
+    잠그는 기준은 교육의 모집 마감일이다. 그 전에는 연락 가능 날짜가 지났어도 내용, 날짜,
+    상태를 모두 고칠 수 있다. 모집 마감일이 지나면 미처리 신청(완료되지 않은 신청)은 아무것도
+    고칠 수 없고, 완료된 신청은 이름, 이메일, 주소만 고칠 수 있다. 삭제와 수동 안내는 이
+    규칙과 무관하다.
 
     신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
     어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
@@ -184,10 +186,10 @@ def update_application(
 
         if changed and application.is_closed_on(today):
             raise Conflict(CODE_CLOSED, MSG_CLOSED)
-        if application.contact_date < today and ({"contact_date", "status"} & set(changed)):
-            # 날짜가 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만 날짜와
-            # 상태는 고칠 수 없다. 날짜를 옮겨 다시 여는 길을 두지 않는다.
-            raise Conflict(CODE_DATE_PASSED, MSG_DATE_PASSED)
+        if application.is_deadline_passed_on(today) and ({"contact_date", "status"} & set(changed)):
+            # 모집 마감일이 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만
+            # 날짜와 상태는 고칠 수 없다. 완료를 되돌려 다시 여는 길을 두지 않는다.
+            raise Conflict(CODE_DEADLINE_PASSED, MSG_DEADLINE_PASSED)
 
         errors: dict[str, list[str]] = {}
         new_date = application.contact_date
@@ -195,7 +197,7 @@ def update_application(
             date_error = _contact_date_error(
                 changed["contact_date"],
                 today=today,
-                received_on=timezone.localdate(application.created_at),
+                course=application.course,
             )
             if date_error:
                 errors["contact_date"] = [date_error]
@@ -205,7 +207,9 @@ def update_application(
         # 고친 뒤의 모습. 저장하기 전에 결과를 놓고 규칙을 본다. 받을 수 없는 날짜는 위에서
         # 따로 답하고, 여기서는 지금의 날짜로 본다.
         result = Application(
-            status=changed.get("status", application.status), contact_date=new_date
+            course=application.course,
+            status=changed.get("status", application.status),
+            contact_date=new_date,
         )
         new_email = changed.get("email", application.email)
 
@@ -280,11 +284,9 @@ def request_manual_notice(
     부르는 쪽(뷰)이 저장이 끝난 뒤 큐에 넣고, 넣지 못하면 다음 정기 실행이 보낸다. 완료된
     신청에도 보낼 수 있고, 신청의 상태는 바뀌지 않는다.
 
-    거절하는 순서는 보내는 중인 요청, 확인 없는 재발송, 하루 한도다.
+    거절하는 것은 둘이다. 보내는 중인 요청이 있는 경우와, 이미 보냈는데 확인이 없는 경우다.
+    횟수의 한도는 두지 않는다. 담당자가 하는 일이다.
     """
-    today = timezone.localdate()
-    day_start = timezone.make_aware(datetime.combine(today, time.min))
-
     with transaction.atomic():
         # 신청 행을 잠가 같은 신청의 요청이 동시에 둘 들어와도 하나만 만든다.
         application = Application.objects.select_for_update().get(pk=application_id)
@@ -305,11 +307,6 @@ def request_manual_notice(
         if already_sent and not confirm_resend:
             raise Conflict("notice_already_sent", MSG_NOTICE_ALREADY_SENT)
 
-        # 요청한 횟수를 센다. 발송의 결과와 무관하다.
-        limit = settings.MANUAL_NOTICE_DAILY_LIMIT
-        if manual.filter(created_at__gte=day_start).count() >= limit:
-            raise Conflict("notice_limit", MSG_NOTICE_LIMIT.format(limit=limit))
-
         # 수동으로 손댄 날짜는 담당자의 몫이다. 그 날짜의 자동 예약을 취소해 같은 안내가
         # 두 번 가지 않게 한다. 예약을 맞추는 함수도 이 날짜를 다시 예약하지 않는다.
         notices.filter(
@@ -327,52 +324,6 @@ def request_manual_notice(
 
     logger.info("manual notice requested id=%s by=%s", application_id, actor.pk)
     return notice
-
-
-@dataclass(frozen=True)
-class ManualNoticesResult:
-    requested: int
-    skipped: int
-    # 새로 만든 대기 기록의 번호. 부르는 쪽이 저장이 끝난 뒤 큐에 넣는 데 쓴다.
-    # 결과의 비교에는 넣지 않는다. 결과는 건수다.
-    notice_ids: tuple[int, ...] = field(default=(), compare=False)
-
-
-def request_manual_notices(*, application_ids: Sequence[int], actor) -> ManualNoticesResult:
-    """여러 건의 수동 발송을 요청한다(docs/spec.md 8절 "여러 건 수동 발송").
-
-    안내가 "미발송"이거나 "실패"인 신청만 받는다. 그 밖의 신청과 없는 번호는 건너뛴다.
-    한 건이 거부돼도 나머지는 요청한다.
-    """
-    ids = list(dict.fromkeys(application_ids))
-    limit = settings.MANUAL_NOTICE_BULK_LIMIT
-    if len(ids) > limit:
-        raise ValidationFailed({"application_ids": [MSG_BULK_LIMIT.format(limit=limit)]})
-
-    notice_ids: list[int] = []
-    for application_id in ids:
-        try:
-            with transaction.atomic():
-                application = Application.objects.select_for_update().get(pk=application_id)
-                if notice_state(application) not in MAIL_FILTERS:
-                    continue
-                notice = request_manual_notice(application_id=application_id, actor=actor)
-        except (Application.DoesNotExist, Conflict):
-            continue
-        notice_ids.append(notice.pk)
-
-    result = ManualNoticesResult(
-        requested=len(notice_ids),
-        skipped=len(ids) - len(notice_ids),
-        notice_ids=tuple(notice_ids),
-    )
-    logger.info(
-        "manual notices requested by=%s requested=%s skipped=%s",
-        actor.pk,
-        result.requested,
-        result.skipped,
-    )
-    return result
 
 
 def _sync_contact_notice(application: Application) -> None:

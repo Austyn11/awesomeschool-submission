@@ -1,5 +1,7 @@
 # 갈래 D 상세 계획: 내보내기
 
+> **뒤에 바뀐 것**: CSV 내려받기는 구현했다가 뺐다. 과제가 요구한 내보내기는 Google Sheets이고, 내보내는 길을 하나만 두기로 했다. 아래에서 CSV를 다루는 곳(`exports/csv.py`, `ApplicationCsvExportView`, `export.csv` 주소, `test_csv`)은 지금의 코드에 없다. 지금의 규칙은 `docs/spec.md` 10절이다.
+
 브랜치 `track/d-exports`. 담당 경로는 `scripts/ownership/d.txt`다. 규칙의 원문은 `docs/spec.md` 10절, 7절의 오류 표, 5절의 "개인정보가 다른 곳에 남지 않게 하는 규칙"이다. 이 문서는 규칙을 다시 적지 않고 파일, 함수의 모양, 테스트 이름을 정한다.
 
 ## 0단계에서 받은 것

@@ -34,23 +34,34 @@ def make_user(
     return User.objects.create_user(email, password, name=name, is_active=is_active)
 
 
+# make_course가 마감일을 받지 않았음을 알리는 값. None은 "마감일을 비운다"는 뜻으로 남긴다.
+DEFAULT_DEADLINE = object()
+
+
 def make_course(
     slug: str | None = None,
     title: str = "교육",
-    is_published: bool = True,
-    application_deadline=None,
+    application_deadline=DEFAULT_DEADLINE,
     **fields,
 ) -> Course:
+    if application_deadline is DEFAULT_DEADLINE:
+        # 마감일은 필수다. 따로 주지 않으면 넉넉히 먼 날로 둔다.
+        application_deadline = timezone.localdate() + timedelta(days=120)
     slug = slug or f"course-{next_number()}"
     fields.setdefault("summary", "한 줄 소개")
     fields.setdefault("description", "설명")
     return Course.objects.create(
         slug=slug,
         title=title,
-        is_published=is_published,
         application_deadline=application_deadline,
         **fields,
     )
+
+
+def make_closed_course(**fields) -> Course:
+    """모집 마감일이 어제인 교육. 이 교육의 완료되지 않은 신청은 미처리다."""
+    fields.setdefault("application_deadline", timezone.localdate() - timedelta(days=1))
+    return make_course(**fields)
 
 
 def make_application(

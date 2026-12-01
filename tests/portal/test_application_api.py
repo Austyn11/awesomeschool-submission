@@ -78,20 +78,16 @@ def test_app02_today_is_korean_date_just_after_midnight(client, course, frozen_t
     assert tomorrow.status_code == 201
 
 
-def test_app03_unpublished_course_is_400_on_course_field(client):
-    make_course(slug="hidden", is_published=False)
-
-    hidden = post(client, course="hidden")
+def test_app03_missing_course_is_400_on_course_field(client):
     missing = post(client, course="no-such-course")
 
-    assert hidden.status_code == 400
-    assert list(hidden.json()["errors"]) == ["course"]
-    assert missing.json() == hidden.json()
+    assert missing.status_code == 400
+    assert missing.json() == {"errors": {"course": ["신청할 수 없는 교육입니다."]}}
     assert not Application.objects.exists()
 
 
 def test_app03_closed_course_is_400_as_non_field_error(client):
-    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", application_deadline=date(2026, 3, 17))
 
     response = post(client, course="closed")
 
@@ -100,18 +96,18 @@ def test_app03_closed_course_is_400_as_non_field_error(client):
     assert not Application.objects.exists()
 
 
-def test_app03_course_on_deadline_day_is_accepted(client):
-    # 마감일 당일까지 접수한다.
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+def test_app03_course_is_accepted_on_last_application_day(client):
+    # 모집 마감이 3월 18일이면 마지막 연락 가능 날짜는 11일이고, 신청은 10일(오늘)까지 받는다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
 
-    response = post(client, course="last-day")
+    response = post(client, course="last-day", contact_date="2026-03-11")
 
     assert response.status_code == 201
 
 
 def test_app03_deadline_is_korean_date_just_after_midnight(client, frozen_today):
-    # 한국 시간 3월 11일 00:30은 UTC로 3월 10일 15:30이다. 마감일(10일)은 이미 지났다.
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    # 한국 시간 3월 11일 00:30은 UTC로 3월 10일 15:30이다. 신청을 받는 마지막 날(10일)은 지났다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
     frozen_today.move_to(kst(2026, 3, 11, 0, 30))
 
     response = post(client, course="last-day", contact_date="2026-03-13")
@@ -239,52 +235,67 @@ def test_app08_name_with_line_break_or_control_character_is_400(client, course, 
     response = post(client, name=name)
 
     assert response.status_code == 400
-    assert response.json() == {"errors": {"name": ["이름에 줄바꿈은 쓸 수 없습니다."]}}
-    assert not Application.objects.exists()
-
-
-@pytest.mark.parametrize(
-    "name", ["당첨 http://evil.example", "HTTPS://evil.example", "www.evil.example 확인"]
-)
-def test_app08_name_with_link_is_400(client, course, name):
-    response = post(client, name=name)
-
-    assert response.status_code == 400
-    assert response.json() == {"errors": {"name": ["이름에 인터넷 주소는 쓸 수 없습니다."]}}
-    assert not Application.objects.exists()
-
-
-def test_app08_ordinary_names_are_accepted(client, course):
-    for number, name in enumerate(["홍길동", "Mary-Jane O'Neil", "김 www 아님"]):
-        response = post(client, name=name, email=f"n{number}@example.com")
-        assert response.status_code == 201, response.content
-
-
-def test_app09_contact_date_ninety_days_ahead_is_accepted(client, course):
-    # 오늘은 2026-03-10이다. 90일 뒤는 2026-06-08이다.
-    response = post(client, contact_date="2026-06-08")
-
-    assert response.status_code == 201
-
-
-def test_app09_contact_date_beyond_ninety_days_is_400(client, course):
-    response = post(client, contact_date="2026-06-09")
-
-    assert response.status_code == 400
     assert response.json() == {
-        "errors": {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+        "errors": {"name": ["이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."]}
     }
     assert not Application.objects.exists()
 
 
-def test_app01_reapplying_after_closed_application_is_201(client, course):
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이라 다시 신청할 수 있다.
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("당첨 http://evil.example", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("scam@evil.example", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("010-1234-5678", "이름에는 글자와 띄어쓰기, 그리고 - ' · . 만 쓸 수 있습니다."),
+        ("evil.example 확인", "이름의 마침표 뒤에는 한 칸을 띄워 주세요."),
+        ("www.evil.example 확인", "이름의 마침표 뒤에는 한 칸을 띄워 주세요."),
+    ],
+)
+def test_app08_name_with_address_or_number_is_400(client, course, name, message):
+    response = post(client, name=name)
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"name": [message]}}
+    assert not Application.objects.exists()
+
+
+def test_app08_ordinary_names_are_accepted(client, course):
+    for number, name in enumerate(["홍길동", "Mary-Jane O'Neil", "김 www 아님", "King Jr."]):
+        response = post(client, name=name, email=f"n{number}@example.com")
+        assert response.status_code == 201, response.content
+
+
+def test_app09_contact_date_a_week_before_deadline_is_accepted(client):
+    make_course(slug="python", application_deadline=date(2026, 6, 15))
+
+    response = post(client, course="python", contact_date="2026-06-08")
+
+    assert response.status_code == 201
+
+
+def test_app09_contact_date_within_a_week_of_deadline_is_400(client):
+    make_course(slug="python", application_deadline=date(2026, 6, 15))
+
+    response = post(client, course="python", contact_date="2026-06-09")
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "errors": {
+            "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+        }
+    }
+    assert not Application.objects.exists()
+
+
+def test_app01_reapplying_while_overdue_application_is_not_completed_is_400(client, course):
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 모집 마감일 전이라 아직 진행 중인 신청이다.
     make_application(course=course, email="hong@example.com", contact_date=date(2026, 3, 9))
 
     response = post(client)
 
-    assert response.status_code == 201
-    assert Application.objects.filter(email="hong@example.com").count() == 2
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["email"]
+    assert Application.objects.filter(email="hong@example.com").count() == 1
 
 
 def test_app01_reapplying_with_another_date_while_active_is_400(client, course):

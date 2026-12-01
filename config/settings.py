@@ -160,6 +160,9 @@ SPECTACULAR_SETTINGS = {
         "(세션 인증, CSRF 보호). 오류의 본문은 두 모양이다. "
         "400은 errors 아래에 입력란별 문구 목록, 그 밖은 code와 message다."
     ),
+    # 문서 화면의 스크립트는 버전을 고정한다. 평가하는 날에 다른 버전이 받아지지 않게 한다.
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14",
+    "SWAGGER_UI_FAVICON_HREF": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/favicon-32x32.png",
     "ENUM_NAME_OVERRIDES": {
         "ApplicationStatusEnum": "applications.models.Application.Status",
         "ExportJobStatusEnum": "exports.models.ExportJob.Status",
@@ -167,8 +170,12 @@ SPECTACULAR_SETTINGS = {
 }
 
 # 메일. 로컬은 Mailpit, 운영은 SES다. 메일 서버 호출에는 타임아웃을 건다.
+# 계정을 주지 않으면 로그인 없이 보낸다(Mailpit). 실제 메일 서버는 계정과 암호화를 요구한다.
 EMAIL_HOST = env_str("EMAIL_HOST", "localhost")
 EMAIL_PORT = env_int("EMAIL_PORT", 1025)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS")
+EMAIL_HOST_USER = env_str("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env_str("EMAIL_HOST_PASSWORD")
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "no-reply@example.com")
 
@@ -187,20 +194,18 @@ LOGIN_FAILURE_LIMIT = 10
 LOGIN_FAILURE_WINDOW_SECONDS = 600
 
 # 업무 설정
-# 연락 가능 날짜는 접수일부터 이 날수까지 받는다.
-CONTACT_DATE_MAX_DAYS = 90
+# 연락 가능 날짜는 교육의 모집 마감일에서 이만큼 앞선 날까지 고를 수 있다.
+CONTACT_DATE_DEADLINE_GAP_DAYS = 7
 CONTACT_NOTICE_SEND_HOUR = 8
 CONTACT_NOTICE_MAX_ATTEMPTS = 3
 # 실패한 시도 뒤에 다시 시도하기까지 두는 최소 간격. 정기 실행의 주기(10분)보다 짧게 둔다.
 # 주기와 같으면 몇 초 차이로 다음 실행을 놓쳐 간격이 20분이 된다. 평소의 간격은 주기가
 # 정하고, 이 값은 밀린 작업이 한꺼번에 돌 때 시도가 연달아 세어지는 것을 막는다.
 CONTACT_NOTICE_RETRY_MINUTES = 5
-MANUAL_NOTICE_DAILY_LIMIT = 3
-MANUAL_NOTICE_BULK_LIMIT = 100
 SHEETS_EXPORT_MAX_ROWS = 2000
 # 시작한 지 이만큼 지난 실행중 기록은 멈춘 것으로 본다. 요청의 제한 시간(35초)보다 넉넉히 길다.
 EXPORT_STALE_MINUTES = 2
-# 캐시가 프로세스 안의 메모리라 Gunicorn 워커마다 따로 센다. 워커가 둘이면 한 IP의 상한은 200건이다.
+# 캐시가 프로세스 안의 메모리라 Gunicorn 워커마다 따로 센다. 워커가 둘이면 한 IP의 상한은 100건에서 200건 사이다.
 APPLICATION_THROTTLE_RATE = "100/hour"
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"application_create": APPLICATION_THROTTLE_RATE}
 GOOGLE_SHEETS_SPREADSHEET_ID = env_str("GOOGLE_SHEETS_SPREADSHEET_ID")

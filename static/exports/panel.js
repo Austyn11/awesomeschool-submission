@@ -74,7 +74,16 @@
         } else {
           // 쓰기에 실패하면 응답은 201이고 기록의 상태가 실패다. 할 일을 알려 주는 message가 온다.
           // 그 밖은 400(조건, 행 수 초과), 409(진행 중, 설정 없음), 연결 실패다.
-          setStatus(status, "error", window.api.message(result.data, result.status));
+          // 응답을 받지 못했거나(연결 끊김) 서버가 처리 도중 끊겼으면(5xx) 결과를 알 수 없다.
+          // 내보내기가 끝났을 수도 있으므로 시트를 확인하게 한다.
+          var unknown = !result.status || result.status >= 500;
+          setStatus(
+            status,
+            "error",
+            unknown
+              ? "결과를 확인하지 못했습니다. 시트를 확인한 뒤 다시 시도해 주세요."
+              : window.api.message(result.data, result.status)
+          );
         }
       } catch (error) {
         // 결과를 알 수 없다. 내보내기가 끝났을 수도 있으므로 시트를 확인하게 한다.

@@ -69,14 +69,14 @@ class ApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     @extend_schema_field(
-        serializers.CharField(help_text="화면의 상태 문구. 종료된 신청은 저장된 상태 대신 종료")
+        serializers.CharField(help_text="화면의 상태 문구. 미처리 신청은 저장된 상태 대신 미처리")
     )
     def get_status_label(self, application) -> str:
         return selectors.status_label(application)
 
     @extend_schema_field(
         serializers.BooleanField(
-            help_text="종료된 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다. 고칠 수 없다"
+            help_text="미처리 신청인가. 완료되지 않은 채 교육의 모집 마감일이 지났다. 고칠 수 없다"
         )
     )
     def get_is_closed(self, application) -> bool:
@@ -167,12 +167,9 @@ class ApplicationPageSerializer(serializers.Serializer):
     results = ApplicationSerializer(many=True)
 
 
-# 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜, 한도)은 서비스가 본다.
+# 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜의 범위)은 서비스가 본다.
 
 MSG_UNKNOWN_FIELD = "고칠 수 없는 항목입니다."
-MSG_BAD_APPLICATION_IDS = "신청 번호의 목록을 넣어 주세요."
-# 본문의 크기 제한이다. 한 번에 요청할 수 있는 건수(업무 한도)는 서비스가 본다.
-MAX_APPLICATION_IDS = 1000
 
 
 class ApplicationUpdateSerializer(serializers.Serializer):
@@ -210,30 +207,7 @@ class NoticeRequestSerializer(serializers.Serializer):
 
 
 class NoticeStateSerializer(serializers.Serializer):
-    """수동 발송을 요청한 뒤의 안내의 값. 화면이 그 행의 "안내" 칸을 바로 고칠 수 있다."""
+    """수동 발송을 요청한 뒤의 안내 메일의 값."""
 
     notice_state = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
     notice_label = serializers.CharField(allow_blank=True)
-
-
-class ApplicationIdsField(serializers.ListField):
-    """신청 번호의 목록. 항목의 오류도 다른 400과 같이 문구의 목록 하나로 답한다."""
-
-    child = serializers.IntegerField(min_value=1)
-
-    def run_child_validation(self, data):
-        try:
-            return super().run_child_validation(data)
-        except serializers.ValidationError:
-            raise serializers.ValidationError([MSG_BAD_APPLICATION_IDS]) from None
-
-
-class BulkNoticeRequestSerializer(serializers.Serializer):
-    application_ids = ApplicationIdsField(allow_empty=False, max_length=MAX_APPLICATION_IDS)
-
-
-class BulkNoticeResultSerializer(serializers.Serializer):
-    requested = serializers.IntegerField(help_text="요청한 수")
-    skipped = serializers.IntegerField(
-        help_text="건너뛴 수(미발송이나 실패가 아닌 신청, 없는 번호)"
-    )

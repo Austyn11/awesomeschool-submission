@@ -18,8 +18,6 @@ from .serializers_manage import (
     ApplicationPageSerializer,
     ApplicationSerializer,
     ApplicationUpdateSerializer,
-    BulkNoticeRequestSerializer,
-    BulkNoticeResultSerializer,
     NoticeRequestSerializer,
     NoticeStateSerializer,
 )
@@ -32,7 +30,7 @@ LIST_PARAMETERS = [
         "status",
         str,
         enum=list(selectors.SHOWN_STATUS_VALUES),
-        description="보이는 상태. closed는 종료(완료되지 않은 채 연락 가능 날짜가 지난 신청)",
+        description="보이는 상태. closed는 미처리(완료되지 않은 채 교육의 모집 마감일이 지난 신청)",
     ),
     OpenApiParameter(
         "contact_date_from",
@@ -53,7 +51,7 @@ LIST_PARAMETERS = [
         "mail",
         str,
         enum=selectors.MAIL_FILTERS,
-        description="안내의 상태. missed는 미발송, failed는 실패",
+        description="안내 메일의 상태. scheduled 예정, sent 발송 완료, failed 실패, missed 미발송",
     ),
     OpenApiParameter("page", int, description="페이지 번호. 한 페이지는 20건이다"),
 ]
@@ -83,7 +81,7 @@ class ApplicationListAPIView(APIView):
         },
     )
     def get(self, request):
-        # 조회 조건은 해석하지 않고 그대로 넘긴다. 화면, CSV, Sheets와 같은 해석을 쓴다.
+        # 조회 조건은 해석하지 않고 그대로 넘긴다. 화면, Sheets와 같은 해석을 쓴다.
         applications = selectors.list_applications(request.GET)
         paginator = ApplicationListPagination()
         page = paginator.paginate_queryset(applications, request, view=self)
@@ -105,6 +103,10 @@ class ApplicationDetailAPIView(APIView):
     @extend_schema(
         operation_id="manage_applications_update",
         summary="신청의 내용을 고치고 상태를 바꾼다. 온 항목만 고친다",
+        description=(
+            "409의 코드는 application_closed(미처리 신청), "
+            "deadline_passed(모집 마감일이 지난 완료 신청의 날짜나 상태)다."
+        ),
         tags=[TAG],
         request=ApplicationUpdateSerializer,
         responses={
@@ -112,6 +114,7 @@ class ApplicationDetailAPIView(APIView):
             400: FieldErrorsSerializer,
             403: ErrorSerializer,
             404: ErrorSerializer,
+            409: ErrorSerializer,
         },
     )
     def patch(self, request, pk):
@@ -165,29 +168,4 @@ class ApplicationNoticeAPIView(APIView):
         tasks.enqueue_contact_notices([notice.pk])
         state = selectors.notice_state(selectors.get_application(pk))
         body = {"notice_state": state, "notice_label": selectors.NOTICE_STATE_LABELS[state]}
-        return Response(body, status=status.HTTP_202_ACCEPTED)
-
-
-class ApplicationBulkNoticeAPIView(APIView):
-    """POST 여러 건 수동 발송 요청"""
-
-    @extend_schema(
-        operation_id="manage_applications_notices_create",
-        summary="여러 신청의 수동 발송을 요청한다. 미발송과 실패만 받고 나머지는 건너뛴다",
-        tags=[TAG],
-        request=BulkNoticeRequestSerializer,
-        responses={
-            202: BulkNoticeResultSerializer,
-            400: FieldErrorsSerializer,
-            403: ErrorSerializer,
-        },
-    )
-    def post(self, request):
-        serializer = BulkNoticeRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        result = services.request_manual_notices(
-            application_ids=serializer.validated_data["application_ids"], actor=request.user
-        )
-        tasks.enqueue_contact_notices(result.notice_ids)
-        body = {"requested": result.requested, "skipped": result.skipped}
         return Response(body, status=status.HTTP_202_ACCEPTED)

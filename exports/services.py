@@ -1,6 +1,6 @@
 """내보내기의 열 구성과 Sheets 내보내기의 실행(docs/spec.md 10절).
 
-CSV와 Sheets가 같은 열과 같은 행을 쓴다. 출력 형식별 처리만 csv.py와 sheets.py에 있다.
+열과 행은 여기서 정하고, Google에 보내는 요청의 모양은 sheets.py가 만든다.
 """
 
 import logging
@@ -35,30 +35,12 @@ COLUMNS = (
     "접수 시각",
 )
 
-# 스프레드시트 프로그램이 수식의 시작으로 읽는 문자. 탭과 줄바꿈은 흔한 우회다.
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
-
-
-def guard_formula(value: str) -> str:
-    """수식으로 실행될 수 있는 값을 문자열로 읽히게 한다. 앞에 작은따옴표를 붙인다."""
-    if value.startswith(FORMULA_PREFIXES):
-        return "'" + value
-    return value
-
-
-def guard_row(row: list[str]) -> list[str]:
-    """행의 값마다 guard_formula를 적용한다. 파일을 여는 프로그램이 값을 해석하는 CSV가 쓴다.
-
-    Sheets에는 쓰지 않는다. Sheets에는 값을 문자열 값으로만 써서 수식으로 해석되지 않는다
-    (sheets.build_replace_request). 거기에 작은따옴표를 붙이면 시트에 그대로 보인다.
-    """
-    return [guard_formula(value) for value in row]
-
 
 def export_rows(applications: Iterable[Application]) -> Iterator[list[str]]:
     """신청마다 COLUMNS 순서의 문자열 행을 낸다. 머리 행은 내지 않는다.
 
-    값은 저장된 그대로다. 수식으로 실행되지 않게 하는 처리는 출력 형식마다 다르다.
+    값은 저장된 그대로다. 수식으로 실행되지 않게 하는 일은 시트에 쓰는 쪽이 한다
+    (sheets.build_replace_request가 값을 문자열 값으로만 쓴다).
 
     list_applications로 얻은 신청을 받는다(교육과 안내의 상태가 붙어 있다).
     """
@@ -90,11 +72,11 @@ KIND_STALE = "stale"
 
 CODE_NOT_CONFIGURED = "sheets_not_configured"
 CODE_IN_PROGRESS = "export_in_progress"
-MSG_NOT_CONFIGURED = "Google Sheets 연동이 설정되지 않았습니다. CSV 내려받기를 이용해 주세요."
-MSG_IN_PROGRESS = "진행 중인 내보내기가 있습니다. 끝난 뒤 다시 시도해 주세요."
-MSG_TOO_MANY_ROWS = (
-    "한 번에 {limit:,}행까지 내보낼 수 있습니다. 기간을 줄이거나 CSV로 내려받아 주세요."
+MSG_NOT_CONFIGURED = (
+    "Google Sheets 연동이 설정되지 않았습니다. 스프레드시트 ID와 인증 키를 설정해 주세요."
 )
+MSG_IN_PROGRESS = "진행 중인 내보내기가 있습니다. 끝난 뒤 다시 시도해 주세요."
+MSG_TOO_MANY_ROWS = "한 번에 {limit:,}행까지 내보낼 수 있습니다. 기간을 줄여 나눠 내보내 주세요."
 MSG_RETRY_LATER = "내보내지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 # 담당자가 풀 수 있는 실패. 할 일을 알려 준다.
 FAILURE_MESSAGES = {

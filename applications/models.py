@@ -36,7 +36,7 @@ class Application(models.Model):
         constraints = [
             # 진행 중인 신청이 하나인지는 서비스가 본다. "진행 중"은 오늘의 날짜에 따라 달라져
             # 제약으로 적을 수 없다. 이 제약은 같은 신청이 동시에 두 번 들어오는 것을 막는다.
-            # 내용이 같으면 날짜도 같다. 끝난 신청 뒤의 재신청은 날짜가 달라 걸리지 않는다.
+            # 내용이 같으면 날짜도 같다. 완료된 신청 뒤의 재신청은 날짜가 다르면 걸리지 않는다.
             models.UniqueConstraint(
                 fields=["course", "email", "contact_date"],
                 name="applications_application_unique_course_email_date",
@@ -54,17 +54,26 @@ class Application(models.Model):
         # 이름이나 이메일을 넣지 않는다. 로그와 오류 기록에 그대로 찍힐 수 있다.
         return f"신청 {self.pk}"
 
-    def is_closed_on(self, today) -> bool:
-        """종료된 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다(docs/spec.md 5절 "종료").
+    def is_deadline_passed_on(self, today) -> bool:
+        """교육의 모집 마감일이 지났는가. 마감일 당일은 지난 것이 아니다.
 
-        저장하지 않는 값이다. 날짜 당일은 종료가 아니다. 완료된 신청은 종료되지 않는다.
-        목록의 조건과 표시는 같은 식을 쿼리로 쓴다(selectors.with_closed_state).
+        이때부터 신청의 날짜와 상태를 고칠 수 없다. 담당자는 모집이 마감되기 전까지 신청을
+        처리한다(docs/spec.md 5절 "미처리").
         """
-        return self.status != self.Status.COMPLETED and self.contact_date < today
+        return self.course.application_deadline < today
+
+    def is_closed_on(self, today) -> bool:
+        """미처리 신청인가. 완료되지 않은 채 교육의 모집 마감일이 지났다(docs/spec.md 5절 "미처리").
+
+        저장하지 않는 값이다. 연락 가능 날짜가 지났어도 모집 마감일까지는 미처리가 아니다.
+        완료된 신청은 미처리가 되지 않는다. 목록의 조건과 표시는 같은 식을 쿼리로 쓴다
+        (selectors.with_closed_state).
+        """
+        return self.status != self.Status.COMPLETED and self.is_deadline_passed_on(today)
 
     def is_active_on(self, today) -> bool:
-        """진행 중인 신청인가. 완료도 종료도 아니다."""
-        return self.status != self.Status.COMPLETED and self.contact_date >= today
+        """진행 중인 신청인가. 완료도 미처리도 아니다."""
+        return self.status != self.Status.COMPLETED and not self.is_deadline_passed_on(today)
 
 
 class ApplicationStatusLog(models.Model):
@@ -118,7 +127,7 @@ class ContactNotice(models.Model):
         Application, on_delete=models.CASCADE, related_name="contact_notices"
     )
     # 이 안내가 대상으로 하는 연락 가능 날짜. 실행한 날짜가 아니다.
-    # 수동은 요청한 때의 연락 가능 날짜다.
+    # 수동은 요청한 때의 연락 가능 날짜다. 대기 중에 신청의 날짜가 바뀌면 따라 옮긴다.
     target_date = models.DateField("기준 날짜")
     kind = models.CharField("구분", max_length=10, choices=Kind)
     requested_by = models.ForeignKey(

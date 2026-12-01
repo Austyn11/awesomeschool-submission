@@ -74,7 +74,7 @@
 |---|---|---|
 | 1 | `demo` | 샘플 데이터 명령과 샘플 이미지 |
 | 2 | `portal`, `backoffice` | 화면. 모델이 없고 뷰와 주소만 가진다 |
-| 3 | `exports` | 신청을 읽어 CSV와 Sheets로 내보내는 일, 내보내기 작업 기록 |
+| 3 | `exports` | 신청을 읽어 Sheets로 내보내는 일, 내보내기 작업 기록 |
 | 4 | `applications` | 신청, 상태 이력, 안내 기록, 서비스, 조회 함수, 신청 API, 발송 작업 |
 | 5 | `courses`, `notifications` | 교육과 교육 조회 API / 메일 한 통을 보내는 도구 |
 | 6 | `accounts` | 담당자 계정, 로그인, 접근 검사 |
@@ -96,7 +96,7 @@
 
 - 화면, API, 정기 작업이 같은 서비스 함수를 부른다.
 - API 뷰는 `APIView`다. 입력의 시리얼라이저는 일반 `Serializer`이고 저장은 서비스가 한다. 출력에는 `ModelSerializer`를 써도 된다. 뷰의 메서드마다 `@extend_schema`로 요청과 응답을 적고, `tests/config/test_api_docs.py`가 문서 생성에 경고가 없는지 본다.
-- 관리자 화면의 목록, 목록 API, CSV, Sheets가 같은 조회 함수를 쓴다. 경로마다 필터의 동작이 달라지지 않는다.
+- 관리자 화면의 목록, 목록 API, Sheets가 같은 조회 함수를 쓴다. 경로마다 필터의 동작이 달라지지 않는다.
 - 계층을 넘나드는 규칙(신청을 서비스와 조회 함수로만 다룬다, 서비스는 큐와 메일을 건드리지 않는다)은 `AGENTS.md`의 "핵심 원칙"에 있고, 구조 테스트가 확인한다.
 
 ### 파일 구성
@@ -136,7 +136,7 @@ notifications/
   mail.py              메일 한 통을 보내는 함수 (C)
 exports/
   models.py            ExportJob
-  services.py, sheets.py, csv.py, api.py, serializers.py, urls.py   (D)
+  services.py, sheets.py, api.py, serializers.py, urls.py   (D)
   templatetags/        내보내기 조각의 템플릿 태그 (D)
 portal/                포털의 화면 (A)
 backoffice/            관리자 화면 (B)
@@ -156,7 +156,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 모델 | 주요 항목 | 제약과 비고 |
 |---|---|---|
 | User | 이메일(로그인 ID), 이름, 활성 여부 | 처음부터 커스텀 사용자 모델. 이메일은 소문자로 저장하고 고유(소문자는 검사 제약으로도 막는다). 역할과 관리자 표시가 없다 |
-| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 공개 여부, 모집 마감일(선택) | 슬러그 고유. `is_open_on(날짜)` |
+| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 모집 마감일(필수) | 슬러그 고유. `is_open_on(날짜)`, `last_contact_date()`, `last_application_day()` |
 | CurriculumItem | 교육, 순서, 제목, 설명 | (교육, 순서) 고유. 교육과 함께 지워진다 |
 | Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일, 연락 가능 날짜) 고유. 같은 신청이 동시에 두 번 들어오는 것을 막는다. "진행 중인 신청은 하나"는 서비스가 검사한다(날짜에 따라 달라지는 값이라 제약으로 적을 수 없다). 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
@@ -178,7 +178,6 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | `update_application(*, application_id, actor, changes, note="")` | 내용 수정과 상태 변경, 이력, 예약 맞추기 |
 | `delete_application(*, application_id, actor)` | 신청과 그 이력, 안내 기록을 지우고 번호와 지운 사람을 로그에 남긴다 |
 | `request_manual_notice(*, application_id, actor, confirm_resend=False)` | 수동 발송 요청 한 건 |
-| `request_manual_notices(*, application_ids, actor)` | 여러 건. `ManualNoticesResult(requested, skipped)`를 돌려준다 |
 | `_sync_contact_notice(application)` | 자동 예약을 신청의 지금 값에 맞춘다. 접수와 수정이 부른다 |
 
 **`applications/selectors.py`**
@@ -194,11 +193,11 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`. 목록처럼 기록 없이 오류 종류만 있을 때는 `applications.models.failure_tone_of(error_kind)`를 쓴다. 문구는 `FAILURE_TONE_LABELS`.
 
-**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일만 본다. 공개 여부는 따로 본다).
+**교육**: `Course.is_open_on(날짜)`(마감일에서 계산한다), `Course.objects.open_on(날짜)`(같은 식의 쿼리), `Course.objects.in_list_order(날짜)`(목록의 순서).
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_DEADLINE_GAP_DAYS=7`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -215,7 +214,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 7 | 수정과 상태 변경 | `update_application` | APP-02, APP-04, APP-05(서로 다른 DB 연결로 동시 실행), MAIL-03 |
 | 8 | 삭제 | `delete_application` | DATA-01 |
 | 9 | 조회 | `list_applications`, `get_application`, `notice_state`, `contact_notices_due_for_sending` | MAIL-05, MAIL-06(상태별 표 하나로 값과 필터를 함께 확인) |
-| 10 | 수동 발송 요청 | `request_manual_notice`, `request_manual_notices` | MAIL-07 |
+| 10 | 수동 발송 요청 | `request_manual_notice` | MAIL-07 |
 | 11 | 내보내기 작업 모델 | `ExportJob`과 부분 고유 제약 | EXPORT-03의 DB 제약 |
 | 12 | 주소와 자리 | `config/urls.py`, 갈래가 채울 주소 파일과 뷰 클래스의 이름, `config/celery.py`의 스케줄, 발송 작업의 자리 | 주소마다 연결된 뷰 클래스, OPS-02(스케줄의 이름마다 등록된 작업) |
 | 13 | 구조 테스트 | 층의 순서(import 계약과 외래 키), 신청의 직접 조회 금지, 서비스가 큐와 메일을 건드리지 않음, 담당 경로가 겹치지 않음, 로그에 개인정보가 없음 | `tests/harness/`, DATA-02 |
@@ -239,15 +238,15 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: 교육 목록과 교육 소개 화면, 신청 폼(페이지 이동 없이 제출), 교육 조회 API, 공개 접수 API.
 - **부르는 것**: `create_application`, `Course`의 쿼리셋.
 - **규칙**: spec 4절, 5절의 "기본"과 "자동 제출 줄이기", 6절의 포털, 7절.
-- **테스트**: 공개된 교육만 보임(COURSE-01), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
+- **테스트**: 목록의 상태와 순서(COURSE-02), 페이지 나누기(COURSE-03), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
 - **실제로 볼 것**: 좁은 화면과 넓은 화면의 배치, 오류가 입력란 옆에 뜨는지, 성공 뒤 폼 자리가 바뀌는지. 갈래가 개발 서버로 띄워 보고 다듬는다(상세 계획의 5번 작업). 개발 서버(`DJANGO_DEBUG=1`)에서는 Django가 `/media/`를 준다.
 
 ### B. 관리자 화면
 
-- **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기, 여러 건 안내 발송), 신청 상세(수정, 이력, 안내 기록, 안내 보내기, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
-- **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`, `request_manual_notices`.
+- **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기), 신청 상세(수정, 이력, 안내 기록, 안내 메일 발송, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
+- **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
-- **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.
+- **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 둘(MAIL-07의 API 쪽), 목록 조각의 갱신.
 - **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다. B는 조각에 값을 넘기지 않는다. 조각은 템플릿 문맥의 `request`만 쓰고, 설정 여부는 자기 템플릿 태그(`exports/templatetags/`)로 읽는다.
 
 ### C. 메일
@@ -260,8 +259,8 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 ### D. 내보내기
 
-- **만드는 것**: 대상 조회와 열 구성의 공통 함수, CSV 내려받기(흘려보내기, 수식 방지), Sheets 클라이언트와 가짜 클라이언트, 내보내기를 실행하는 서비스, API, 내보내기 영역의 템플릿 조각과 스크립트.
-- **부르는 것**: `list_applications`, `notice_state`.
+- **만드는 것**: 대상 조회와 열 구성의 함수, Sheets 클라이언트와 가짜 클라이언트, 내보내기를 실행하는 서비스, API, 내보내기 영역의 템플릿 조각과 스크립트.
+- **부르는 것**: `list_applications`, `status_label`, `NOTICE_STATE_LABELS`.
 - **규칙**: spec 10절, 7절의 오류 표.
 - **테스트**: 필터 결과 전체를 담음(EXPORT-01), 수식 방지(EXPORT-02), 진행 중이면 409이고 멈춘 기록은 다음 요청이 정리함(EXPORT-03), 2,000행 상한(EXPORT-04), 설정이 없으면 409이고 버튼이 비활성(EXPORT-05), 일시 오류만 한 번 더 시도, 지우기와 쓰기가 한 번의 요청인지.
 - **실제로 볼 것**: 실제 스프레드시트에 쓰기. 통합 단계에서 기록한다.
@@ -272,14 +271,14 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: `seed_demo` 명령과 `--reset`, 샘플 이미지(PNG).
 - **합칠 때**: `docker/init.sh`가 `seed_demo`를 그대로 실행한다. 명령이 없거나 실패하면 초기화가 실패한다(합치면서 "명령이 있을 때만"의 확인을 지웠다).
 - **규칙**: spec 11절.
-- **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내의 여섯 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
+- **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내 메일의 네 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
 - 샘플 신청은 명령 안의 고정된 이메일 목록으로 구분한다. 모델에 샘플 표시를 두지 않는다. 담당자가 샘플 신청의 이메일을 고치면 그 신청은 더는 샘플이 아니다. 다음 실행이 그 이메일의 샘플을 새로 만들고 `--reset`은 고친 신청을 지우지 않는다.
-- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이라 30일 뒤에는 마감이 있는 교육이 모두 마감된다. 마감이 없는 교육이 하나 있어 신청할 수 있는 교육은 항상 있다.
+- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이고 `--reset`도 교육은 다시 만들지 않는다. 모집 중인 교육의 모집 마감일은 처음 만든 날로부터 30일에서 120일 사이다(마감된 교육 하나는 전날이 마감일이다). 신청은 모집 마감 8일 전까지 받으므로, 처음 만든 날로부터 22일이 지나면 닫히는 교육이 생기고 112일이 지나면 모두 닫힌다. 그 뒤에 다시 보려면 DB를 비우고 다시 띄운다.
 
 ### F. 문서
 
 - **만드는 것**: `README.md`(개요, 실행 방법, 데모 계정, 사용 기술, 설계 의도, 만들지 않은 것과 이유, 알려진 한계), `docs/aws.md`(구성도, 서비스별 선택, SES, 스케줄러를 하나로 유지하는 방법, 모니터링과 알림, 백업, 보유 기간이 지난 신청의 파기, 비용의 어림), `docs/ai-usage.md`(쓴 도구, 맡긴 작업, 결과를 검증한 방법).
-- README의 "알려진 한계"에 적을 것: 메일이 나간 직후 결과를 적기 전에 DB나 워커가 멈추면 같은 메일이 한 번 더 나갈 수 있음(운영이라면 요청마다 고유 번호를 받아 중복을 걸러 내는 발송 서비스를 쓴다. SES의 SMTP 접속에 그 기능이 있는지는 확인하지 못했다), 요청 수 제한은 워커마다 따로 세어 한 IP의 상한이 시간당 100~200건임, CAPTCHA 없음(운영에서는 붙인다), Sheets 2,000행(실제 시트로 재지 않은 계산값), 두 담당자가 같은 항목을 고치면 나중에 저장한 값이 남음, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 정기 작업의 실행 기록과 이상 표시 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
+- README의 "알려진 한계"에 적을 것: 메일이 나간 직후 결과를 적기 전에 DB나 워커가 멈추면 같은 메일이 한 번 더 나갈 수 있음(운영이라면 요청마다 고유 번호를 받아 중복을 걸러 내는 발송 서비스를 쓴다. SES의 SMTP 접속에 그 기능이 있는지는 확인하지 못했다), 요청 수 제한은 워커마다 따로 세어 한 IP의 상한이 시간당 100~200건임, CAPTCHA 없음(운영에서는 붙인다), Sheets 2,000행(실제 시트에 써서 확인했다), 두 담당자가 같은 항목을 고치면 나중에 저장한 값이 남음, 이미 내보낸 시트는 회수하지 못함, 정기 작업의 실행 기록과 이상 표시 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
 - F는 다른 갈래가 합쳐진 뒤에 마무리한다. 실행 방법과 화면 설명이 실제와 맞아야 한다.
 
 ## 6. 통합
@@ -289,8 +288,8 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 순서 | 작업 | 확인 |
 |---|---|---|
 | 1~3 | (만들지 않는다) 실행 기록, 이상 표시, 점검 명령. `docs/spec.md` 2절과 9절에 이유와 지금 알 수 있는 길을 적었다. 규칙 OPS-01은 검증 표에서 뺐다 | |
-| 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 새 폴더에서 README대로 실행해 확인하고 기록했다(2026-12-01). 실제 Sheets는 시험용 스프레드시트로 따로 확인하고 기록했다 |
-| 5 | 장애 확인: Redis를 내린 채 접수, 워커를 내렸다 올린 뒤 그날의 안내, 같은 발송 작업의 동시 실행 | 자동 테스트로만 확인했다. 컨테이너에서 Redis나 워커를 내려 보지는 않았다. README의 "확인하지 못한 것"에 적었다 |
+| 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, 실제 Sheets | 새 폴더에서 README대로 실행해 확인하고 기록했다(2026-12-01). 실제 Sheets는 시험용 스프레드시트로 따로 확인하고 기록했다 |
+| 5 | 장애 확인: Redis를 내린 채 접수, 워커를 내렸다 올린 뒤 그날의 안내, 같은 발송 작업의 동시 실행 | 컨테이너에서 Redis와 워커를 내려 확인하고 기록했다(2026-12-01) |
 | 6 | 독립 검토: 구현하지 않은 검토자가 `main` 전체를 `docs/spec.md`와 대조 | 전체를 합친 뒤 관점 셋으로 한 번 했고, 나온 결함을 풀 리퀘스트 14~17번, 19번으로 고쳤다. 제출 문서 셋은 따로 코드와 대조했다(18번) |
 | 7 | 제출 전 점검(8절) | |
 
@@ -298,19 +297,19 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 - (끝냄) 오류 응답을 문서에 적는 시리얼라이저를 `common/serializers.py`로 모았다.
 - 관리 API의 문서에서 문자열로 적어 둔 네 입력란(`from_status`, `to_status`, 안내 기록의 `status`와 `failure_tone`)을 열거형으로 되돌린다. 이름은 `ENUM_NAME_OVERRIDES`에 적는다.
-- 정적 파일이 이름에 해시 없이 한 시간 캐시된다. 고친 CSS가 이미 열어 본 브라우저에 최대 한 시간 늦게 닿는다. `ManifestStaticFilesStorage`를 쓸지 정한다.
+- 정적 파일은 이름에 해시가 없다. 한 시간 캐시하던 것을 매번 바뀌었는지 묻는 것으로 바꿨다(다시 배포한 뒤 예전 스크립트가 쓰이던 문제). 운영에서는 `ManifestStaticFilesStorage`로 이름에 해시를 붙이고 길게 캐시하는 쪽이 낫다.
 - (끝냄) 쓰이지 않던 `ExportJob.Status.QUEUED`와 `GET /api/v1/exports/<번호>/`를 지웠다. 큐 방식을 버릴 때 남은 것이었다.
 - 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트로 확인했다(`docs/verification.md` 2026-12-01).
 
 독립 검토의 지적 가운데 고치지 않기로 한 것(README의 "알려진 한계"에 함께 적는다):
 
-- "종료"는 연락은 했는데 완료로 바꾸지 못한 신청과 연락하지 못한 신청을 구분하지 못한다. 담당자는 연락을 마친 신청을 그 날짜 안에 완료로 바꿔야 한다.
-- 날짜가 지난 뒤에는 연락 가능 날짜를 미룰 수 없다. 신청자가 다시 신청한다.
-- 종료된 신청은 자동으로 지워지지 않는다. 담당자가 지우거나 필터로 가려 본다.
+- "미처리"는 연락은 했는데 완료로 바꾸지 못한 신청과 연락하지 못한 신청을 구분하지 못한다. 담당자는 연락을 마친 신청을 모집 마감일까지 완료로 바꿔야 한다.
+- 모집 마감 7일 전이 지나면 연락 가능 날짜를 옮길 수 없다. 고를 수 있는 날짜가 남지 않는다.
+- 미처리 신청은 자동으로 지워지지 않는다. 담당자가 지우거나 필터로 가려 본다.
 - 날짜만 다른 두 신청이 같은 순간에 들어오면 둘 다 접수될 수 있다. 같은 신청이 두 번 들어오는 것은 DB의 제약이 막는다.
-- 발송 작업(워커, 스케줄러)이 멈춘 것은 당일에는 화면에 드러나지 않는다. 다음 날 "미발송"으로 보이고 담당자가 수동으로 다시 보낸다. 실행 기록과 이상 표시는 만들지 않았다.
+- 발송 작업(워커, 스케줄러)이 멈춘 것은 당일에는 화면에 드러나지 않는다. 다음 날 "실패"로 보이고 담당자가 수동으로 다시 보낸다. 실행 기록과 이상 표시는 만들지 않았다.
 - "발송 완료"는 메일 서버가 받았다는 뜻이다. 반송과 스팸 신고는 알 수 없다.
-- 남의 이메일 주소로 신청할 수 있다. 주소의 주인인지 확인하지 않는다. 이름의 줄바꿈과 인터넷 주소는 막았다.
+- 남의 이메일 주소로 신청할 수 있다. 주소의 주인인지 확인하지 않는다. 이름은 받을 글자를 정해 주소와 전화번호를 넣을 수 없게 했다.
 - 메일 서버(운영에서는 발송 서비스)가 20분 넘게 응답하지 않으면 그날의 자동 안내는 실패로 남는다. 담당자가 목록의 "실패" 필터로 찾아 다시 보낸다.
 - 안내가 실패해도 담당자에게 알림이 가지 않는다. 화면에서 본다.
 - 접수에 실패한 사람이 누구인지 로그로 알 수 없다. 신청자가 오류 화면의 문의 번호를 알려 주면 그 번호로 로그를 찾는다.

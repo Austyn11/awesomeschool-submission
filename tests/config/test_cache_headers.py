@@ -13,7 +13,6 @@ pytestmark = pytest.mark.django_db
 STAFF_ADDRESSES = [
     "/manage/",
     "/api/v1/manage/applications/",
-    "/api/v1/manage/applications/export.csv",
 ]
 
 

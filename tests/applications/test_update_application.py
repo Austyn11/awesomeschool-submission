@@ -6,7 +6,7 @@ from applications import services
 from applications.models import Application, ApplicationStatusLog
 from applications.services import update_application
 from common.errors import Conflict, ValidationFailed
-from tests.factories import kst, make_application, make_course, make_user
+from tests.factories import kst, make_application, make_closed_course, make_course, make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -110,8 +110,7 @@ def test_app01_update_keeping_own_email_is_allowed(staff):
 
 
 def test_app02_unchanged_past_contact_date_is_not_checked_again(staff):
-    # 날짜가 지난 완료 신청이다. 같은 날짜가 실려 와도 "내일 이후"를 다시 묻지 않는다.
-    # (완료되지 않은 채 날짜가 지난 신청은 종료라서 고칠 수 없다. APP-10)
+    # 연락 가능 날짜가 지난 신청이다. 같은 날짜가 실려 와도 "내일 이후"를 다시 묻지 않는다.
     application = make_application(contact_date=date(2026, 3, 9), status="completed")
 
     update(application, staff, address="부산시 1", contact_date=date(2026, 3, 9))
@@ -223,20 +222,22 @@ def test_app05_concurrent_status_changes_keep_log_chain(run_concurrently):
     assert application.status == logs[1].to_status
 
 
-def test_app09_contact_date_limit_counts_from_received_date(staff, frozen_today):
-    # 3월 10일에 접수했다. 한도는 고치는 날이 아니라 접수일부터 센다.
-    # 한 달 뒤에도 진행 중이도록 연락 가능 날짜를 넉넉히 둔다.
-    application = make_application(contact_date=date(2026, 5, 1))
+def test_app09_changed_contact_date_is_at_most_a_week_before_deadline(staff, frozen_today):
+    # 담당자가 날짜를 옮길 때도 교육의 모집 마감 7일 전까지다. 고치는 날과는 무관하다.
+    course = make_course(application_deadline=date(2026, 6, 15))
+    application = make_application(course=course, contact_date=date(2026, 5, 1))
     frozen_today.move_to(kst(2026, 4, 10))
 
     update(application, staff, contact_date=date(2026, 6, 8))
 
     errors = errors_of(application, staff, contact_date=date(2026, 6, 9))
-    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+    assert errors == {
+        "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+    }
 
 
 def test_app09_other_fields_can_change_when_stored_date_is_beyond_limit(staff):
-    # 한도가 생기기 전에 접수된 먼 날짜의 신청도 다른 항목은 고칠 수 있다.
+    # 저장된 날짜가 범위 밖이어도(규칙이 바뀌기 전의 신청) 다른 항목은 고칠 수 있다.
     application = make_application(contact_date=date(2027, 1, 1))
 
     update(application, staff, address="부산시 1")
@@ -270,7 +271,7 @@ def conflict_of(application, staff, **changes):
     ],
 )
 def test_app10_closed_application_cannot_be_changed(staff, changes):
-    application = make_application(contact_date=YESTERDAY)
+    application = make_application(course=make_closed_course(), contact_date=YESTERDAY)
     before = Application.objects.filter(pk=application.pk).values().get()
 
     assert conflict_of(application, staff, **changes) == "application_closed"
@@ -288,23 +289,50 @@ def test_app10_application_due_today_can_still_be_changed(staff):
     assert (application.status, application.address) == ("completed", "부산시 1")
 
 
-def test_app10_application_closes_just_after_korean_midnight(staff, frozen_today):
-    application = make_application(contact_date=TODAY)
+def test_app10_application_closes_just_after_korean_midnight_of_the_deadline(staff, frozen_today):
+    # 모집 마감일 당일까지는 고칠 수 있다.
+    course = make_course(application_deadline=TODAY)
+    application = make_application(course=course, contact_date=date(2026, 3, 3))
+    update(application, staff, address="부산시 1")
     # 한국 시간 3월 11일 00:01. UTC로는 아직 3월 10일이다.
     frozen_today.move_to(kst(2026, 3, 11, 0, 1))
 
     assert conflict_of(application, staff, status="completed") == "application_closed"
 
 
+def test_app10_overdue_application_can_be_completed_until_the_deadline(staff):
+    # 연락 가능 날짜가 지났어도 모집 마감일 전이면 미처리가 아니다. 담당자가 늦게라도 연락하고
+    # 완료로 적을 수 있다. 이것이 연락 가능 날짜를 마감 7일 전까지로 둔 이유다.
+    application = make_application(contact_date=YESTERDAY)
+
+    update(application, staff, status="completed", name="박수정")
+
+    application.refresh_from_db()
+    assert (application.status, application.name) == ("completed", "박수정")
+
+
+def test_app10_overdue_application_can_move_its_date_until_the_deadline(staff):
+    application = make_application(contact_date=YESTERDAY, status="reviewing")
+
+    update(application, staff, contact_date=TOMORROW)
+
+    application.refresh_from_db()
+    assert application.contact_date == TOMORROW
+
+
 def test_app10_request_that_changes_nothing_on_closed_application_is_not_rejected(staff):
     # 지금과 같은 값만 실린 요청은 고치는 것이 없다. 거부하지 않는다.
-    application = make_application(contact_date=YESTERDAY, name="그대로")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, name="그대로"
+    )
 
     update(application, staff, name="그대로", status="received")
 
 
-def test_app10_completed_application_with_past_date_can_change_its_contents(staff):
-    application = make_application(contact_date=YESTERDAY, status="completed")
+def test_app10_completed_application_after_the_deadline_can_change_its_contents(staff):
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
     update(application, staff, name="박수정", email="park@example.com", address="부산시 1")
 
@@ -317,11 +345,13 @@ def test_app10_completed_application_with_past_date_can_change_its_contents(staf
 
 
 @pytest.mark.parametrize("status", ["received", "reviewing"])
-def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, status):
-    # 날짜가 지난 신청은 완료됐어도 상태를 되돌릴 수 없다.
-    application = make_application(contact_date=YESTERDAY, status="completed")
+def test_app10_completed_application_after_the_deadline_cannot_be_reopened(staff, status):
+    # 모집 마감일이 지난 신청은 완료됐어도 상태를 되돌릴 수 없다.
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
-    assert conflict_of(application, staff, status=status) == "contact_date_passed"
+    assert conflict_of(application, staff, status=status) == "deadline_passed"
 
     application.refresh_from_db()
     assert application.status == "completed"
@@ -335,18 +365,20 @@ def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, st
         {"status": "received", "contact_date": TOMORROW},
     ],
 )
-def test_app10_date_of_completed_application_cannot_change_after_it_passed(staff, changes):
-    # 날짜가 지나면 담당자도 날짜를 고칠 수 없다. 날짜를 옮겨 되돌리는 길도 없다.
-    application = make_application(contact_date=YESTERDAY, status="completed")
+def test_app10_date_of_completed_application_cannot_change_after_the_deadline(staff, changes):
+    # 모집 마감일이 지나면 담당자도 날짜를 고칠 수 없다. 날짜를 옮겨 되돌리는 길도 없다.
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
-    assert conflict_of(application, staff, **changes) == "contact_date_passed"
+    assert conflict_of(application, staff, **changes) == "deadline_passed"
 
     application.refresh_from_db()
     assert (application.status, application.contact_date) == ("completed", YESTERDAY)
 
 
-def test_app10_date_of_completed_application_can_change_until_its_date(staff):
-    # 날짜 당일까지는 고칠 수 있다.
+def test_app10_date_of_completed_application_can_change_before_the_deadline(staff):
+    # 모집 마감일 전에는 완료된 신청의 날짜도 고칠 수 있다.
     application = make_application(contact_date=TODAY, status="completed")
 
     update(application, staff, contact_date=TOMORROW)
@@ -368,12 +400,14 @@ def test_app01_reopening_is_rejected_when_another_application_is_active(staff):
     assert done.status == "completed"
 
 
-def test_app01_reopening_is_accepted_when_the_other_application_is_finished(staff):
+def test_app01_reopening_is_accepted_when_the_other_applications_are_completed(staff):
     course = make_course()
     done = make_application(
         course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
     )
-    make_application(course=course, email="kim@example.com", contact_date=YESTERDAY)
+    make_application(
+        course=course, email="kim@example.com", contact_date=YESTERDAY, status="completed"
+    )
     make_application(
         course=course, email="kim@example.com", contact_date=date(2026, 3, 21), status="completed"
     )
@@ -384,9 +418,22 @@ def test_app01_reopening_is_accepted_when_the_other_application_is_finished(staf
     assert done.status == "received"
 
 
-def test_app01_email_can_change_to_one_used_only_by_finished_applications(staff):
+def test_app01_reopening_is_rejected_when_an_overdue_application_is_not_completed(staff):
+    # 연락 가능 날짜가 지난 신청도 모집 마감일 전에는 진행 중이다.
     course = make_course()
-    make_application(course=course, email="taken@example.com", contact_date=YESTERDAY)
+    done = make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
+    )
+    make_application(course=course, email="kim@example.com", contact_date=YESTERDAY)
+
+    assert errors_of(done, staff, status="received") == {"status": [DUPLICATE]}
+
+
+def test_app01_email_can_change_to_one_used_only_by_completed_applications(staff):
+    course = make_course()
+    make_application(
+        course=course, email="taken@example.com", contact_date=YESTERDAY, status="completed"
+    )
     make_application(
         course=course, email="taken@example.com", contact_date=date(2026, 3, 30), status="completed"
     )

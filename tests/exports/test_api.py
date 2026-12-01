@@ -85,7 +85,6 @@ def test_export04_create_over_limit_is_400_with_guidance(staff_client, settings,
     assert response.status_code == 400
     (message,) = response.json()["errors"]["non_field_errors"]
     assert "기간" in message
-    assert "CSV" in message
     assert fake_sheets.calls == []
     assert not ExportJob.objects.exists()
 
@@ -97,15 +96,6 @@ def test_export05_create_without_settings_is_409(staff_client, no_sheets_setting
     assert response.json()["code"] == "sheets_not_configured"
     assert response.json()["message"]
     assert fake_sheets.calls == []
-
-
-def test_export05_csv_works_without_settings(staff_client, no_sheets_settings):
-    make_application()
-
-    response = staff_client.get("/api/v1/manage/applications/export.csv")
-
-    assert response.status_code == 200
-    assert len(b"".join(response.streaming_content).splitlines()) == 2
 
 
 def test_export_create_does_not_use_queue(staff_client, fake_sheets, queued_tasks):

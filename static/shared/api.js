@@ -12,7 +12,11 @@
   var DEFAULT_MESSAGE = "요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
   var NETWORK_MESSAGE = "서버에 연결하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.";
 
+  // 토큰은 요청할 때마다 쿠키에서 읽는다. 다른 탭에서 로그인하면 토큰이 바뀌는데, 페이지를
+  // 그릴 때의 값을 쓰면 먼저 열어 둔 화면의 요청이 모두 거절된다. 쿠키가 없으면 페이지의 값을 쓴다.
   function csrfToken() {
+    var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (match) return decodeURIComponent(match[1]);
     var meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute("content") : "";
   }

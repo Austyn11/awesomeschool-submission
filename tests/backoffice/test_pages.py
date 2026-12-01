@@ -10,7 +10,13 @@ from pytest_django.asserts import assertTemplateNotUsed, assertTemplateUsed
 
 from accounts.forms import LOGIN_ERROR
 from applications import selectors, services
-from tests.factories import make_application, make_course, make_notice, make_user
+from tests.factories import (
+    make_application,
+    make_closed_course,
+    make_course,
+    make_notice,
+    make_user,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -204,11 +210,10 @@ def test_list_page_keeps_filters_in_page_links(staff_client):
     assert next_pages
     for href in next_pages:
         assert query_of(href) == {**filters, "page": "2"}
-    # 정렬의 링크도 필터를 유지하고 첫 페이지로 간다.
-    sorts = [href for href in hrefs if query_of(href).get("ordering") == "-contact_date"]
-    assert sorts
-    for href in sorts:
-        assert query_of(href) == {**filters, "ordering": "-contact_date"}
+    # 머리글의 정렬 링크도 필터를 유지하고 첫 페이지로 간다.
+    sorts = [href for href in hrefs if query_of(href).get("ordering") == "-name"]
+    assert len(sorts) == 1
+    assert query_of(sorts[0]) == {**filters, "ordering": "-name"}
     # 상세로 가는 링크가 돌아올 목록의 주소를 가지고 간다.
     details = [href for href in hrefs if href.startswith("/manage/applications/")]
     assert len(details) == 20
@@ -306,7 +311,7 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
     for headers in ({}, PARTIAL):
         response = staff_client.get(
             LIST_URL,
-            {"ordering": "name", "mail": "sent", "contact_date_from": "어제"},
+            {"ordering": "address", "mail": "due_today", "contact_date_from": "어제"},
             headers=headers,
         )
         assert response.status_code == 400
@@ -320,16 +325,15 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
 
 
 def test_list_page_filter_form_keeps_current_values(staff_client):
-    make_course(slug="hidden-course", title="공개하지 않은 교육", is_published=False)
+    make_course(slug="python-basics", title="파이썬 기초")
 
     response = staff_client.get(
-        LIST_URL, {"course": "hidden-course", "q": "김 하나", "contact_date_to": "2026-03-15"}
+        LIST_URL, {"course": "python-basics", "q": "김 하나", "contact_date_to": "2026-03-15"}
     )
 
     page = html(response)
     assert '<form method="get"' in page
-    # 교육은 공개 여부와 무관하게 전부 고를 수 있다.
-    assert re.search(r'<option value="hidden-course"\s+selected>공개하지 않은 교육</option>', page)
+    assert re.search(r'<option value="python-basics"\s+selected>파이썬 기초</option>', page)
     assert 'value="김 하나"' in page
     assert 'value="2026-03-15"' in page
     for name in (
@@ -406,8 +410,8 @@ def test_detail_page_shows_fields_logs_and_notices(staff_client, staff):
     assert 'name="note"' in page
     assert f'data-url="/api/v1/manage/applications/{application.pk}/"' in page
     assert f'data-notice-url="/api/v1/manage/applications/{application.pk}/notice/"' in page
-    assert "안내 보내기" in page
-    assert response.context["notice_label"] == "오늘 발송 예정"
+    assert "안내 메일 발송" in page
+    assert response.context["notice_label"] == "예정"
 
     # 상태 이력: 이전 상태, 새 상태, 바꾼 사람, 메모
     history = page[page.index('id="status-logs"') : page.index('id="contact-notices"')]
@@ -491,42 +495,44 @@ def test_detail_page_keeps_list_address_from_next(staff_client):
     assert 'data-list-url="/manage/?status=received&amp;q=김&amp;page=2"' in html(response)
 
 
-# 종료된 신청(APP-10)
+# 미처리 신청(APP-10)
 
 
 def test_app10_list_page_shows_closed_instead_of_status_select(staff_client):
-    closed = make_application(name="김종료", contact_date=YESTERDAY, status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), name="김미처리", contact_date=YESTERDAY, status="reviewing"
+    )
     active = make_application(name="이진행", contact_date=TODAY)
 
     response = staff_client.get(LIST_URL)
 
     page = html(response)
-    # 종료된 행에는 상태를 고르는 칸이 없고 "종료" 표시가 있다.
+    # 미처리가 된 행에는 상태를 고르는 칸이 없고 "미처리" 표시가 있다.
     assert f'data-url="/api/v1/manage/applications/{closed.pk}/"' not in page
     assert f'data-url="/api/v1/manage/applications/{active.pk}/"' in page
-    assert ">종료</span>" in page
-    # 종료된 신청도 골라서 안내를 보낼 수 있다.
-    assert f'data-select-row value="{closed.pk}"' in page
-    # 상태 필터에서 종료를 고를 수 있다.
-    assert re.search(r'<option value="closed"\s*>종료</option>', page)
+    assert ">미처리</span>" in page
+    # 상태 필터에서 미처리를 고를 수 있다.
+    assert re.search(r'<option value="closed"\s*>미처리</option>', page)
 
 
 def test_app10_list_page_filters_closed_applications(staff_client):
-    closed = make_application(contact_date=YESTERDAY)
+    closed = make_application(course=make_closed_course(), contact_date=YESTERDAY)
     make_application(contact_date=TODAY)
 
     response = staff_client.get(LIST_URL, {"status": "closed"})
 
     assert [row["application"].pk for row in response.context["rows"]] == [closed.pk]
-    assert re.search(r'<option value="closed"\s+selected>종료</option>', html(response))
+    assert re.search(r'<option value="closed"\s+selected>미처리</option>', html(response))
 
 
 def test_app10_detail_page_of_closed_application_locks_the_form(staff_client):
-    application = make_application(contact_date=YESTERDAY, name="김종료")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, name="김미처리"
+    )
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "종료된 신청입니다" in page
+    assert "미처리 신청입니다" in page
     assert "<fieldset disabled" in page
     assert "data-save" not in page
     # 삭제와 안내 보내기는 그대로 쓸 수 있다.
@@ -539,17 +545,19 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "종료된 신청입니다" not in page
+    assert "미처리 신청입니다" not in page
     assert "<fieldset disabled" not in page
     assert "data-save" in page
 
 
-def test_app10_completed_application_after_its_date_locks_date_and_status_only(staff_client):
-    application = make_application(contact_date=YESTERDAY, status="completed")
+def test_app10_completed_application_after_the_deadline_locks_date_and_status_only(staff_client):
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "연락 가능 날짜가 지난 신청입니다" in page
+    assert "모집 마감일이 지난 신청입니다" in page
     assert re.search(r'id="edit-contact-date"[^>]*disabled', page)
     assert re.search(r'id="edit-status"[^>]*disabled', page)
     # 이름, 이메일, 주소는 고칠 수 있다.
@@ -558,13 +566,170 @@ def test_app10_completed_application_after_its_date_locks_date_and_status_only(s
     assert "data-save" in page
 
 
-def test_app10_list_page_has_no_status_select_for_completed_application_after_its_date(
+def test_app10_list_page_has_no_status_select_for_completed_application_after_the_deadline(
     staff_client,
 ):
-    make_application(contact_date=YESTERDAY, status="completed")
+    make_application(course=make_closed_course(), contact_date=YESTERDAY, status="completed")
     editable = make_application(contact_date=TODAY, status="completed")
 
     page = html(staff_client.get(LIST_URL))
 
     assert page.count("data-status-select") == 1
     assert f'aria-label="신청 {editable.pk}의 상태"' in page
+
+
+def test_list_page_course_filter_lists_courses_in_portal_order(staff_client):
+    # 오늘은 2026-03-10이다. 포털의 교육 목록과 같은 교육이 같은 순서로 나온다.
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="far", title="먼 교육", application_deadline=date(2026, 7, 1))
+    make_course(slug="near", title="가까운 교육", application_deadline=date(2026, 4, 1))
+
+    response = staff_client.get(LIST_URL)
+
+    assert [course.slug for course in response.context["courses"]] == ["near", "far", "closed"]
+
+
+def test_list_page_every_column_has_ascending_and_descending_buttons(staff_client):
+    # 정렬은 표의 머리글에서 한다. 칸마다 ▲와 ▼가 있고, 위의 필터에는 정렬 상자가 없다.
+    make_application()
+
+    response = staff_client.get(LIST_URL, {"ordering": "-name", "status": "received"})
+
+    page = html(response)
+    head = re.search(r"<thead>.*?</thead>", page, re.S).group(0)
+    labels = ["번호", "교육", "이름", "이메일", "연락 가능 날짜", "상태", "안내 메일", "접수 시각"]
+    assert [column["label"] for column in response.context["columns"]] == labels
+    assert head.count("data-sort") == 16
+    for label in labels:
+        assert f'aria-label="{label} 오름차순으로 정렬"' in head
+        assert f'aria-label="{label} 내림차순으로 정렬"' in head
+    # 지금의 정렬은 그 칸에만 표시된다.
+    assert head.count("aria-sort=") == 1
+    assert 'aria-sort="descending"' in head
+    assert head.count('aria-current="true"') == 1
+    assert "filter-ordering" not in page
+    # "조회"를 눌러도 정렬이 유지되게 필터 폼이 지금의 값을 함께 보낸다.
+    assert re.search(
+        r'<input type="hidden" name="ordering" value="-name" data-ordering-field>', page
+    )
+
+
+def test_list_page_sort_request_can_return_only_the_list(staff_client):
+    # 머리글의 링크를 스크립트가 가로채 목록 조각만 다시 받는다.
+    make_application()
+
+    partial = staff_client.get(LIST_URL, {"ordering": "-mail"}, headers={"X-Partial": "list"})
+
+    assert partial.status_code == 200
+    assert "data-list-fragment" in html(partial)
+    assert "data-sort" in html(partial)
+    assert "<form" not in html(partial)
+
+
+def test_list_page_shows_the_list_before_the_export_panel(staff_client):
+    # 담당자가 먼저 보는 것은 목록이다. 내보내기 영역은 그 아래에 둔다.
+    make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert page.index('id="application-list"') < page.index('class="export-panel"')
+
+
+def test_list_page_has_no_bulk_notice_controls(staff_client):
+    # 안내 메일은 신청 상세에서 한 건씩 보낸다. 목록에는 고르는 칸도 여러 건 발송 버튼도 없다.
+    make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert "data-bulk-notice" not in page
+    assert "data-bulk-url" not in page
+    assert 'type="checkbox"' not in page
+
+
+def test_detail_page_asks_before_sending_a_notice(staff_client):
+    # 발송 버튼은 바로 보내지 않고 확인 창을 먼저 연다.
+    application = make_application()
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    assert re.search(r"<button[^>]*data-notice-send[^>]*>안내 메일 발송</button>", page)
+    dialog = re.search(r'<dialog id="send-dialog".*?</dialog>', page, re.S).group(0)
+    assert "안내 메일을 수동으로 발송할까요?" in dialog
+    assert "data-send-confirm" in dialog
+    assert "data-dialog-cancel" in dialog
+
+
+def test_list_page_rows_can_be_opened_by_clicking_anywhere(staff_client):
+    # 줄에 표시를 두고 스크립트가 그 줄의 번호 링크로 보낸다. 링크는 그대로 있어 스크립트가
+    # 없어도, 키보드로도 들어갈 수 있다.
+    application = make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    row = re.search(r"<tr data-row-link>.*?</tr>", page, re.S).group(0)
+    assert re.search(
+        rf'<a href="/manage/applications/{application.pk}/\?next=[^"]*" data-row-target>', row
+    )
+
+
+def test_detail_page_date_input_only_offers_dates_in_range(staff_client):
+    # 오늘은 2026-03-10이다. 달력에서 내일부터 모집 마감 7일 전까지만 고를 수 있다.
+    # 화면의 편의이고, 범위 밖의 값은 서비스가 거절한다.
+    course = make_course(application_deadline=date(2026, 6, 15))
+    application = make_application(course=course, contact_date=date(2026, 3, 20))
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
+    assert 'min="2026-03-11"' in field
+    assert 'max="2026-06-08"' in field
+
+
+def test_list_page_empty_row_spans_the_eight_columns(staff_client):
+    page = html(staff_client.get(LIST_URL))
+
+    assert 'colspan="8" class="bo-empty"' in page
+
+
+def test_list_page_email_cell_is_left_out_of_row_click(staff_client):
+    # 이메일은 두 번 눌러 골라 복사할 수 있어야 한다.
+    make_application(email="copy@example.com")
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert "<td data-no-row-link>copy@example.com</td>" in page
+
+
+def test_detail_page_locks_date_when_no_date_can_be_chosen(staff_client):
+    # 오늘은 2026-03-10이다. 모집 마감이 3월 17일이면 마지막 연락 가능 날짜가 오늘이라
+    # 내일 이후로 옮길 날짜가 없다. 고를 수 있다고 안내하지 않고 이유를 보여 준다.
+    course = make_course(application_deadline=date(2026, 3, 17))
+    application = make_application(course=course, contact_date=date(2026, 3, 10))
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
+    assert " disabled" in field
+    assert "고를 수 있는 날짜가 남지 않아 옮길 수 없습니다" in page
+    assert "까지 고를 수 있습니다" not in page
+
+
+def test_detail_page_tells_when_a_manual_notice_is_still_waiting(staff_client, staff):
+    application = make_application()
+    assert "발송을 기다리는 안내 메일이 있습니다" not in html(
+        staff_client.get(f"/manage/applications/{application.pk}/")
+    )
+
+    make_notice(application, kind="manual", status="pending", requested_by=staff)
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+    assert "발송을 기다리는 안내 메일이 있습니다" in page
+
+
+def test_staff_not_found_page_links_back_to_the_application_list(staff_client):
+    response = staff_client.get("/manage/applications/999999/")
+
+    assert response.status_code == 404
+    page = html(response)
+    assert 'href="/manage/"' in page
+    assert "신청 목록으로" in page

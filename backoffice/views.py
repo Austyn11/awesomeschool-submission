@@ -4,12 +4,15 @@
 여기에는 POST를 받는 뷰가 없다.
 """
 
+from datetime import timedelta
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
@@ -34,16 +37,21 @@ FILTER_NAMES = (
     "q",
     "ordering",
 )
-ORDERING_LABELS = {
-    "-created_at": "최근 접수 순",
-    "created_at": "오래된 접수 순",
-    "contact_date": "연락 가능 날짜 빠른 순",
-    "-contact_date": "연락 가능 날짜 늦은 순",
-}
+# 표의 칸. (정렬의 기준, 머리글) 순서대로다. 칸마다 오름차순과 내림차순의 단추를 둔다.
+COLUMNS = (
+    ("id", "번호"),
+    ("course", "교육"),
+    ("name", "이름"),
+    ("email", "이메일"),
+    ("contact_date", "연락 가능 날짜"),
+    ("status", "상태"),
+    ("mail", "안내 메일"),
+    ("created_at", "접수 시각"),
+)
 
 
 def _notice_display(application: Application) -> dict:
-    """화면의 "안내" 칸. 값과 문구는 조회 함수의 것을 쓴다. 여기서 다시 계산하지 않는다."""
+    """화면의 "안내 메일" 칸. 값과 문구는 조회 함수의 것을 쓴다. 여기서 다시 계산하지 않는다."""
     state = selectors.notice_state(application)
     tone = failure_tone_of(application.notice_error_kind) if state == "failed" else None
     return {
@@ -65,18 +73,30 @@ def _url_with(request, **changes) -> str:
     return f"{request.path}?{encoded}" if encoded else request.path
 
 
-def _sort_link(request, field: str, current: str) -> dict:
-    """표 머리의 정렬 링크. 지금 그 항목의 오름차순이면 내림차순으로, 아니면 오름차순으로."""
-    target = f"-{field}" if current == field else field
-    direction = {field: "오름차순", f"-{field}": "내림차순"}.get(current, "")
-    return {"url": _url_with(request, ordering=target, page=None), "direction": direction}
+def _columns(request, ordering: str) -> list[dict]:
+    """표의 머리글. 칸마다 두 정렬의 주소와, 지금 그 칸으로 정렬 중이면 방향을 준다.
+
+    정렬을 바꾸면 첫 페이지로 간다. 순서가 바뀌면 지금 페이지의 뜻이 없다.
+    """
+    columns = []
+    for field, label in COLUMNS:
+        current = {field: "ascending", f"-{field}": "descending"}.get(ordering, "")
+        columns.append(
+            {
+                "label": label,
+                "current": current,
+                "ascending_url": _url_with(request, ordering=field, page=None),
+                "descending_url": _url_with(request, ordering=f"-{field}", page=None),
+            }
+        )
+    return columns
 
 
 class ApplicationListPageView(StaffRequiredMixin, View):
     def get(self, request):
         errors: dict[str, list[str]] = {}
         try:
-            # 조회 조건은 해석하지 않고 그대로 넘긴다. 목록 API, CSV와 같은 해석을 쓴다.
+            # 조회 조건은 해석하지 않고 그대로 넘긴다. 목록 API, Sheets와 같은 해석을 쓴다.
             applications = selectors.list_applications(request.GET)
         except ValidationFailed as exc:
             # 주소를 손으로 고친 경우다. 빈 목록과 파라미터별 문구를 보여 준다.
@@ -102,10 +122,7 @@ class ApplicationListPageView(StaffRequiredMixin, View):
             "next_url": (
                 _url_with(request, page=page.next_page_number()) if page.has_next() else None
             ),
-            "sort": {
-                "created_at": _sort_link(request, "created_at", ordering),
-                "contact_date": _sort_link(request, "contact_date", ordering),
-            },
+            "columns": _columns(request, ordering),
             # 상세에서 돌아올 주소. 필터와 페이지를 그대로 가지고 간다.
             "current_url": request.get_full_path(),
             "status_choices": Application.Status.choices,
@@ -124,18 +141,14 @@ class ApplicationListPageView(StaffRequiredMixin, View):
                     "filters": {
                         name: request.GET.get(name, "").replace("\x00", "") for name in FILTER_NAMES
                     },
-                    # 공개 여부와 무관하게 전부. 공개를 내린 교육의 신청도 찾을 수 있어야 한다.
-                    "courses": Course.objects.order_by("title", "id"),
-                    # 상태 필터는 보이는 상태다. 저장된 세 상태에 "종료"가 더 있다.
+                    # 포털의 교육 목록과 같은 교육을 같은 순서로 보여 준다.
+                    "courses": Course.objects.in_list_order(timezone.localdate()),
+                    # 상태 필터는 보이는 상태다. 저장된 세 상태에 "미처리"가 더 있다.
                     "status_filter_choices": selectors.SHOWN_STATUS_CHOICES,
                     "mail_choices": [
                         (value, selectors.NOTICE_STATE_LABELS[value])
                         for value in selectors.MAIL_FILTERS
                     ],
-                    "ordering_choices": [
-                        (value, ORDERING_LABELS[value]) for value in selectors.ORDERING_CHOICES
-                    ],
-                    "ordering": ordering,
                 }
             )
             response = render(request, "backoffice/application_list.html", context, status=status)
@@ -173,6 +186,7 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             {"notice": notice, "failure_label": FAILURE_TONE_LABELS.get(notice.failure_tone(), "")}
             for notice in selectors.contact_notices_of(application)
         ]
+        tomorrow = timezone.localdate() + timedelta(days=1)
         context = {
             "application": application,
             **_notice_display(application),
@@ -180,6 +194,17 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             "notices": notices,
             "status_choices": Application.Status.choices,
             "closed_label": selectors.CLOSED_LABEL,
+            # 날짜 입력란의 min이다. max는 교육의 마지막 연락 가능 날짜다. 화면의 편의이고
+            # 검증은 서비스가 한다.
+            "min_contact_date": tomorrow,
+            # 모집이 닫혀 고를 날짜가 없는 경우. 입력란을 잠그고 이유를 보여 준다.
+            "date_range_is_empty": application.course.last_contact_date() < tomorrow,
+            "contact_date_gap_days": settings.CONTACT_DATE_DEADLINE_GAP_DAYS,
+            # 큐에 넣지 못해 대기로 남은 수동 요청이 있으면 언제 나가는지를 알려 준다.
+            "manual_notice_is_waiting": any(
+                row["notice"].kind == "manual" and row["notice"].status == "pending"
+                for row in notices
+            ),
             "list_url": _list_url_from(request),
         }
         return render(request, "backoffice/application_detail.html", context)

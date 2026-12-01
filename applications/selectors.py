@@ -1,6 +1,6 @@
 """신청을 읽는 조회 함수. 신청의 조회는 이 파일만 한다(AGENTS.md "핵심 원칙").
 
-관리자 화면의 목록, 목록 API, CSV, Sheets가 같은 함수를 쓴다. 경로마다 필터의 동작과
+관리자 화면의 목록, 목록 API, Sheets가 같은 함수를 쓴다. 경로마다 필터의 동작과
 안내의 상태가 달라지지 않는다.
 """
 
@@ -14,6 +14,8 @@ from django.db.models import (
     Case,
     Exists,
     ExpressionWrapper,
+    F,
+    IntegerField,
     OuterRef,
     Q,
     QuerySet,
@@ -21,7 +23,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Collate
 from django.utils import timezone
 
 from common.errors import ValidationFailed
@@ -30,22 +32,33 @@ from .models import Application, ApplicationStatusLog, ContactNotice
 
 # 안내의 상태와 화면의 문구(docs/spec.md 8절 "안내의 상태")
 NOTICE_STATE_LABELS = {
-    "sent": "발송 완료",
-    "due_today": "오늘 발송 예정",
     "scheduled": "예정",
+    "sent": "발송 완료",
     "failed": "실패",
-    "none": "",
     "missed": "미발송",
 }
-# 목록의 mail 조건으로 고를 수 있는 값. 담당자가 직접 보낼 신청을 찾는 데 쓴다.
-MAIL_FILTERS = ("missed", "failed")
-# 허용하는 정렬. 첫 값이 기본이다.
-ORDERING_CHOICES = ("-created_at", "created_at", "contact_date", "-contact_date")
+# 목록의 mail 조건으로 고를 수 있는 값. 칸에 보이는 값 전부다.
+MAIL_FILTERS = tuple(NOTICE_STATE_LABELS)
+# 정렬의 기준. 목록의 칸마다 하나다. 값은 주소의 ordering에 쓰는 이름이고, 앞에 "-"를
+# 붙이면 내림차순이다.
+ORDERING_FIELDS = ("id", "course", "name", "email", "contact_date", "status", "mail", "created_at")
+# 허용하는 정렬. 첫 값이 기본(최근 접수 순)이다.
+ORDERING_CHOICES = (
+    "-created_at",
+    "created_at",
+    *(f"{sign}{field}" for field in ORDERING_FIELDS if field != "created_at" for sign in ("", "-")),
+)
+# 글자의 순서. DB의 기본 정렬 규칙에 기대지 않는다. 한글은 가나다순, 영문은 대소문자를
+# 가리지 않는 순서가 된다.
+TEXT_COLLATION = "ko-x-icu"
+# 상태와 안내 메일은 글자순이 아니라 뜻의 순서로 늘어놓는다.
+STATUS_ORDER = ("received", "reviewing", "completed")
+NOTICE_STATE_ORDER = tuple(NOTICE_STATE_LABELS)
 
-# 종료(docs/spec.md 5절 "종료"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
+# 미처리(docs/spec.md 5절 "미처리"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
 CLOSED = "closed"
-CLOSED_LABEL = "종료"
-# 목록의 status 조건으로 고를 수 있는 값과 문구. 저장된 세 상태에 "종료"를 더한 "보이는 상태"다.
+CLOSED_LABEL = "미처리"
+# 목록의 status 조건으로 고를 수 있는 값과 문구. 저장된 세 상태에 "미처리"를 더한 "보이는 상태"다.
 SHOWN_STATUS_CHOICES = (*Application.Status.choices, (CLOSED, CLOSED_LABEL))
 SHOWN_STATUS_VALUES = tuple(value for value, _ in SHOWN_STATUS_CHOICES)
 
@@ -62,10 +75,10 @@ def with_notice_state(
     """신청마다 안내의 상태를 주석으로 붙인다.
 
     - notice_state_value: NOTICE_STATE_LABELS의 키 가운데 하나
-    - notice_error_kind: 지금 날짜의 가장 최근 실패 기록의 오류 종류(없으면 빈 문자열)
+    - notice_error_kind: 지금 날짜의 기록 가운데 가장 최근 실패한 시도의 오류 종류(없으면 빈 문자열)
 
     안내의 상태를 정하는 식은 여기 한 곳에만 있다. notice_state()와 목록의 mail 조건이
-    이 식을 쓴다. 그래서 필터 "미발송"은 값이 미발송인 신청과 정확히 같다.
+    이 식을 쓴다. 그래서 필터의 값은 칸에 그 값이 보이는 신청과 정확히 같다.
 
     지금의 연락 가능 날짜에 대한 기록만 본다. 취소된 기록은 없는 것과 같다.
     값은 저장하지 않는다. 날짜가 지난 대기 기록의 상태를 바꿔 적지 않고 여기서 계산한다.
@@ -83,22 +96,27 @@ def with_notice_state(
     manual_pending = has(kind=ContactNotice.Kind.MANUAL, status=ContactNotice.Status.PENDING)
     auto_pending = has(kind=ContactNotice.Kind.AUTO, status=ContactNotice.Status.PENDING)
     failed = has(status=ContactNotice.Status.FAILED)
+    not_completed = ~Q(status=Application.Status.COMPLETED)
 
-    latest_failure = (
-        current.filter(status=ContactNotice.Status.FAILED).order_by("-id").values("error_kind")[:1]
-    )
+    # 실패로 끝난 기록과, 시도가 실패한 채 대기로 남은 기록의 가장 최근 오류다. 한두 번
+    # 실패한 채 날짜를 넘긴 자동 안내도 왜 실패했는지를 보여 준다.
+    latest_failure = current.exclude(error_kind="").order_by("-id").values("error_kind")[:1]
 
     # 위에서부터 먼저 맞는 것이 답이다.
     return queryset.annotate(
         notice_state_value=Case(
+            # 나갔다.
             When(sent, then=Value("sent")),
-            When(manual_pending | (auto_pending & Q(contact_date=today)), then=Value("due_today")),
-            When(auto_pending & Q(contact_date__gt=today), then=Value("scheduled")),
-            When(failed, then=Value("failed")),
+            # 보낼 메일이 대기 중이다. 수동 요청은 곧, 자동 안내는 그 날짜에 나간다.
             When(
-                Q(status=Application.Status.COMPLETED) | Q(contact_date__gt=today),
-                then=Value("none"),
+                manual_pending | (auto_pending & Q(contact_date__gte=today)),
+                then=Value("scheduled"),
             ),
+            # 보냈어야 하는데 시스템 문제로 나가지 않았다. 시도했으나 실패한 것과, 발송 작업이
+            # 돌지 않아 대기인 채 날짜를 넘긴 것이다. 담당자가 직접 다시 보낸다.
+            When(failed | (auto_pending & not_completed), then=Value("failed")),
+            # 보낼 예약이 없어 나가지 않았다. 수동 발송 없이 완료로 바꿨거나, 날짜 당일이나
+            # 그 뒤에 완료를 되돌린 경우다.
             default=Value("missed"),
         ),
         notice_error_kind=Coalesce(Subquery(latest_failure), Value("")),
@@ -108,23 +126,24 @@ def with_notice_state(
 def with_closed_state(
     queryset: QuerySet[Application], today: date | None = None
 ) -> QuerySet[Application]:
-    """신청마다 종료 여부(is_closed)와 날짜가 지났는지(is_date_passed)를 주석으로 붙인다.
+    """신청마다 미처리 여부(is_closed)와 모집 마감일이 지났는지(is_deadline_passed)를 붙인다.
 
-    완료되지 않은 채 연락 가능 날짜가 지난 신청이 종료다. Application.is_closed_on과 같은
-    식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
+    완료되지 않은 채 교육의 모집 마감일이 지난 신청이 미처리다. Application.is_closed_on과
+    같은 식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
     """
     today = today or timezone.localdate()
-    closed = ~Q(status=Application.Status.COMPLETED) & Q(contact_date__lt=today)
-    # 날짜가 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는 데 쓴다.
-    passed = Q(contact_date__lt=today)
+    # 모집 마감일이 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는
+    # 데 쓴다.
+    passed = Q(course__application_deadline__lt=today)
+    closed = ~Q(status=Application.Status.COMPLETED) & passed
     return queryset.annotate(
         is_closed=ExpressionWrapper(closed, output_field=BooleanField()),
-        is_date_passed=ExpressionWrapper(passed, output_field=BooleanField()),
+        is_deadline_passed=ExpressionWrapper(passed, output_field=BooleanField()),
     )
 
 
 def status_label(application: Application, today: date | None = None) -> str:
-    """화면과 내보내기의 "상태" 문구. 종료된 신청은 저장된 상태 대신 "종료"다.
+    """화면과 내보내기의 "상태" 문구. 미처리 신청은 저장된 상태 대신 "미처리"다.
 
     목록이나 get_application으로 얻은 신청은 주석의 값을 쓴다.
     """
@@ -159,6 +178,40 @@ def _parse_date(value: Any) -> date | None:
         return None
 
 
+def _rank(field: str, values: tuple[str, ...], default: int) -> Case:
+    """값의 순서를 숫자로 바꾼다. values에 없는 값은 default다."""
+    whens = [When(**{field: value}, then=Value(index)) for index, value in enumerate(values)]
+    return Case(*whens, default=Value(default), output_field=IntegerField())
+
+
+def _ordered(queryset: QuerySet[Application], ordering: str) -> QuerySet[Application]:
+    """허용된 정렬 하나를 적용한다. with_notice_state와 with_closed_state가 붙은 쿼리셋을 받는다.
+
+    값이 같을 때는 번호로 순서를 정한다. 페이지 사이에 행이 겹치거나 빠지지 않는다.
+    """
+    descending = ordering.startswith("-")
+    field = ordering.lstrip("-")
+    if field in ("name", "email"):
+        key = Collate(F(field), TEXT_COLLATION)
+    elif field == "course":
+        key = Collate(F("course__title"), TEXT_COLLATION)
+    elif field == "status":
+        # 화면에 보이는 상태의 순서다. 미처리는 저장된 상태와 무관하게 맨 뒤다.
+        key = Case(
+            When(is_closed=True, then=Value(len(STATUS_ORDER))),
+            default=_rank("status", STATUS_ORDER, default=len(STATUS_ORDER)),
+            output_field=IntegerField(),
+        )
+    elif field == "mail":
+        key = _rank("notice_state_value", NOTICE_STATE_ORDER, default=len(NOTICE_STATE_ORDER))
+    else:
+        key = F(field)
+    tie_breaker = F("id")
+    if descending:
+        return queryset.order_by(key.desc(), tie_breaker.desc())
+    return queryset.order_by(key.asc(), tie_breaker.asc())
+
+
 def list_applications(
     filters: Mapping[str, Any] | None = None, *, today: date | None = None
 ) -> QuerySet[Application]:
@@ -184,7 +237,7 @@ def list_applications(
 
     status = _given(filters, "status")
     if status is not None:
-        # 보이는 상태로 거른다. 종료된 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
+        # 보이는 상태로 거른다. 미처리 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
         if status == CLOSED:
             queryset = queryset.filter(is_closed=True)
         elif status in Application.Status.values:
@@ -221,9 +274,7 @@ def list_applications(
 
     ordering = _given(filters, "ordering") or ORDERING_CHOICES[0]
     if ordering in ORDERING_CHOICES:
-        # 값이 같을 때는 번호로 순서를 정한다. 페이지 사이에 행이 겹치거나 빠지지 않는다.
-        tie_breaker = "-id" if ordering.startswith("-") else "id"
-        queryset = queryset.order_by(ordering, tie_breaker)
+        queryset = _ordered(queryset, ordering)
     else:
         errors["ordering"] = [MSG_BAD_ORDERING]
 
@@ -249,7 +300,7 @@ def contact_notices_of(application: Application) -> QuerySet[ContactNotice]:
 
 
 def notice_state(application: Application, today: date | None = None) -> str:
-    """안내의 상태 한 값. 화면의 "안내" 칸은 이 값을 쓴다. 문구는 NOTICE_STATE_LABELS다.
+    """안내의 상태 한 값. 화면의 "안내 메일" 칸은 이 값을 쓴다. 문구는 NOTICE_STATE_LABELS다.
 
     목록이나 get_application으로 얻은 신청은 주석의 값을 그대로 돌려준다. 그렇지 않거나
     날짜를 따로 주면 같은 식으로 한 번 조회한다.

@@ -28,7 +28,6 @@ PLACEHOLDERS = {
     "tests/notifications/test_tasks.py": "c",
     "exports/services.py": "d",
     "exports/sheets.py": "d",
-    "exports/csv.py": "d",
     "exports/api.py": "d",
     "exports/serializers.py": "d",
     "exports/urls.py": "d",

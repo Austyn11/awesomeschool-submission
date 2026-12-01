@@ -1,4 +1,4 @@
-{# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태를 바꾸거나 안내를 요청한 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
+{# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태나 정렬을 바꾼 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
 <div data-list-fragment data-page="{{ page.number }}">
   {# 전체 페이지에서는 필터의 입력란 옆에 문구가 있다. 조각만 받을 때는 여기에 보여 준다. #}
   {% if is_partial %}{% for message in error_list %}
@@ -6,43 +6,44 @@
   {% endfor %}{% endif %}
   <div class="bo-toolbar">
     <p>전체 {{ page.paginator.count }}건 · {{ page.number }} / {{ page.paginator.num_pages }} 페이지</p>
-    <button type="button" class="button" data-bulk-notice{% if not rows %} disabled{% endif %}>고른 신청에 안내 보내기</button>
   </div>
   <div class="bo-table-wrap">
     <table class="bo-table">
       <thead>
         <tr>
-          <th scope="col"><input type="checkbox" data-select-all aria-label="이 페이지의 신청을 모두 고르기"></th>
-          <th scope="col">번호</th>
-          <th scope="col">교육</th>
-          <th scope="col">이름</th>
-          <th scope="col">이메일</th>
-          <th scope="col"{% if sort.contact_date.direction %} aria-sort="{% if sort.contact_date.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
-            <a href="{{ sort.contact_date.url }}">연락 가능 날짜</a>{% if sort.contact_date.direction %} <span class="muted">{{ sort.contact_date.direction }}</span>{% endif %}
+          {# 칸마다 오름차순(▲)과 내림차순(▼)의 단추를 둔다. 링크라서 스크립트가 없어도 되고, #}
+          {# 스크립트가 있으면 application-list.js가 페이지를 다시 열지 않고 목록만 바꾼다. #}
+          {% for column in columns %}
+          <th scope="col"{% if column.current %} aria-sort="{{ column.current }}"{% endif %}>
+            <span class="bo-sort">
+              <span>{{ column.label }}</span>
+              <span class="bo-sort__buttons">
+                <a class="bo-sort__button{% if column.current == 'ascending' %} is-active{% endif %}" href="{{ column.ascending_url }}" data-sort aria-label="{{ column.label }} 오름차순으로 정렬"{% if column.current == 'ascending' %} aria-current="true"{% endif %}>▲</a>
+                <a class="bo-sort__button{% if column.current == 'descending' %} is-active{% endif %}" href="{{ column.descending_url }}" data-sort aria-label="{{ column.label }} 내림차순으로 정렬"{% if column.current == 'descending' %} aria-current="true"{% endif %}>▼</a>
+              </span>
+            </span>
           </th>
-          <th scope="col">상태</th>
-          <th scope="col">안내</th>
-          <th scope="col"{% if sort.created_at.direction %} aria-sort="{% if sort.created_at.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
-            <a href="{{ sort.created_at.url }}">접수 시각</a>{% if sort.created_at.direction %} <span class="muted">{{ sort.created_at.direction }}</span>{% endif %}
-          </th>
+          {% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
         {% with application=row.application %}
-        <tr>
-          <td><input type="checkbox" data-select-row value="{{ application.pk }}" aria-label="신청 {{ application.pk }} 고르기"></td>
-          <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}">{{ application.pk }}</a></td>
+        {# 줄의 어디를 눌러도 상세로 간다(application-list.js). 번호의 링크는 그대로 둔다. #}
+        {# 키보드와 화면 낭독기는 그 링크로 들어가고, 스크립트가 없어도 된다. #}
+        <tr data-row-link>
+          <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}" data-row-target>{{ application.pk }}</a></td>
           <td class="bo-table__wrap">{{ application.course.title }}</td>
           <td>{{ application.name }}</td>
-          <td>{{ application.email }}</td>
+          {# 이메일은 두 번 눌러 골라 복사할 수 있게 줄 누름에서 뺀다. #}
+          <td data-no-row-link>{{ application.email }}</td>
           <td>{{ application.contact_date|date:"Y-m-d" }}</td>
           <td>
-            {# 종료된 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
+            {# 미처리 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
             {% if application.is_closed %}
             <span class="bo-status bo-status--closed">{{ closed_label }}</span>
-            {% elif application.is_date_passed %}
-            {# 날짜가 지난 완료 신청도 상태를 바꿀 수 없다. #}
+            {% elif application.is_deadline_passed %}
+            {# 모집 마감일이 지난 완료 신청도 상태를 바꿀 수 없다. #}
             <span class="bo-status">{{ application.get_status_display }}</span>
             {% else %}
             <select data-status-select data-url="{% url 'api-manage-application-detail' application.pk %}" data-current="{{ application.status }}" aria-label="신청 {{ application.pk }}의 상태">
@@ -60,7 +61,7 @@
         </tr>
         {% endwith %}
         {% empty %}
-        <tr><td colspan="9" class="bo-empty">조건에 맞는 신청이 없습니다.</td></tr>
+        <tr><td colspan="8" class="bo-empty">조건에 맞는 신청이 없습니다.</td></tr>
         {% endfor %}
       </tbody>
     </table>

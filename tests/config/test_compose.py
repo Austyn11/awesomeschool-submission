@@ -60,3 +60,43 @@ def test_mailpit_image_is_pinned():
 def test_local_run_seeds_demo_data_by_default():
     # 평가자의 첫 실행에는 샘플 데이터가 들어간다. 끄려면 SEED_DEMO=0을 준다.
     assert "SEED_DEMO: ${SEED_DEMO:-1}" in COMPOSE
+
+
+def test_proxy_count_reaches_the_containers():
+    # 요청 수 제한이 요청자의 주소를 세려면 앞에 선 프록시의 수를 알아야 한다.
+    # .env에 적은 값이 컨테이너까지 가야 한다.
+    shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
+    assert "NUM_PROXIES: ${NUM_PROXIES:-1}" in shared
+
+
+def test_mail_server_can_be_changed_and_defaults_to_mailpit():
+    # 값을 주지 않으면 가짜 메일함으로 간다. 워커가 메일을 보내므로 모든 컨테이너가 같이 받는다.
+    shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
+    for line in (
+        "EMAIL_HOST: ${EMAIL_HOST:-mailpit}",
+        'EMAIL_PORT: "${EMAIL_PORT:-1025}"',
+        "EMAIL_USE_TLS: ${EMAIL_USE_TLS:-0}",
+        "EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}",
+        "EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}",
+    ):
+        assert line in shared, line
+
+
+def test_copied_example_env_still_sends_to_mailpit():
+    # README는 포트가 겹칠 때 .env.example을 .env로 복사하라고 한다. 그대로 복사해도
+    # 메일 서버가 컨테이너 밖(localhost)을 가리키지 않게 주소와 포트를 비워 둔다.
+    example = (settings.BASE_DIR / ".env.example").read_text()
+    assert "\nEMAIL_HOST=\n" in example
+    assert "\nEMAIL_PORT=\n" in example
+    assert "\nEMAIL_HOST_PASSWORD=\n" in example
+
+
+def test_static_files_are_revalidated_instead_of_cached_for_an_hour():
+    # 정적 파일은 이름에 해시가 없다. 한 시간 캐시하면 다시 띄운 뒤에도 브라우저가 예전
+    # 스크립트를 쓴다. 매번 바뀌었는지 묻게 하고(바뀌지 않았으면 304), 보안 헤더가 빠지지
+    # 않도록 add_header가 아니라 expires로 건다.
+    nginx = (settings.BASE_DIR / "docker/nginx/default.conf").read_text()
+    static = nginx[nginx.index("location /static/") :]
+    static = static[: static.index("}")]
+    assert "expires -1;" in static
+    assert "add_header" not in static

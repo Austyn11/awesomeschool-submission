@@ -63,20 +63,6 @@ ROUTES = [
         "api-manage-application-notice",
         {"pk": 7},
     ),
-    (
-        "/api/v1/manage/applications/notices/",
-        "applications.api.manage",
-        "ApplicationBulkNoticeAPIView",
-        "api-manage-application-bulk-notice",
-        {},
-    ),
-    (
-        "/api/v1/manage/applications/export.csv",
-        "exports.api",
-        "ApplicationCsvExportView",
-        "api-manage-application-export-csv",
-        {},
-    ),
     ("/api/v1/exports/", "exports.api", "ExportJobCreateAPIView", "api-export-create", {}),
     ("/api/schema/", "drf_spectacular.views", "SpectacularAPIView", "api-schema", {}),
     ("/api/docs/", "drf_spectacular.views", "SpectacularSwaggerView", "api-docs", {}),
@@ -98,9 +84,10 @@ def test_each_address_name_reverses_to_its_address(route):
     assert reverse(name, kwargs=kwargs) == address
 
 
-def test_export_csv_is_not_captured_by_manage_application_urls():
-    match = resolve("/api/v1/manage/applications/export.csv")
-    assert match.func.view_class.__module__ == "exports.api"
+def test_csv_download_address_is_gone():
+    # 내보내기는 Sheets 하나다(docs/spec.md 10절). 파일로 내려받는 주소는 없다.
+    with pytest.raises(Resolver404):
+        resolve("/api/v1/manage/applications/export.csv")
 
 
 def test_manage_api_placeholders_reject_anonymous_requests(client):
@@ -139,3 +126,25 @@ def test_unknown_page_gets_korean_not_found_page(client):
     # 돌아갈 곳을 준다.
     assert 'href="/"' in page
     assert "Not Found" not in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "address",
+    ["/api/v1/nope/", "/api/nope", "/api/v1/manage/applications/export.csv", "/api/v1/exports/7/"],
+)
+def test_unknown_api_address_gets_json_not_found(client, address):
+    # API의 오류는 주소가 없을 때도 같은 모양이다(docs/spec.md 7절 "오류 응답").
+    response = client.get(address)
+
+    assert response.status_code == 404
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"code": "not_found", "message": "요청한 데이터를 찾을 수 없습니다."}
+
+
+@pytest.mark.django_db
+def test_unknown_api_address_is_json_for_other_methods_too(client):
+    response = client.post("/api/v1/nope/", data={}, content_type="application/json")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
