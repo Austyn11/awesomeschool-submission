@@ -10,6 +10,7 @@ from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
@@ -124,8 +125,8 @@ class ApplicationListPageView(StaffRequiredMixin, View):
                     "filters": {
                         name: request.GET.get(name, "").replace("\x00", "") for name in FILTER_NAMES
                     },
-                    # 공개 여부와 무관하게 전부. 공개를 내린 교육의 신청도 찾을 수 있어야 한다.
-                    "courses": Course.objects.order_by("title", "id"),
+                    # 포털의 교육 목록과 같은 교육을 같은 순서로 보여 준다.
+                    "courses": Course.objects.in_list_order(timezone.localdate()),
                     # 상태 필터는 보이는 상태다. 저장된 세 상태에 "종료"가 더 있다.
                     "status_filter_choices": selectors.SHOWN_STATUS_CHOICES,
                     "mail_choices": [

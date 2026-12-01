@@ -107,7 +107,7 @@ def create_application(
     today = timezone.localdate()
 
     with transaction.atomic():
-        course = Course.objects.published().filter(slug=course_slug).first()
+        course = Course.objects.filter(slug=course_slug).first()
         if course is None:
             raise ValidationFailed({"course": [MSG_COURSE_UNAVAILABLE]})
         if not course.is_open_on(today):

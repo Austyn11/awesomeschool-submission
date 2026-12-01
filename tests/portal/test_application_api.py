@@ -78,15 +78,11 @@ def test_app02_today_is_korean_date_just_after_midnight(client, course, frozen_t
     assert tomorrow.status_code == 201
 
 
-def test_app03_unpublished_course_is_400_on_course_field(client):
-    make_course(slug="hidden", is_published=False)
-
-    hidden = post(client, course="hidden")
+def test_app03_missing_course_is_400_on_course_field(client):
     missing = post(client, course="no-such-course")
 
-    assert hidden.status_code == 400
-    assert list(hidden.json()["errors"]) == ["course"]
-    assert missing.json() == hidden.json()
+    assert missing.status_code == 400
+    assert missing.json() == {"errors": {"course": ["신청할 수 없는 교육입니다."]}}
     assert not Application.objects.exists()
 
 

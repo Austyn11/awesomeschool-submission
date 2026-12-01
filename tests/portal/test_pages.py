@@ -18,18 +18,15 @@ def html(response):
 # 교육 목록
 
 
-def test_course01_list_page_shows_only_published(client):
-    make_course(slug="open", title="공개된 교육")
-    make_course(slug="hidden", title="숨긴 교육", is_published=False)
+def test_course_list_page_links_each_course_to_its_page(client):
+    make_course(slug="open", title="첫 교육")
 
     response = client.get("/")
 
     assert response.status_code == 200
     page = html(response)
-    assert "공개된 교육" in page
+    assert "첫 교육" in page
     assert 'href="/courses/open/"' in page
-    assert "숨긴 교육" not in page
-    assert "/courses/hidden/" not in page
 
 
 def test_course_list_page_marks_closed_course(client):
@@ -78,14 +75,12 @@ def test_course02_list_page_can_show_only_open_courses(client):
     make_course(slug="open", title="모집 중인 교육")
     make_course(slug="last-day", title="오늘까지인 교육", application_deadline=date(2026, 3, 18))
     make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 17))
-    make_course(slug="hidden", title="숨긴 교육", is_published=False)
 
     response = client.get("/", {"show": "open"})
 
     page = html(response)
     assert [course.slug for course, _ in response.context["courses"]] == ["last-day", "open"]
     assert "마감된 교육" not in page
-    assert "숨긴 교육" not in page
     assert re.search(r'<option value="open"\s+selected>모집 중인 교육만</option>', page)
 
 
@@ -120,8 +115,6 @@ def test_course_list_page_shows_image_or_placeholder(client):
 
 
 def test_course_list_page_without_courses_shows_notice(client):
-    make_course(slug="hidden", is_published=False)
-
     response = client.get("/")
 
     assert response.status_code == 200
@@ -131,10 +124,7 @@ def test_course_list_page_without_courses_shows_notice(client):
 # 교육 소개와 신청 폼
 
 
-def test_course01_detail_page_of_unpublished_is_404(client):
-    make_course(slug="hidden", is_published=False)
-
-    assert client.get("/courses/hidden/").status_code == 404
+def test_course_detail_page_of_missing_course_is_404(client):
     assert client.get("/courses/no-such-course/").status_code == 404
 
 

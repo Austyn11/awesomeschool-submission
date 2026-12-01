@@ -13,12 +13,11 @@
 | AUTH-01 | 관리자 화면과 관리 API는 로그인한 활성 담당자만 쓴다 | `test_access`, `test_pages`, `test_manage_api` |
 | AUTH-02 | 로그인 실패는 사유를 구분하지 않고 같은 문구로 거절한다 | `test_login` |
 | AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
-| COURSE-01 | 공개된 교육만 포털과 공개 API에 보인다 | `test_course_api`, `test_pages` |
 | COURSE-02 | 교육 목록의 상태는 모집 중과 모집 마감 둘이다. 모집 중인 교육만 골라 볼 수 있다. 모집 중인 교육이 먼저이고 마감이 가까운 순서다 | `test_course_model`, `test_pages`, `test_course_api` |
 | COURSE-03 | 교육 목록은 화면과 공개 API 모두 한 페이지에 여섯 개씩 나눈다. 없는 페이지는 화면과 API 모두 404다 | `test_course_api`, `test_pages` |
 | APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 종료도 아닌 것)은 하나다. 완료됐거나 종료됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
 | APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다(완료된 신청의 지난 날짜는 다시 묻지 않는다) | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
-| APP-03 | 공개되지 않았거나 마감된 교육은 신청을 받지 않는다. 고를 수 있는 연락 가능 날짜가 남은 날까지가 모집 중이다. 모집 마감일은 필수다 | `test_course_model`, `test_create_application`, `test_application_api` |
+| APP-03 | 없는 교육과 마감된 교육은 신청을 받지 않는다. 고를 수 있는 연락 가능 날짜가 남은 날까지가 모집 중이다. 모집 마감일은 필수다 | `test_course_model`, `test_create_application`, `test_application_api` |
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
 | APP-06 | 공개 신청 API는 요청 수 제한을 넘으면 접수하지 않는다 | `test_application_api` |
@@ -148,4 +147,5 @@
 | 2026-12-01 | `b5b3330` | `make up` 뒤 없는 주소에 GET, 컨테이너의 환경변수 | 실제로 실행해 확인. `/api/` 아래의 없는 주소는 404와 JSON(`not_found`)이고, 그 밖의 없는 주소와 없는 교육은 안내 화면이다. `NUM_PROXIES`가 웹 서버 컨테이너에 1로 들어간다 |
 | 2026-12-01 | `bad72b5` | `.env`에 Gmail의 발송 계정을 적고 `make up`, 워커 컨테이너에서 메일 설정과 서버 로그인 | 실제로 실행해 확인. 주소, 포트, 암호화, 계정이 컨테이너에 들어가고 Gmail의 SMTP 서버가 로그인을 받는다. 메일은 보내지 않았다. 실제 수신함에 도착하는지는 확인하지 못함 |
 | 2026-12-01 | `bad72b5` 다음 커밋 | `make up` 뒤 교육 소개 페이지 둘(모집 중, 마감)과 교육 상세 API | 실제로 실행해 확인. 모집 마감이 12월 31일인 교육의 날짜 입력란이 12월 2일부터 24일까지이고, "12월 23일까지 신청할 수 있습니다"와 모집 마감일을 함께 보여 준다. API가 `last_contact_date`를 준다. 마감된 교육은 신청을 받은 마지막 날과 모집 마감일을 알린다. 이 컴퓨터의 DB는 예전 마감일로 만들어져 있어 교육의 마감일을 새 샘플 값으로 직접 고친 뒤 봤다. 범위 밖 날짜의 거절은 자동 테스트로만 확인했다 |
-| 2026-12-01 | `4feeb0a` 다음 커밋 | `make up` 뒤 접수 API에 이름 여섯 가지를 보냄(다른 항목을 비워 저장되지 않게 함) | 실제로 실행해 확인. 이메일 주소와 전화번호는 글자 종류의 문구로, `evil.example 접속`은 마침표의 문구로 거절된다. `Martin Luther King Jr.`, `J. R. R. Tolkien`, `홍길동`은 이름 입력란에 오류가 없다 |
+| 2026-12-01 | `ece30d5` | `make up` 뒤 접수 API에 이름 여섯 가지를 보냄(다른 항목을 비워 저장되지 않게 함) | 실제로 실행해 확인. 이메일 주소와 전화번호는 글자 종류의 문구로, `evil.example 접속`은 마침표의 문구로 거절된다. `Martin Luther King Jr.`, `J. R. R. Tolkien`, `홍길동`은 이름 입력란에 오류가 없다 |
+| 2026-12-01 | `ece30d5` 다음 커밋 | 공개 여부를 지운 뒤 `make up`, 포털의 교육 API 전체와 관리자 목록의 교육 필터 | 실제로 실행해 확인. 마이그레이션이 적용되고, 비공개였던 교육이 포털에 보여 교육이 여덟(모집 중 일곱, 마감 하나)이다. 관리자 필터의 교육 여덟 개가 포털과 같은 교육, 같은 순서다 |

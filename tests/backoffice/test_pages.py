@@ -320,16 +320,15 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
 
 
 def test_list_page_filter_form_keeps_current_values(staff_client):
-    make_course(slug="hidden-course", title="공개하지 않은 교육", is_published=False)
+    make_course(slug="python-basics", title="파이썬 기초")
 
     response = staff_client.get(
-        LIST_URL, {"course": "hidden-course", "q": "김 하나", "contact_date_to": "2026-03-15"}
+        LIST_URL, {"course": "python-basics", "q": "김 하나", "contact_date_to": "2026-03-15"}
     )
 
     page = html(response)
     assert '<form method="get"' in page
-    # 교육은 공개 여부와 무관하게 전부 고를 수 있다.
-    assert re.search(r'<option value="hidden-course"\s+selected>공개하지 않은 교육</option>', page)
+    assert re.search(r'<option value="python-basics"\s+selected>파이썬 기초</option>', page)
     assert 'value="김 하나"' in page
     assert 'value="2026-03-15"' in page
     for name in (
@@ -568,3 +567,14 @@ def test_app10_list_page_has_no_status_select_for_completed_application_after_it
 
     assert page.count("data-status-select") == 1
     assert f'aria-label="신청 {editable.pk}의 상태"' in page
+
+
+def test_list_page_course_filter_lists_courses_in_portal_order(staff_client):
+    # 오늘은 2026-03-10이다. 포털의 교육 목록과 같은 교육이 같은 순서로 나온다.
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="far", title="먼 교육", application_deadline=date(2026, 7, 1))
+    make_course(slug="near", title="가까운 교육", application_deadline=date(2026, 4, 1))
+
+    response = staff_client.get(LIST_URL)
+
+    assert [course.slug for course in response.context["courses"]] == ["near", "far", "closed"]

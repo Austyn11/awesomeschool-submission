@@ -30,15 +30,10 @@ def test_app03_deadline_is_required():
         make_course(application_deadline=None)
 
 
-def test_is_open_on_ignores_publication():
-    course = make_course(is_published=False)
-    assert course.is_open_on(date(2026, 3, 10)) is True
-
-
-def test_published_returns_only_published_courses():
-    shown = make_course(is_published=True)
-    make_course(is_published=False)
-    assert list(Course.objects.published()) == [shown]
+def test_course_has_no_publication_flag():
+    # 등록된 교육은 모두 포털에 보인다. 켜고 끌 화면이 없는 값을 두지 않는다(docs/spec.md 4절).
+    assert not hasattr(make_course(), "is_published")
+    assert not hasattr(Course.objects, "published")
 
 
 def test_slug_is_unique():

@@ -38,7 +38,7 @@ class CourseListPageView(View):
         today = timezone.localdate()
         # 모르는 값은 전체 보기로 본다. 주소를 손으로 고쳐도 빈 화면이 되지 않는다.
         show = SHOW_OPEN if request.GET.get("show") == SHOW_OPEN else ""
-        queryset = Course.objects.published().in_list_order(today)
+        queryset = Course.objects.in_list_order(today)
         if show == SHOW_OPEN:
             queryset = queryset.open_on(today)
         # 없는 쪽은 404다. 공개 API와 같다. 다른 쪽으로 바꿔 보여 주지 않는다.
@@ -63,8 +63,7 @@ class CourseListPageView(View):
 
 class CourseDetailPageView(View):
     def get(self, request, slug):
-        # 공개되지 않은 교육의 주소는 없는 주소와 같은 404다.
-        course = get_object_or_404(Course.objects.published(), slug=slug)
+        course = get_object_or_404(Course, slug=slug)
         today = timezone.localdate()
         context = {
             "course": course,

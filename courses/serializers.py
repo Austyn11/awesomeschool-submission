@@ -1,6 +1,6 @@
 """교육 조회 API의 시리얼라이저. 읽기 전용이다.
 
-번호(id)와 공개 여부는 내보내지 않는다. 공개 API다.
+번호(id)는 내보내지 않는다. 누구나 부르는 API다.
 """
 
 from django.utils import timezone
@@ -50,7 +50,7 @@ class CourseListSerializer(serializers.ModelSerializer):
 class CoursePageSerializer(serializers.Serializer):
     """목록의 응답. DRF의 PageNumberPagination이 내는 모양이다. 문서에 적는 데 쓴다."""
 
-    count = serializers.IntegerField(help_text="공개된 교육의 전체 수")
+    count = serializers.IntegerField(help_text="교육의 전체 수")
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = CourseListSerializer(many=True)

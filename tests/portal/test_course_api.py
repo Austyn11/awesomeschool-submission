@@ -16,9 +16,8 @@ def detail_url(slug):
     return f"/api/v1/courses/{slug}/"
 
 
-def test_course01_list_api_shows_only_published(client):
-    make_course(slug="open", title="공개 교육")
-    make_course(slug="hidden", is_published=False)
+def test_course_list_api_lists_registered_courses(client):
+    make_course(slug="open", title="첫 교육")
 
     response = client.get(LIST_URL)
 
@@ -26,17 +25,11 @@ def test_course01_list_api_shows_only_published(client):
     assert [course["slug"] for course in response.json()["results"]] == ["open"]
 
 
-def test_course01_detail_api_of_unpublished_is_404(client):
-    make_course(slug="hidden", is_published=False)
-
-    hidden = client.get(detail_url("hidden"))
+def test_course_detail_api_of_missing_course_is_404(client):
     missing = client.get(detail_url("no-such-course"))
 
-    assert hidden.status_code == 404
-    assert hidden.json()["code"] == "not_found"
     assert missing.status_code == 404
-    # 공개되지 않은 교육과 없는 교육의 응답이 같다. 있는지 없는지를 알려 주지 않는다.
-    assert hidden.json() == missing.json()
+    assert missing.json()["code"] == "not_found"
 
 
 def test_course_list_api_has_only_public_fields(client):
@@ -118,12 +111,11 @@ def test_course_api_is_public(client):
 def test_course03_list_api_is_paginated_six_per_page(client):
     for number in range(1, 8):
         make_course(slug=f"course-{number}")
-    make_course(slug="hidden", is_published=False)
 
     first = client.get(LIST_URL).json()
     second = client.get(LIST_URL, {"page": 2}).json()
 
-    # 공개된 교육 일곱 개가 여섯 개와 한 개로 나뉜다. 순서는 등록한 순서다.
+    # 교육 일곱 개가 여섯 개와 한 개로 나뉜다. 마감일이 같아 등록한 순서다.
     assert first["count"] == 7
     assert [course["slug"] for course in first["results"]] == [f"course-{n}" for n in range(1, 7)]
     assert first["previous"] is None

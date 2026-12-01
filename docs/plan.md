@@ -156,7 +156,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 모델 | 주요 항목 | 제약과 비고 |
 |---|---|---|
 | User | 이메일(로그인 ID), 이름, 활성 여부 | 처음부터 커스텀 사용자 모델. 이메일은 소문자로 저장하고 고유(소문자는 검사 제약으로도 막는다). 역할과 관리자 표시가 없다 |
-| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 공개 여부, 모집 마감일(필수) | 슬러그 고유. `is_open_on(날짜)`, `last_contact_date()`, `last_application_day()` |
+| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 모집 마감일(필수) | 슬러그 고유. `is_open_on(날짜)`, `last_contact_date()`, `last_application_day()` |
 | CurriculumItem | 교육, 순서, 제목, 설명 | (교육, 순서) 고유. 교육과 함께 지워진다 |
 | Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일, 연락 가능 날짜) 고유. 같은 신청이 동시에 두 번 들어오는 것을 막는다. "진행 중인 신청은 하나"는 서비스가 검사한다(날짜에 따라 달라지는 값이라 제약으로 적을 수 없다). 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
@@ -194,7 +194,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`. 목록처럼 기록 없이 오류 종류만 있을 때는 `applications.models.failure_tone_of(error_kind)`를 쓴다. 문구는 `FAILURE_TONE_LABELS`.
 
-**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일에서 계산한다. 공개 여부는 따로 본다), `Course.objects.open_on(날짜)`(같은 식의 쿼리), `Course.objects.in_list_order(날짜)`(목록의 순서).
+**교육**: `Course.is_open_on(날짜)`(마감일에서 계산한다), `Course.objects.open_on(날짜)`(같은 식의 쿼리), `Course.objects.in_list_order(날짜)`(목록의 순서).
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
@@ -239,7 +239,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: 교육 목록과 교육 소개 화면, 신청 폼(페이지 이동 없이 제출), 교육 조회 API, 공개 접수 API.
 - **부르는 것**: `create_application`, `Course`의 쿼리셋.
 - **규칙**: spec 4절, 5절의 "기본"과 "자동 제출 줄이기", 6절의 포털, 7절.
-- **테스트**: 공개된 교육만 보임(COURSE-01), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
+- **테스트**: 목록의 상태와 순서(COURSE-02), 페이지 나누기(COURSE-03), 접수의 응답 형태와 오류 표(APP-01~03의 API 쪽), 요청 수 제한(APP-06), 비회원 접수의 CSRF 검사, 마감된 교육의 화면.
 - **실제로 볼 것**: 좁은 화면과 넓은 화면의 배치, 오류가 입력란 옆에 뜨는지, 성공 뒤 폼 자리가 바뀌는지. 갈래가 개발 서버로 띄워 보고 다듬는다(상세 계획의 5번 작업). 개발 서버(`DJANGO_DEBUG=1`)에서는 Django가 `/media/`를 준다.
 
 ### B. 관리자 화면

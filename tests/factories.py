@@ -41,7 +41,6 @@ DEFAULT_DEADLINE = object()
 def make_course(
     slug: str | None = None,
     title: str = "교육",
-    is_published: bool = True,
     application_deadline=DEFAULT_DEADLINE,
     **fields,
 ) -> Course:
@@ -54,7 +53,6 @@ def make_course(
     return Course.objects.create(
         slug=slug,
         title=title,
-        is_published=is_published,
         application_deadline=application_deadline,
         **fields,
     )

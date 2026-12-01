@@ -95,12 +95,11 @@ def test_app02_today_is_korean_date(frozen_today):
     assert apply(course, contact_date=date(2026, 3, 12)).pk
 
 
-def test_app03_missing_or_unpublished_course_is_rejected():
-    hidden = make_course(is_published=False)
+def test_app03_missing_course_is_rejected():
+    course = make_course()
     message = {"course": ["신청할 수 없는 교육입니다."]}
 
-    assert errors_of(hidden) == message
-    assert errors_of(hidden, course_slug="no-such-course") == message
+    assert errors_of(course, course_slug="no-such-course") == message
     assert Application.objects.count() == 0
 
 

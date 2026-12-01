@@ -43,7 +43,7 @@ def snapshot():
 def test_seed_creates_courses_curriculum_staff_and_applications():
     seed()
 
-    assert Course.objects.published().count() >= 3
+    assert Course.objects.count() >= 3
     for course in Course.objects.all():
         assert course.curriculum_items.count() >= 3, course.slug
     assert User.objects.filter(email__in=STAFF_EMAILS, is_active=True).count() == 1
@@ -61,15 +61,16 @@ def test_seed_attaches_png_image_to_every_course(media_root):
         assert stored.read_bytes().startswith(b"\x89PNG"), course.slug
 
 
-def test_seed_has_open_closed_and_unpublished_courses():
+def test_seed_has_open_and_closed_courses_on_two_pages():
     seed()
 
-    published = list(Course.objects.published())
-    assert any(course.is_open_on(TODAY) for course in published)
-    assert any(not course.is_open_on(TODAY) for course in published)
-    assert Course.objects.filter(is_published=False).exists()
+    courses = list(Course.objects.all())
+    assert any(course.is_open_on(TODAY) for course in courses)
+    assert any(not course.is_open_on(TODAY) for course in courses)
+    # 한 페이지(여섯 개)를 넘겨 페이지가 나뉘는 것을 볼 수 있다.
+    assert len(courses) > 6
     # 모집 중인 교육의 마감일은 한 달에서 넉 달 사이다.
-    for course in published:
+    for course in courses:
         if course.is_open_on(TODAY):
             assert 30 <= (course.application_deadline - TODAY).days <= 120, course.slug
 
@@ -154,7 +155,7 @@ def test_seed_dates_follow_run_day(run_day):
     assert due_today.exists()
     assert samples().filter(contact_date__gt=today).exists()
     assert samples().filter(contact_date__lt=today).exists()
-    assert Course.objects.published().filter(application_deadline__lt=today).exists()
+    assert Course.objects.filter(application_deadline__lt=today).exists()
     assert not Course.objects.filter(application_deadline=date(2026, 3, 10)).exists()
 
 
@@ -195,9 +196,7 @@ def test_reset_recreates_only_sample_applications(run_day):
     staff = User.objects.get(email=STAFF_EMAILS[0])
     staff.set_password("changed-by-staff")
     staff.save()
-    real = make_application(
-        course=Course.objects.published().first(), email="real.applicant@example.com"
-    )
+    real = make_application(course=Course.objects.first(), email="real.applicant@example.com")
     old_ids = set(samples().values_list("id", flat=True))
     course_rows = list(Course.objects.order_by("id").values())
     user_ids = set(User.objects.values_list("id", flat=True))

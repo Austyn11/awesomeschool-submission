@@ -1,6 +1,6 @@
 """교육 조회 API(공개). 공개 API는 뷰가 AllowAny를 명시한다.
 
-공개된 교육만 보인다. 공개되지 않은 교육은 없는 교육과 같은 404다(docs/spec.md 4절).
+누구나 부른다. 교육은 등록된 것 전부가 보인다(docs/spec.md 4절).
 """
 
 from django.shortcuts import get_object_or_404
@@ -26,20 +26,23 @@ class CourseListPagination(PageNumberPagination):
 
 
 class CourseListAPIView(APIView):
-    """GET 공개된 교육 목록"""
+    """GET 교육 목록"""
 
     permission_classes = [AllowAny]
 
     @extend_schema(
         operation_id="courses_list",
-        summary="공개된 교육 목록",
-        description="공개된 교육을 등록한 순서로, 한 페이지에 여섯 개씩 돌려준다.",
+        summary="교육 목록",
+        description=(
+            "모집 중인 교육을 모집 마감이 가까운 순서로 먼저, 마감된 교육을 그 뒤에 돌려준다. "
+            "한 페이지에 여섯 개다."
+        ),
         parameters=[OpenApiParameter("page", int, description="페이지 번호. 1부터")],
         responses={200: CoursePageSerializer, 404: ErrorSerializer},
     )
     def get(self, request):
         paginator = CourseListPagination()
-        courses = Course.objects.published().in_list_order(timezone.localdate())
+        courses = Course.objects.in_list_order(timezone.localdate())
         page = paginator.paginate_queryset(courses, request, view=self)
         serializer = CourseListSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)
@@ -52,11 +55,9 @@ class CourseDetailAPIView(APIView):
 
     @extend_schema(
         summary="교육 상세와 커리큘럼",
-        description="공개되지 않은 교육은 없는 교육과 같은 404다.",
+        description="없는 교육은 404다.",
         responses={200: CourseDetailSerializer, 404: ErrorSerializer},
     )
     def get(self, request, slug):
-        course = get_object_or_404(
-            Course.objects.published().prefetch_related("curriculum_items"), slug=slug
-        )
+        course = get_object_or_404(Course.objects.prefetch_related("curriculum_items"), slug=slug)
         return Response(CourseDetailSerializer(course, context={"request": request}).data)

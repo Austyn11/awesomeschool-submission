@@ -53,7 +53,6 @@ COURSES = [
             "마주치는 인공지능 서비스가 어떤 원리로 답을 내는지 살펴봅니다. 매주 짧은 실습으로 "
             "질문을 다듬는 법과 답을 검증하는 법을 연습합니다."
         ),
-        "is_published": True,
         "deadline": 60,
         "curriculum": [
             (
@@ -77,7 +76,6 @@ COURSES = [
             "조사처럼 자주 하는 일을 예제로 다룹니다. 회사의 정보를 다룰 때 지켜야 할 것과 "
             "결과물을 검토하는 기준도 함께 정리합니다."
         ),
-        "is_published": True,
         "deadline": 120,
         "curriculum": [
             ("업무에 맞는 도구 고르기", "글, 표, 이미지마다 맞는 도구와 한계를 비교합니다."),
@@ -96,7 +94,6 @@ COURSES = [
             "메일을 알아보는 법, 비밀번호와 2단계 인증의 설정, 서비스에 남긴 개인정보를 "
             "확인하고 지우는 방법을 실습합니다."
         ),
-        "is_published": True,
         "deadline": -1,
         "curriculum": [
             ("속이는 메시지 알아보기", "피싱 문자와 메일의 공통된 특징을 실제 형태로 살펴봅니다."),
@@ -115,7 +112,6 @@ COURSES = [
             "같은 도구를 써도 질문에 따라 답이 달라집니다. 목적, 맥락, 형식을 담아 질문을 쓰는 "
             "법과, 받은 답을 보고 질문을 고쳐 가는 법을 실습으로 익힙니다."
         ),
-        "is_published": True,
         "deadline": 30,
         "curriculum": [
             ("좋은 질문의 세 가지", "목적, 맥락, 원하는 형식을 한 번에 담는 법을 살펴봅니다."),
@@ -131,7 +127,6 @@ COURSES = [
             "인공지능이 내놓은 답을 누가 책임지는지, 학습에 쓰인 자료의 권리는 누구에게 있는지를 "
             "사례 중심으로 다룹니다. 정답을 주기보다 판단의 기준을 세우는 과정입니다."
         ),
-        "is_published": True,
         "deadline": 90,
         "curriculum": [
             ("편향은 어디서 오는가", "학습한 자료가 답에 남기는 흔적을 예제로 봅니다."),
@@ -147,7 +142,6 @@ COURSES = [
             "온라인에서 만나는 정보의 출처를 확인하는 절차를 배웁니다. 조작된 이미지와 영상의 "
             "특징, 믿을 만한 자료를 찾는 법을 직접 해 보며 익힙니다."
         ),
-        "is_published": True,
         "deadline": 45,
         "curriculum": [
             ("출처를 거슬러 올라가기", "처음 올린 곳과 날짜를 찾는 절차를 따라 해 봅니다."),
@@ -163,7 +157,6 @@ COURSES = [
             "설치 없이 브라우저에서 시작합니다. 변수, 조건, 반복을 익히고 마지막 주에는 각자 "
             "고른 작은 프로그램을 완성합니다. 인공지능 도구에게 도움을 받는 법도 함께 다룹니다."
         ),
-        "is_published": True,
         "deadline": 75,
         "curriculum": [
             ("순서대로 시키기", "컴퓨터에게 일을 시키는 가장 작은 단위를 써 봅니다."),
@@ -179,7 +172,6 @@ COURSES = [
             "뉴스와 보고서의 숫자를 비판적으로 읽는 과정입니다. 평균과 비율의 함정, 그래프가 "
             "주는 인상, 표본의 크기를 예제로 다룹니다. 아직 공개하지 않은 과정입니다."
         ),
-        "is_published": False,
         "deadline": 100,
         "curriculum": [
             ("숫자를 의심하는 법", "평균과 비율이 감추는 것을 예제로 살펴봅니다."),
@@ -490,7 +482,6 @@ class Command(BaseCommand):
             title=spec["title"],
             summary=spec["summary"],
             description=spec["description"],
-            is_published=spec["is_published"],
             application_deadline=today + timedelta(days=deadline),
         )
         with (IMAGES / f"{spec['slug']}.png").open("rb") as image:
