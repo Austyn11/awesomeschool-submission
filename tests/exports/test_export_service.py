@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 from django.db import connection, connections
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from common.errors import NON_FIELD, Conflict, ValidationFailed
@@ -182,6 +183,25 @@ def test_export04_exactly_limit_is_exported(staff, settings):
 
     assert job.status == ExportJob.Status.SUCCEEDED
     assert job.row_count == 3
+
+
+def test_export04_limit_is_checked_on_the_rows_that_are_written(staff, settings):
+    # 행 수를 따로 세고 나서 다시 읽으면, 그 사이에 접수된 신청으로 한도를 넘겨 쓸 수 있다.
+    # 신청을 한 번만 읽고, 읽은 그 행으로 한도를 본다.
+    settings.SHEETS_EXPORT_MAX_ROWS = 3
+    for _ in range(3):
+        make_application()
+
+    with CaptureQueriesContext(connection) as queries:
+        run(staff, FakeSheetsClient())
+
+    reads = [
+        query["sql"]
+        for query in queries
+        if 'FROM "applications_application"' in query["sql"] and query["sql"].startswith("SELECT")
+    ]
+    assert len(reads) == 1
+    assert "COUNT(" not in reads[0]
 
 
 @pytest.mark.parametrize(

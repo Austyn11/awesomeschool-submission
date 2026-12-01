@@ -149,13 +149,16 @@ def export_to_sheets(
     # 접수 순서로 고정한다. 요청이 정렬을 주어도 쓰지 않는다.
     queryset = list_applications({**stored, "ordering": "created_at"})
     limit = settings.SHEETS_EXPORT_MAX_ROWS
-    if queryset.count() > limit:
+    # 한 번만 읽고, 읽은 그 행으로 한도를 본다. 행 수를 따로 세면 그 사이에 접수된 신청으로
+    # 한도를 넘겨 쓸 수 있다. 한도보다 한 행 더 읽어 넘었는지를 안다.
+    applications = list(queryset[: limit + 1])
+    if len(applications) > limit:
         raise ValidationFailed({NON_FIELD: [MSG_TOO_MANY_ROWS.format(limit=limit)]})
 
     job = _start_job(actor=actor, filters=stored, spreadsheet_id=spreadsheet_id, now=now)
 
     try:
-        rows = [list(COLUMNS), *export_rows(queryset)]
+        rows = [list(COLUMNS), *export_rows(applications)]
         client = client or sheets.get_client()
         url = _replace_tab_with_one_retry(client, spreadsheet_id, rows, deadline, sleep)
     except sheets.SheetsError as exc:
