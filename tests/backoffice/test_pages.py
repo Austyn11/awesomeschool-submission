@@ -204,11 +204,9 @@ def test_list_page_keeps_filters_in_page_links(staff_client):
     assert next_pages
     for href in next_pages:
         assert query_of(href) == {**filters, "page": "2"}
-    # 정렬의 링크도 필터를 유지하고 첫 페이지로 간다.
-    sorts = [href for href in hrefs if query_of(href).get("ordering") == "-contact_date"]
-    assert sorts
-    for href in sorts:
-        assert query_of(href) == {**filters, "ordering": "-contact_date"}
+    # 정렬은 위의 선택 상자 하나로 한다. 표의 머리글에는 정렬 링크가 없다.
+    assert not [href for href in hrefs if query_of(href).get("ordering") == "-contact_date"]
+    assert "<a" not in re.search(r"<thead>.*?</thead>", html(response), re.S).group(0)
     # 상세로 가는 링크가 돌아올 목록의 주소를 가지고 간다.
     details = [href for href in hrefs if href.startswith("/manage/applications/")]
     assert len(details) == 20
@@ -578,3 +576,23 @@ def test_list_page_course_filter_lists_courses_in_portal_order(staff_client):
     response = staff_client.get(LIST_URL)
 
     assert [course.slug for course in response.context["courses"]] == ["near", "far", "closed"]
+
+
+def test_list_page_sorting_select_can_refresh_only_the_list(staff_client):
+    # 정렬을 바꾸면 스크립트가 목록 조각만 다시 받는다. 선택 상자에 표시가 있고, 스크립트가
+    # 없으면 "조회" 버튼으로 같은 값을 보낸다.
+    make_application()
+
+    page = html(staff_client.get(LIST_URL, {"ordering": "contact_date"}))
+
+    assert re.search(r'<select id="filter-ordering" name="ordering" data-ordering-select>', page)
+    assert re.search(
+        r'<option value="contact_date"\s+selected>연락 가능 날짜 빠른 순</option>', page
+    )
+
+    partial = staff_client.get(
+        LIST_URL, {"ordering": "-contact_date"}, headers={"X-Partial": "list"}
+    )
+    assert partial.status_code == 200
+    assert "data-list-fragment" in html(partial)
+    assert "<form" not in html(partial)

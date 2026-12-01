@@ -66,13 +66,6 @@ def _url_with(request, **changes) -> str:
     return f"{request.path}?{encoded}" if encoded else request.path
 
 
-def _sort_link(request, field: str, current: str) -> dict:
-    """표 머리의 정렬 링크. 지금 그 항목의 오름차순이면 내림차순으로, 아니면 오름차순으로."""
-    target = f"-{field}" if current == field else field
-    direction = {field: "오름차순", f"-{field}": "내림차순"}.get(current, "")
-    return {"url": _url_with(request, ordering=target, page=None), "direction": direction}
-
-
 class ApplicationListPageView(StaffRequiredMixin, View):
     def get(self, request):
         errors: dict[str, list[str]] = {}
@@ -103,10 +96,6 @@ class ApplicationListPageView(StaffRequiredMixin, View):
             "next_url": (
                 _url_with(request, page=page.next_page_number()) if page.has_next() else None
             ),
-            "sort": {
-                "created_at": _sort_link(request, "created_at", ordering),
-                "contact_date": _sort_link(request, "contact_date", ordering),
-            },
             # 상세에서 돌아올 주소. 필터와 페이지를 그대로 가지고 간다.
             "current_url": request.get_full_path(),
             "status_choices": Application.Status.choices,

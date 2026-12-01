@@ -17,14 +17,10 @@
           <th scope="col">교육</th>
           <th scope="col">이름</th>
           <th scope="col">이메일</th>
-          <th scope="col"{% if sort.contact_date.direction %} aria-sort="{% if sort.contact_date.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
-            <a href="{{ sort.contact_date.url }}">연락 가능 날짜</a>{% if sort.contact_date.direction %} <span class="muted">{{ sort.contact_date.direction }}</span>{% endif %}
-          </th>
+          <th scope="col">연락 가능 날짜</th>
           <th scope="col">상태</th>
           <th scope="col">안내 메일</th>
-          <th scope="col"{% if sort.created_at.direction %} aria-sort="{% if sort.created_at.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
-            <a href="{{ sort.created_at.url }}">접수 시각</a>{% if sort.created_at.direction %} <span class="muted">{{ sort.created_at.direction }}</span>{% endif %}
-          </th>
+          <th scope="col">접수 시각</th>
         </tr>
       </thead>
       <tbody>

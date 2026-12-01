@@ -104,6 +104,33 @@
     await reloadListOrWarn(text);
   }
 
+  // 정렬은 고르는 즉시 목록만 다시 그린다. 주소도 함께 바꿔, 새로 고치거나 상세에서
+  // 돌아와도 같은 순서가 보인다. 순서가 바뀌면 지금 페이지의 뜻이 없으므로 첫 페이지로 간다.
+  var orderingSelect = document.querySelector("[data-ordering-select]");
+  var defaultOrdering = orderingSelect ? orderingSelect.options[0].value : "";
+
+  async function changeOrdering() {
+    var url = new URL(window.location.href);
+    url.searchParams.set("ordering", orderingSelect.value);
+    url.searchParams.delete("page");
+    window.history.pushState(null, "", url);
+    orderingSelect.disabled = true;
+    var done = await reloadList();
+    orderingSelect.disabled = false;
+    // 조각을 받지 못하면 페이지를 통째로 다시 연다. 주소는 이미 새 정렬이다.
+    if (!done) window.location.reload();
+  }
+
+  if (orderingSelect) {
+    orderingSelect.addEventListener("change", changeOrdering);
+    // 뒤로 가기와 앞으로 가기. 주소의 정렬을 선택 상자에 되돌리고 목록을 다시 받는다.
+    window.addEventListener("popstate", async function () {
+      var ordering = new URL(window.location.href).searchParams.get("ordering") || defaultOrdering;
+      orderingSelect.value = ordering;
+      if (!(await reloadList())) window.location.reload();
+    });
+  }
+
   // 조각을 교체해도 이어지도록 목록 영역에 한 번만 건다.
   region.addEventListener("change", function (event) {
     var target = event.target;
