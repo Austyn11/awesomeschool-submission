@@ -29,7 +29,6 @@ def test_time_zone_is_seoul():
 def test_business_settings_have_documented_values():
     assert settings.CONTACT_NOTICE_SEND_HOUR == 8
     assert settings.CONTACT_NOTICE_MAX_ATTEMPTS == 3
-    assert settings.MANUAL_NOTICE_DAILY_LIMIT == 3
     assert settings.SHEETS_EXPORT_MAX_ROWS == 2000
     assert settings.EXPORT_STALE_MINUTES == 2
     assert settings.APPLICATION_THROTTLE_RATE == "100/hour"

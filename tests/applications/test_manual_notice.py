@@ -13,7 +13,7 @@ from applications.services import (
     update_application,
 )
 from common.errors import Conflict
-from tests.factories import kst, make_application, make_notice, make_user
+from tests.factories import make_application, make_notice, make_user
 
 pytestmark = pytest.mark.django_db
 
@@ -92,46 +92,25 @@ def test_mail07_sent_for_previous_date_needs_no_confirmation(staff):
     assert request(application, staff).status == "pending"
 
 
-def test_mail07_daily_limit_is_three_per_application(staff):
-    application, other = make_application(), make_application()
-    for _ in range(3):
-        request(application, staff).record_failure("TimeoutError")
-
-    assert code_of(application, staff) == "notice_limit"
-    assert manual_notices(application).count() == 3
-    assert request(other, staff).status == "pending"
-
-
-def test_mail07_daily_limit_counts_requests_regardless_of_result(staff):
+def test_mail07_no_daily_limit_on_manual_requests(staff):
+    # 담당자가 하는 일에 횟수의 한도를 두지 않는다. 겹친 요청과 확인 없는 재발송만 막는다.
     application = make_application()
-    request(application, staff).record_success()
-    request(application, staff, confirm_resend=True).record_failure("TimeoutError")
-    request(application, staff, confirm_resend=True).record_success()
-
-    assert code_of(application, staff, confirm_resend=True) == "notice_limit"
-
-
-def test_mail07_daily_limit_resets_on_next_korean_day(staff, frozen_today):
-    application = make_application()
-    frozen_today.move_to(kst(2026, 3, 10, 23, 50))
-    for _ in range(3):
+    for _ in range(5):
         request(application, staff).record_failure("TimeoutError")
-    assert code_of(application, staff) == "notice_limit"
-
-    frozen_today.move_to(kst(2026, 3, 11, 0, 0, 1))
 
     assert request(application, staff).status == "pending"
+    assert manual_notices(application).count() == 6
 
 
 def test_mail07_rejections_are_checked_in_documented_order(staff):
-    # 보내는 중인 요청, 확인 없는 재발송, 하루 한도의 순서다.
+    # 보내는 중인 요청을 먼저 보고, 그다음에 확인 없는 재발송을 본다.
     application = make_application(contact_date=MAR_10)
     make_notice(application, status="sent")
-    for _ in range(3):
-        request(application, staff, confirm_resend=True).record_failure("TimeoutError")
 
     assert code_of(application, staff) == "notice_already_sent"
-    assert code_of(application, staff, confirm_resend=True) == "notice_limit"
+    request(application, staff, confirm_resend=True)
+    assert code_of(application, staff) == "notice_pending"
+    assert code_of(application, staff, confirm_resend=True) == "notice_pending"
 
 
 @pytest.mark.parametrize("contact_date", [MAR_11, MAR_10, MAR_9], ids=["내일", "오늘", "어제"])
@@ -230,19 +209,6 @@ def test_mail07_pending_request_for_previous_date_still_blocks(staff):
     make_notice(application, kind="manual", requested_by=staff, status="pending", target_date=MAR_9)
 
     assert code_of(application, staff) == "notice_pending"
-
-
-def test_mail07_daily_limit_is_per_application_not_per_date(staff):
-    application = make_application(contact_date=MAR_11)
-    for day in (12, 13, 14):
-        request(application, staff).record_failure("TimeoutError")
-        update_application(
-            application_id=application.pk,
-            actor=staff,
-            changes={"contact_date": date(2026, 3, day)},
-        )
-
-    assert code_of(application, staff) == "notice_limit"
 
 
 @pytest.mark.django_db(transaction=True)

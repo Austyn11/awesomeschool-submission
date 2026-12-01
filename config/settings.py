@@ -200,7 +200,6 @@ CONTACT_NOTICE_MAX_ATTEMPTS = 3
 # 주기와 같으면 몇 초 차이로 다음 실행을 놓쳐 간격이 20분이 된다. 평소의 간격은 주기가
 # 정하고, 이 값은 밀린 작업이 한꺼번에 돌 때 시도가 연달아 세어지는 것을 막는다.
 CONTACT_NOTICE_RETRY_MINUTES = 5
-MANUAL_NOTICE_DAILY_LIMIT = 3
 SHEETS_EXPORT_MAX_ROWS = 2000
 # 시작한 지 이만큼 지난 실행중 기록은 멈춘 것으로 본다. 요청의 제한 시간(35초)보다 넉넉히 길다.
 EXPORT_STALE_MINUTES = 2

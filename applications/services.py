@@ -9,7 +9,7 @@
 
 import logging
 from collections.abc import Mapping
-from datetime import date, datetime, time
+from datetime import date
 from typing import Any
 
 from django.conf import settings
@@ -41,7 +41,6 @@ CODE_DATE_PASSED = "contact_date_passed"
 MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
-MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
 
 
 def _normalize_email(email: str) -> str:
@@ -279,11 +278,9 @@ def request_manual_notice(
     부르는 쪽(뷰)이 저장이 끝난 뒤 큐에 넣고, 넣지 못하면 다음 정기 실행이 보낸다. 완료된
     신청에도 보낼 수 있고, 신청의 상태는 바뀌지 않는다.
 
-    거절하는 순서는 보내는 중인 요청, 확인 없는 재발송, 하루 한도다.
+    거절하는 것은 둘이다. 보내는 중인 요청이 있는 경우와, 이미 보냈는데 확인이 없는 경우다.
+    횟수의 한도는 두지 않는다. 담당자가 하는 일이다.
     """
-    today = timezone.localdate()
-    day_start = timezone.make_aware(datetime.combine(today, time.min))
-
     with transaction.atomic():
         # 신청 행을 잠가 같은 신청의 요청이 동시에 둘 들어와도 하나만 만든다.
         application = Application.objects.select_for_update().get(pk=application_id)
@@ -303,11 +300,6 @@ def request_manual_notice(
         ).exists()
         if already_sent and not confirm_resend:
             raise Conflict("notice_already_sent", MSG_NOTICE_ALREADY_SENT)
-
-        # 요청한 횟수를 센다. 발송의 결과와 무관하다.
-        limit = settings.MANUAL_NOTICE_DAILY_LIMIT
-        if manual.filter(created_at__gte=day_start).count() >= limit:
-            raise Conflict("notice_limit", MSG_NOTICE_LIMIT.format(limit=limit))
 
         # 수동으로 손댄 날짜는 담당자의 몫이다. 그 날짜의 자동 예약을 취소해 같은 안내가
         # 두 번 가지 않게 한다. 예약을 맞추는 함수도 이 날짜를 다시 예약하지 않는다.

@@ -610,15 +610,10 @@ def test_mail07_notice_request_conflicts_are_409_with_code(staff_client, staff):
     sent = make_application(course=course, contact_date=TODAY)
     make_notice(sent, status="sent")
 
-    limited = make_application(course=course, contact_date=TODAY)
-    for _ in range(3):
-        make_notice(limited, kind="manual", status="failed", requested_by=staff)
-
     cases = [
         (pending, {}, "notice_pending"),
         (sent, {}, "notice_already_sent"),
         (sent, {"confirm_resend": False}, "notice_already_sent"),
-        (limited, {}, "notice_limit"),
     ]
     for application, body, code in cases:
         before = selectors.contact_notices_of(application).count()
