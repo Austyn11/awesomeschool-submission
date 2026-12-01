@@ -141,3 +141,33 @@ def test_send_task_returns_result_without_raising(failing_mail, staff):
 def test_tasks_are_registered_by_name():
     assert tasks.dispatch_contact_notices.name == "applications.dispatch_contact_notices"
     assert tasks.send_contact_notice.name == SEND
+
+
+def test_mail07_enqueue_stops_at_queue_failure_without_raising(staff, monkeypatch, caplog):
+    calls = []
+
+    def flaky(self, args=None, kwargs=None, **options):
+        if calls:
+            raise OperationalError("redis://secret-host:6379 연결 실패")
+        calls.append((tuple(args), options))
+
+    monkeypatch.setattr("celery.app.task.Task.apply_async", flaky)
+
+    assert tasks.enqueue_contact_notices([11, 12, 13]) == 1
+
+    # 오래된 작업은 버린다. 정기 실행이 넣는 작업과 같다.
+    assert calls == [((11,), {"expires": 600})]
+    assert "secret-host" not in caplog.text
+    assert "OperationalError" in caplog.text
+
+
+def test_mail07_queued_twice_by_request_and_dispatch_sends_one_mail(staff, queued_tasks):
+    # 뷰가 바로 넣은 작업과 정기 실행이 넣은 작업이 같은 기록을 가리켜도 메일은 한 통이다.
+    manual = make_notice(make_application(), kind="manual", requested_by=staff)
+
+    tasks.enqueue_contact_notices([manual.pk])
+    tasks.dispatch_contact_notices()
+
+    results = [tasks.send_contact_notice(*args) for _, args, _ in queued_tasks]
+    assert results == ["sent", "skipped"]
+    assert len(mail.outbox) == 1

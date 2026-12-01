@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from common.serializers import ErrorSerializer, FieldErrorsSerializer
 
-from .. import selectors, services
+from .. import selectors, services, tasks
 from ..models import Application
 from .serializers_manage import (
     ApplicationDetailSerializer,
@@ -137,7 +137,7 @@ class ApplicationNoticeAPIView(APIView):
 
     @extend_schema(
         operation_id="manage_applications_notice_create",
-        summary="안내의 수동 발송을 요청한다. 다음 정기 실행이 보낸다",
+        summary="안내의 수동 발송을 요청한다. 바로 발송 작업에 넘긴다",
         tags=[TAG],
         request=NoticeRequestSerializer,
         responses={
@@ -151,11 +151,14 @@ class ApplicationNoticeAPIView(APIView):
     def post(self, request, pk):
         serializer = NoticeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.request_manual_notice(
+        notice = services.request_manual_notice(
             application_id=pk,
             actor=request.user,
             confirm_resend=serializer.validated_data["confirm_resend"],
         )
+        # 서비스가 끝났으므로 기록의 저장은 확정됐다. 바로 큐에 넣는다. 넣지 못해도 요청은
+        # 성공이고, 대기로 남은 기록을 다음 정기 실행이 보낸다.
+        tasks.enqueue_contact_notices([notice.pk])
         state = selectors.notice_state(selectors.get_application(pk))
         body = {"notice_state": state, "notice_label": selectors.NOTICE_STATE_LABELS[state]}
         return Response(body, status=status.HTTP_202_ACCEPTED)
@@ -181,5 +184,6 @@ class ApplicationBulkNoticeAPIView(APIView):
         result = services.request_manual_notices(
             application_ids=serializer.validated_data["application_ids"], actor=request.user
         )
+        tasks.enqueue_contact_notices(result.notice_ids)
         body = {"requested": result.requested, "skipped": result.skipped}
         return Response(body, status=status.HTTP_202_ACCEPTED)

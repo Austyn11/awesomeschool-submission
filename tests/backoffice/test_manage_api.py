@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from kombu.exceptions import OperationalError
 
 from applications import selectors, services
 from tests.factories import make_application, make_course, make_notice, make_user
@@ -803,3 +804,63 @@ def test_app08_patch_rejects_line_break_or_link_in_name(staff_client, value, mes
 
     assert response.status_code == 400
     assert response.json() == {"errors": {"name": [message]}}
+
+
+# 수동 발송은 누르는 즉시 큐에 넣는다. 정기 실행은 안전망이다.
+
+SEND_TASK = "applications.send_contact_notice"
+
+
+def test_mail07_notice_request_queues_the_send_right_away(staff_client, queued_tasks):
+    application = make_application(contact_date=YESTERDAY)
+
+    response = post(staff_client, notice(application.pk))
+
+    assert response.status_code == 202
+    record = selectors.contact_notices_of(application).get()
+    # 인자는 기록의 번호뿐이다.
+    assert queued_tasks == [(SEND_TASK, (record.pk,), {})]
+
+
+def test_mail07_notice_request_succeeds_when_queue_is_down(staff_client, monkeypatch, caplog):
+    def fail(self, args=None, kwargs=None, **options):
+        raise OperationalError("redis://secret-host:6379 연결 실패")
+
+    monkeypatch.setattr("celery.app.task.Task.apply_async", fail)
+    application = make_application(contact_date=YESTERDAY)
+
+    response = post(staff_client, notice(application.pk))
+
+    # 요청은 성공하고 기록은 대기로 남는다. 다음 정기 실행이 집어서 보낸다.
+    assert response.status_code == 202
+    record = selectors.contact_notices_of(application).get()
+    assert record.status == "pending"
+    assert record in selectors.contact_notices_due_for_sending()
+    text = " ".join(message.getMessage() for message in caplog.records)
+    assert "OperationalError" in text
+    assert "secret-host" not in text
+
+
+def test_mail07_rejected_notice_request_queues_nothing(staff_client, staff, queued_tasks):
+    application = make_application(contact_date=YESTERDAY)
+    make_notice(application, kind="manual", requested_by=staff)
+
+    response = post(staff_client, notice(application.pk))
+
+    assert response.status_code == 409
+    assert queued_tasks == []
+
+
+def test_mail07_bulk_notice_queues_each_requested_send(staff_client, queued_tasks):
+    missed = make_application(contact_date=YESTERDAY)
+    other = make_application(contact_date=YESTERDAY)
+    scheduled = make_application(contact_date=date(2026, 3, 20))
+    make_notice(scheduled)
+
+    response = post(
+        staff_client, BULK_NOTICE, {"application_ids": [missed.pk, other.pk, scheduled.pk]}
+    )
+
+    assert response.json() == {"requested": 2, "skipped": 1}
+    expected = [selectors.contact_notices_of(item).get().pk for item in (missed, other)]
+    assert queued_tasks == [(SEND_TASK, (pk,), {}) for pk in expected]
