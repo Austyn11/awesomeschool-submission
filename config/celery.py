@@ -17,5 +17,8 @@ app.conf.beat_schedule = {
     "dispatch-contact-notices": {
         "task": "applications.dispatch_contact_notices",
         "schedule": crontab(minute="*/10"),
+        # 워커가 멈춘 동안 쌓인 작업은 버린다. 주기와 같은 시간이 지나면 다음 것이 같은
+        # 일을 한다.
+        "options": {"expires": 600},
     },
 }

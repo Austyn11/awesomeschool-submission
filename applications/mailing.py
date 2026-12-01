@@ -5,7 +5,7 @@
 """
 
 import logging
-from datetime import date, datetime
+from datetime import datetime
 
 from django.db import transaction
 from django.template.loader import render_to_string
@@ -85,7 +85,7 @@ def _send_locked(notice_id: int, now: datetime, progress: dict) -> tuple[str, in
             return SKIPPED, None, ""
         application = notice.application
 
-        verdict = _check_before_sending(notice, application, timezone.localtime(now).date())
+        verdict = _check_before_sending(notice, application, now)
         if verdict == CANCELED:
             notice.status = ContactNotice.Status.CANCELED
             notice.save(update_fields=["status"])
@@ -106,10 +106,14 @@ def _send_locked(notice_id: int, now: datetime, progress: dict) -> tuple[str, in
 
 
 def _check_before_sending(
-    notice: ContactNotice, application: Application, today: date
+    notice: ContactNotice, application: Application, now: datetime
 ) -> str | None:
     """발송 직전의 확인(docs/spec.md 8절의 표). 보내도 되면 None이다."""
+    today = timezone.localtime(now).date()
     if notice.status != ContactNotice.Status.PENDING:
+        return SKIPPED
+    if not notice.is_ready_for_attempt(now):
+        # 방금 시도한 기록이다. 쌓인 작업이 연달아 집은 것이다.
         return SKIPPED
     if notice.kind == ContactNotice.Kind.MANUAL:
         # 수동 요청은 완료된 신청에도 보내고 날짜를 보지 않는다.

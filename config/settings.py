@@ -168,6 +168,10 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CONTACT_DATE_MAX_DAYS = 90
 CONTACT_NOTICE_SEND_HOUR = 8
 CONTACT_NOTICE_MAX_ATTEMPTS = 3
+# 실패한 시도 뒤에 다시 시도하기까지 두는 최소 간격. 정기 실행의 주기(10분)보다 짧게 둔다.
+# 주기와 같으면 몇 초 차이로 다음 실행을 놓쳐 간격이 20분이 된다. 평소의 간격은 주기가
+# 정하고, 이 값은 밀린 작업이 한꺼번에 돌 때 시도가 연달아 세어지는 것을 막는다.
+CONTACT_NOTICE_RETRY_MINUTES = 5
 MANUAL_NOTICE_DAILY_LIMIT = 3
 MANUAL_NOTICE_BULK_LIMIT = 100
 SHEETS_EXPORT_MAX_ROWS = 2000

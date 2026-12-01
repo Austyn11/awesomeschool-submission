@@ -3,7 +3,7 @@
 신청은 applications/services.py와 selectors.py를 거쳐서만 읽고 쓴다(AGENTS.md "핵심 원칙").
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import models
@@ -159,6 +159,21 @@ class ContactNotice(models.Model):
         if self.kind == self.Kind.MANUAL:
             return 1
         return settings.CONTACT_NOTICE_MAX_ATTEMPTS
+
+    @staticmethod
+    def retry_interval() -> timedelta:
+        """실패한 시도 뒤에 다시 시도하기까지 두는 최소 간격."""
+        return timedelta(minutes=settings.CONTACT_NOTICE_RETRY_MINUTES)
+
+    def is_ready_for_attempt(self, now: datetime | None = None) -> bool:
+        """시도한 적이 없거나 마지막 시도에서 간격이 지났다.
+
+        같은 기록의 발송 작업이 몇 개가 연달아 와도 시도는 간격마다 한 번이다. 워커가 멈춘
+        동안 쌓인 작업이 한꺼번에 돌 때 메일 서버의 잠깐의 오류로 시도가 다 소진되지 않는다.
+        """
+        if self.last_attempted_at is None:
+            return True
+        return (now or timezone.now()) - self.last_attempted_at >= self.retry_interval()
 
     def record_success(self, now: datetime | None = None) -> None:
         now = now or timezone.now()

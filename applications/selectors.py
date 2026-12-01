@@ -215,6 +215,7 @@ def contact_notices_due_for_sending(*, now: datetime | None = None) -> QuerySet[
     - 수동 요청. 날짜와 시각을 보지 않는다.
     - 자동 안내 가운데 기준 날짜가 오늘이고 지금이 발송 시각(08시) 이후인 것.
 
+    마지막 시도에서 간격(ContactNotice.retry_interval)이 지나지 않은 기록은 빼고 준다.
     날짜가 지난 대기 기록은 여기에 나오지 않고, 상태도 바꾸지 않는다.
     신청의 상태와 지금의 연락 가능 날짜는 발송 직전에 발송 함수가 다시 확인한다.
     """
@@ -222,4 +223,9 @@ def contact_notices_due_for_sending(*, now: datetime | None = None) -> QuerySet[
     due = Q(kind=ContactNotice.Kind.MANUAL)
     if now.hour >= settings.CONTACT_NOTICE_SEND_HOUR:
         due |= Q(kind=ContactNotice.Kind.AUTO, target_date=now.date())
-    return ContactNotice.objects.filter(due, status=ContactNotice.Status.PENDING).order_by("id")
+    rested = Q(last_attempted_at__isnull=True) | Q(
+        last_attempted_at__lte=now - ContactNotice.retry_interval()
+    )
+    return ContactNotice.objects.filter(due, rested, status=ContactNotice.Status.PENDING).order_by(
+        "id"
+    )

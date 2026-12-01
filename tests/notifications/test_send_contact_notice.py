@@ -229,32 +229,36 @@ def test_mail04_manual_notice_ignores_status_and_date(staff):
 # --- MAIL-05: 재시도와 실패 ---
 
 
-def test_mail05_auto_notice_fails_after_three_attempts(failing_mail):
+def test_mail05_auto_notice_fails_after_three_attempts(failing_mail, frozen_now):
     notice = auto_notice()
 
+    # 정기 실행의 주기(10분)마다 한 번씩 시도한다.
     assert send_contact_notice(notice.pk) == "retry"
     assert stored(notice)["status"] == "pending"
     assert stored(notice)["attempts"] == 1
+    frozen_now.move_to(kst(2026, 3, 10, 9, 10))
     assert send_contact_notice(notice.pk) == "retry"
     assert stored(notice)["status"] == "pending"
     assert stored(notice)["attempts"] == 2
+    frozen_now.move_to(kst(2026, 3, 10, 9, 20))
     assert send_contact_notice(notice.pk) == "failed"
 
     row = stored(notice)
     assert row["status"] == "failed"
     assert row["attempts"] == 3
     assert row["sent_at"] is None
-    assert row["last_attempted_at"] == NOW
+    assert row["last_attempted_at"] == kst(2026, 3, 10, 9, 20)
     # 실패로 끝난 기록은 다시 집어도 보내지 않는다.
     assert send_contact_notice(notice.pk) == "skipped"
     assert stored(notice)["attempts"] == 3
 
 
-def test_mail05_auto_notice_is_sent_on_a_later_attempt(failing_mail, monkeypatch):
+def test_mail05_auto_notice_is_sent_on_a_later_attempt(failing_mail, monkeypatch, frozen_now):
     notice = auto_notice()
     assert send_contact_notice(notice.pk) == "retry"
 
     monkeypatch.undo()
+    frozen_now.move_to(kst(2026, 3, 10, 9, 10))
 
     assert send_contact_notice(notice.pk) == "sent"
     row = stored(notice)
@@ -262,6 +266,26 @@ def test_mail05_auto_notice_is_sent_on_a_later_attempt(failing_mail, monkeypatch
     assert row["attempts"] == 2
     assert row["error_kind"] == ""
     assert len(mail.outbox) == 1
+
+
+def test_mail05_piled_up_runs_count_one_attempt(failing_mail, frozen_now):
+    # 워커가 멈춘 동안 쌓인 작업이 한꺼번에 돈다. 같은 기록을 몇 초 사이에 세 번 집어도
+    # 시도는 한 번이다. 메일 서버의 잠깐의 오류로 세 번이 다 소진되지 않는다.
+    notice = auto_notice()
+
+    assert send_contact_notice(notice.pk) == "retry"
+    frozen_now.move_to(kst(2026, 3, 10, 9, 0, 2))
+    assert send_contact_notice(notice.pk) == "skipped"
+    frozen_now.move_to(kst(2026, 3, 10, 9, 4, 59))
+    assert send_contact_notice(notice.pk) == "skipped"
+
+    row = stored(notice)
+    assert row["status"] == "pending"
+    assert row["attempts"] == 1
+
+    frozen_now.move_to(kst(2026, 3, 10, 9, 5))
+    assert send_contact_notice(notice.pk) == "retry"
+    assert stored(notice)["attempts"] == 2
 
 
 def test_mail05_manual_notice_fails_after_one_attempt(staff, failing_mail):
@@ -313,12 +337,13 @@ def test_mail05_empty_recipient_is_a_failed_attempt():
 # --- DATA-02: 로그와 오류 기록 ---
 
 
-def test_data02_failure_stores_only_exception_name(failing_mail, caplog):
+def test_data02_failure_stores_only_exception_name(failing_mail, caplog, frozen_now):
     caplog.set_level(logging.DEBUG)
     private = ["김비밀", "secret@example.com", "서울시 비밀로 1"]
     notice = auto_notice(name=private[0], email=private[1], address=private[2])
 
-    for _ in range(3):
+    for minute in (0, 10, 20):
+        frozen_now.move_to(kst(2026, 3, 10, 9, minute))
         send_contact_notice(notice.pk)
 
     assert stored(notice)["error_kind"] == "SMTPRecipientsRefused"
