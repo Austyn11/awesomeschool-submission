@@ -35,7 +35,7 @@
 | `make check` | 코드 검사, 문서 연결, 누락된 마이그레이션, import 규칙, 전체 테스트 |
 | `make merge PR=<번호>` | 풀 리퀘스트를 합친다. 끝 커밋의 CI가 통과했고 브랜치가 지금의 `main`을 담고 있을 때만 |
 
-테스트는 PostgreSQL이 필요하다(`make db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다. 컨테이너의 DB는 이 컴퓨터의 54329 포트로 연다. 겹치면 `.env`에 `POSTGRES_PORT`를 적는다. `make`가 `.env`의 값을 명령에 넘기므로 컨테이너와 테스트가 함께 따른다. `uv run pytest`를 직접 부르면 `.env`를 읽지 않는다. `make test`를 쓴다.
+테스트는 PostgreSQL이 필요하다(`make db`). 테스트 DB의 이름은 작업 폴더마다 달라서 여러 갈래가 동시에 돌려도 겹치지 않는다. 컨테이너의 DB는 이 컴퓨터의 54329 포트로 연다. 겹치면 `.env`에 `POSTGRES_PORT`를 적는다. `make`가 `.env`의 값을 명령에 넘기므로 컨테이너와 테스트가 함께 따른다. `uv run pytest`를 직접 부르면 `.env`를 읽지 않고, 설정이 요구하는 `DJANGO_SECRET_KEY`도 없어 뜨지 않는다. `make test`를 쓴다. `make`가 개발용 값을 넘긴다.
 
 ## 핵심 원칙
 

@@ -12,9 +12,10 @@
 |---|---|---|
 | AUTH-01 | 관리자 화면과 관리 API는 로그인한 활성 담당자만 쓴다 | `test_access`, `test_pages`, `test_manage_api` |
 | AUTH-02 | 로그인 실패는 사유를 구분하지 않고 같은 문구로 거절한다 | `test_login` |
+| AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
 | COURSE-01 | 공개된 교육만 포털과 공개 API에 보인다 | `test_course_api`, `test_pages` |
-| APP-01 | 같은 교육에 같은 이메일로는 한 번만 신청할 수 있다. 동시에 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api` |
-| APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다 | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
+| APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 종료도 아닌 것)은 하나다. 완료됐거나 종료됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
+| APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다(완료된 신청의 지난 날짜는 다시 묻지 않는다) | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
 | APP-03 | 공개되지 않았거나 마감된 교육은 신청을 받지 않는다 | `test_course_model`, `test_create_application`, `test_application_api` |
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
@@ -22,6 +23,7 @@
 | APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
 | APP-08 | 이름에 줄바꿈, 제어 문자, 인터넷 주소를 받지 않는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
 | APP-09 | 연락 가능 날짜는 접수일부터 90일까지 받는다. 수정할 때도 접수일부터 센다 | `test_create_application`, `test_update_application`, `test_application_api` |
+| APP-10 | 완료되지 않은 채 연락 가능 날짜가 지난 신청은 종료다. 종료된 신청은 고칠 수 없다. 완료된 신청도 날짜가 지나면 날짜와 상태를 고칠 수 없다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "종료"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
@@ -36,7 +38,6 @@
 | EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다. 멈춘 채 남은 기록은 다음 요청이 실패로 바꾼다 | `test_export_job_model`, `test_export_service`, `test_api` |
 | EXPORT-04 | Sheets는 2,000행을 넘으면 쓰지 않는다. Google을 부르기 전에, 쓸 행을 읽은 그 결과로 확인한다 | `test_export_service`, `test_api` |
 | EXPORT-05 | Sheets 설정이 없으면 요청을 거절하고, 나머지 기능은 동작한다 | `test_export_service`, `test_api`, `test_panel` |
-| OPS-01 | 정기 작업의 실행이 기록되고, 마지막 성공 기록이 오래되면 이상으로 본다. 기록에 개인정보가 없다 | 통합 |
 | OPS-02 | 스케줄에 적힌 작업 이름마다 등록된 작업이 있다 | `test_schedule` |
 
 ## 무엇이 무엇을 확인하는가
@@ -57,6 +58,7 @@
 | 남의 파일을 자기 폴더로 옮기거나 삭제 | 담당 경로 검사 실패(이전 경로도 본다) |
 | 테스트 이름이 표에 없는 규칙 식별자를 가리킴 | `make harness-check` 실패 |
 | 표가 없는 테스트 파일을 가리킴 | `make harness-check` 실패 |
+| 표가 가리키는 파일에 그 규칙의 이름으로 시작하는 테스트가 없음(테스트를 지우거나 이름을 바꿈) | `make harness-check` 실패 |
 | `.env`나 비밀 키로 보이는 내용을 커밋에 올림 | 커밋 전 훅 실패 |
 | `main`에 직접 커밋 | 커밋 전 훅 실패 |
 | 커밋 전 훅을 건너뛰는 커밋, 강제 푸시 | 명령 실행 전 훅이 막음 |

@@ -10,7 +10,7 @@
 |---|---|---|
 | 0단계 | 프로젝트의 뼈대, 모델, 서비스와 조회 함수, 실행 환경, 하네스 | 한 브랜치에서 순서대로 |
 | 갈래 A~F | 화면, API, 메일 발송, 내보내기, 샘플 데이터, 문서 | 갈래마다 작업 트리와 브랜치를 따로 두고 동시에 |
-| 통합 | 실행 기록과 이상 표시, 전체 실행 확인, 제출 전 점검 | 한 브랜치에서 순서대로 |
+| 통합 | 전체 실행 확인, 독립 검토, 제출 전 점검 | 한 브랜치에서 순서대로 |
 
 0단계가 모델과 업무 규칙(서비스, 조회 함수)을 끝까지 만든다. 갈래는 그 위에 가장자리(화면, API, 작업, 외부 연동)를 붙인다. 갈래끼리는 서로의 코드를 부르지 않고 0단계의 함수만 부르므로 동시에 진행할 수 있다.
 
@@ -46,7 +46,7 @@
 | 테스트와 검사 | pytest, pytest-django, time-machine, ruff, import-linter, GitHub Actions |
 
 - 환경에 따라 달라지는 값(DB 접속 정보, 허용 호스트, 메일 설정, 비밀값, Sheets 설정)은 환경변수로 받고 `.env.example`을 둔다. 비밀값은 저장소에 넣지 않는다.
-- 실행 기록에 쓰는 django-celery-results와 점검 명령에 쓰는 django-health-check는 통합 단계에서 넣는다.
+- 실행 기록(django-celery-results)과 점검 명령(django-health-check)은 넣지 않는다. 정기 작업의 실행 기록과 이상 표시를 만들지 않기로 했다(`docs/spec.md` 2절).
 
 ### 컨테이너
 
@@ -55,7 +55,7 @@
 | 순서 | 내용 |
 |---|---|
 | 기반 서비스 | PostgreSQL과 Redis가 상태 확인을 통과한다 |
-| 초기화 | `init`이 마이그레이션, 샘플 데이터 적재, 정적 파일 수집을 실행하고 끝난다 |
+| 초기화 | `init`이 마이그레이션, 샘플 데이터 적재(`SEED_DEMO`가 켜져 있을 때. compose의 기본값은 켬), 정적 파일 수집을 실행하고 끝난다 |
 | 애플리케이션 | `init`이 성공한 뒤 `web`, `worker`, `scheduler`가 시작한다 |
 
 - 워커나 스케줄러가 먼저 떠서 아직 없는 표를 조회하는 일을 막는다.
@@ -198,7 +198,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -279,7 +279,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 ### F. 문서
 
 - **만드는 것**: `README.md`(개요, 실행 방법, 데모 계정, 사용 기술, 설계 의도, 만들지 않은 것과 이유, 알려진 한계), `docs/aws.md`(구성도, 서비스별 선택, SES, 스케줄러를 하나로 유지하는 방법, 모니터링과 알림, 백업, 보유 기간이 지난 신청의 파기, 비용의 어림), `docs/ai-usage.md`(쓴 도구, 맡긴 작업, 결과를 검증한 방법).
-- README의 "알려진 한계"에 적을 것: 메일이 나간 직후 결과를 적기 전에 DB나 워커가 멈추면 같은 메일이 한 번 더 나갈 수 있고 DB 오류일 때만 로그에 남음(운영에서는 멱등 키를 받는 메일 제공자를 쓴다), 수동 발송은 최대 10분 뒤에 나감, 요청 수 제한은 워커마다 따로 세어 한 IP의 상한이 시간당 100~200건임, CAPTCHA 없음(운영에서는 붙인다), Sheets 2,000행(실제 시트로 재지 않은 계산값), 두 담당자가 같은 항목을 고치면 나중에 저장한 값이 남음, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 실행 기록의 화면 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
+- README의 "알려진 한계"에 적을 것: 메일이 나간 직후 결과를 적기 전에 DB나 워커가 멈추면 같은 메일이 한 번 더 나갈 수 있고 DB 오류일 때만 로그에 남음(운영에서는 멱등 키를 받는 메일 제공자를 쓴다), 요청 수 제한은 워커마다 따로 세어 한 IP의 상한이 시간당 100~200건임, CAPTCHA 없음(운영에서는 붙인다), Sheets 2,000행(실제 시트로 재지 않은 계산값), 두 담당자가 같은 항목을 고치면 나중에 저장한 값이 남음, 내려받은 CSV와 이미 내보낸 시트는 회수하지 못함, 정기 작업의 실행 기록과 이상 표시 없음, 삭제는 되돌릴 수 없음, 보유 기간이 지난 신청을 자동으로 지우지 않음(spec 5절의 "보유 기간").
 - F는 다른 갈래가 합쳐진 뒤에 마무리한다. 실행 방법과 화면 설명이 실제와 맞아야 한다.
 
 ## 6. 통합
@@ -288,9 +288,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 | 순서 | 작업 | 확인 |
 |---|---|---|
-| 1 | 실행 기록: django-celery-results를 넣고 정기 작업(안내 발송)만 기록한다. 30일 뒤 정리. 작업은 건수와 예외의 이름만 돌려준다 | 실행하면 기록이 남는지, 결과에 개인정보가 없는지(OPS-01) |
-| 2 | 이상 표시: 마지막 성공 기록의 나이로 판단하는 함수와 관리자 화면의 띠 | 30분의 경계, 기록이 생기면 띠가 사라짐(OPS-01) |
-| 3 | 점검 명령: django-health-check를 관리 명령으로 | DB, Redis, 메일 서버를 내렸을 때의 결과 |
+| 1~3 | (만들지 않는다) 실행 기록, 이상 표시, 점검 명령. `docs/spec.md` 2절과 9절에 이유와 지금 알 수 있는 길을 적었다. 규칙 OPS-01은 검증 표에서 뺐다 | |
 | 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 결과를 `docs/verification.md`에 기록 |
 | 5 | 장애 확인: Redis를 내린 채 접수, 워커를 내렸다 올린 뒤 그날의 안내, 같은 발송 작업의 동시 실행 | 기록 |
 | 6 | 독립 검토: 구현하지 않은 검토자가 `main` 전체를 `docs/spec.md`와 대조 | 지적을 테스트부터 써서 반영 |
@@ -306,6 +304,11 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 독립 검토의 지적 가운데 고치지 않기로 한 것(README의 "알려진 한계"에 함께 적는다):
 
+- "종료"는 연락은 했는데 완료로 바꾸지 못한 신청과 연락하지 못한 신청을 구분하지 못한다. 담당자는 연락을 마친 신청을 그 날짜 안에 완료로 바꿔야 한다.
+- 날짜가 지난 뒤에는 연락 가능 날짜를 미룰 수 없다. 신청자가 다시 신청한다.
+- 종료된 신청은 자동으로 지워지지 않는다. 담당자가 지우거나 필터로 가려 본다.
+- 날짜만 다른 두 신청이 같은 순간에 들어오면 둘 다 접수될 수 있다. 같은 신청이 두 번 들어오는 것은 DB의 제약이 막는다.
+- 발송 작업(워커, 스케줄러)이 멈춘 것은 당일에는 화면에 드러나지 않는다. 다음 날 "미발송"으로 보이고 담당자가 수동으로 다시 보낸다. 실행 기록과 이상 표시는 만들지 않았다.
 - "발송 완료"는 메일 서버가 받았다는 뜻이다. 반송과 스팸 신고는 알 수 없다.
 - 남의 이메일 주소로 신청할 수 있다. 주소의 주인인지 확인하지 않는다. 이름의 줄바꿈과 인터넷 주소는 막았다.
 - 메일 서버(운영에서는 발송 서비스)가 20분 넘게 응답하지 않으면 그날의 자동 안내는 실패로 남는다. 담당자가 목록의 "실패" 필터로 찾아 다시 보낸다.

@@ -21,3 +21,6 @@ celerybeat-schedule*
 .idea/
 .vscode/
 .DS_Store
+
+# 에이전트가 만드는 임시 작업 트리
+.claude/worktrees/

@@ -8,7 +8,7 @@ from applications import services
 from applications.models import Application, ContactNotice
 from applications.services import create_application
 from common.errors import ValidationFailed
-from tests.factories import make_course
+from tests.factories import make_application, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -49,7 +49,7 @@ def test_app01_duplicate_email_is_rejected_case_insensitively():
 
     errors = errors_of(course, email="a@X.com")
 
-    assert errors == {"email": ["이미 이 교육에 신청한 이메일입니다."]}
+    assert errors == {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}
     assert Application.objects.count() == 1
 
 
@@ -175,3 +175,56 @@ def test_app09_contact_date_limit_counts_from_today():
 
     errors = errors_of(course, email="late@example.com", contact_date=date(2026, 6, 9))
     assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+
+
+DUPLICATE = {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}
+
+
+def test_app01_active_application_blocks_reapplying_with_another_date():
+    course = make_course()
+    apply(course, contact_date=date(2026, 3, 11))
+
+    assert errors_of(course, contact_date=date(2026, 3, 20)) == DUPLICATE
+    assert Application.objects.count() == 1
+
+
+def test_app01_application_due_today_still_blocks_reapplying():
+    # 날짜 당일의 신청은 아직 진행 중이다.
+    course = make_course()
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 10))
+
+    assert errors_of(course) == DUPLICATE
+
+
+def test_app01_reapplying_is_accepted_after_the_application_is_closed():
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이다.
+    course = make_course()
+    make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 9))
+
+    again = apply(course)
+
+    assert Application.objects.filter(course=course, email="kim@example.com").count() == 2
+    assert ContactNotice.objects.filter(application=again, kind="auto").count() == 1
+
+
+def test_app01_reapplying_is_accepted_after_the_application_is_completed():
+    course = make_course()
+    make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 20), status="completed"
+    )
+
+    apply(course)
+
+    assert Application.objects.filter(course=course, email="kim@example.com").count() == 2
+
+
+def test_app01_reapplying_with_the_date_of_a_finished_application_is_rejected():
+    # DB의 제약(교육, 이메일, 날짜)에 걸리는 경우다. 500이 아니라 같은 문구로 거절한다.
+    course = make_course()
+    make_application(
+        course=course, email="kim@example.com", contact_date=date(2026, 3, 11), status="completed"
+    )
+
+    assert errors_of(course, contact_date=date(2026, 3, 11)) == {
+        "email": ["같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."]
+    }

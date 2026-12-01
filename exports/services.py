@@ -15,7 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from applications.models import Application
-from applications.selectors import NOTICE_STATE_LABELS, list_applications
+from applications.selectors import NOTICE_STATE_LABELS, list_applications, status_label
 from common.errors import NON_FIELD, Conflict, ValidationFailed
 
 from . import sheets
@@ -71,7 +71,7 @@ def export_rows(applications: Iterable[Application]) -> Iterator[list[str]]:
             application.email,
             application.address,
             application.contact_date.isoformat(),
-            application.get_status_display(),
+            status_label(application),
             NOTICE_STATE_LABELS[application.notice_state_value],
             created_at.strftime("%Y-%m-%d %H:%M"),
         ]

@@ -42,7 +42,8 @@ class ApplicationSerializer(serializers.ModelSerializer):
     """
 
     course = ApplicationCourseSerializer(read_only=True)
-    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    status_label = serializers.SerializerMethodField()
+    is_closed = serializers.SerializerMethodField()
     notice_state = serializers.SerializerMethodField()
     notice_label = serializers.SerializerMethodField()
     notice_failure_tone = serializers.SerializerMethodField()
@@ -58,6 +59,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
             "contact_date",
             "status",
             "status_label",
+            "is_closed",
             "notice_state",
             "notice_label",
             "notice_failure_tone",
@@ -65,6 +67,20 @@ class ApplicationSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(
+        serializers.CharField(help_text="화면의 상태 문구. 종료된 신청은 저장된 상태 대신 종료")
+    )
+    def get_status_label(self, application) -> str:
+        return selectors.status_label(application)
+
+    @extend_schema_field(
+        serializers.BooleanField(
+            help_text="종료된 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다. 고칠 수 없다"
+        )
+    )
+    def get_is_closed(self, application) -> bool:
+        return application.is_closed
 
     @extend_schema_field(NOTICE_STATE_FIELD)
     def get_notice_state(self, application) -> str:
