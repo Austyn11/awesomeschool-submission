@@ -3,10 +3,15 @@ from datetime import date
 import pytest
 
 from applications.models import Application
-from applications.selectors import ORDERING_CHOICES, get_application, list_applications
+from applications.selectors import (
+    ORDERING_CHOICES,
+    get_application,
+    list_applications,
+    status_label,
+)
 from applications.services import delete_application
 from common.errors import ValidationFailed
-from tests.factories import make_application, make_course
+from tests.factories import kst, make_application, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -196,3 +201,41 @@ def test_contact_notices_are_newest_first_with_requester(staff, django_assert_nu
 
     assert [notice.pk for notice in notices] == [manual.pk, auto.pk]
     assert requesters == [staff, None]
+
+
+def test_app10_status_filter_uses_the_shown_state():
+    # 오늘은 2026-03-10이다. 완료되지 않은 채 날짜가 지난 신청은 종료로 보인다.
+    received = make_application(contact_date=date(2026, 3, 10))
+    reviewing = make_application(contact_date=date(2026, 3, 11), status="reviewing")
+    completed = make_application(contact_date=date(2026, 3, 11), status="completed")
+    completed_past = make_application(contact_date=date(2026, 3, 9), status="completed")
+    closed_received = make_application(contact_date=date(2026, 3, 9))
+    closed_reviewing = make_application(contact_date=date(2026, 3, 1), status="reviewing")
+
+    # 종료된 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
+    assert ids({"status": "received"}) == [received.pk]
+    assert ids({"status": "reviewing"}) == [reviewing.pk]
+    assert set(ids({"status": "completed"})) == {completed.pk, completed_past.pk}
+    assert set(ids({"status": "closed"})) == {closed_received.pk, closed_reviewing.pk}
+    assert len(ids()) == 6
+
+
+def test_app10_rows_carry_closed_flag_and_shown_status(frozen_today):
+    active = make_application(contact_date=date(2026, 3, 10), status="reviewing")
+    closed = make_application(contact_date=date(2026, 3, 9), status="reviewing")
+    done = make_application(contact_date=date(2026, 3, 9), status="completed")
+
+    rows = {application.pk: application for application in list_applications()}
+
+    assert [rows[pk].is_closed for pk in (active.pk, closed.pk, done.pk)] == [False, True, False]
+    assert [status_label(rows[pk]) for pk in (active.pk, closed.pk, done.pk)] == [
+        "확인중",
+        "종료",
+        "완료",
+    ]
+    assert get_application(closed.pk).is_closed is True
+
+    # 날짜 당일의 신청은 한국 시간 자정이 지나면 종료로 보인다.
+    frozen_today.move_to(kst(2026, 3, 11, 0, 1))
+    assert get_application(active.pk).is_closed is True
+    assert set(ids({"status": "closed"})) == {closed.pk, active.pk}

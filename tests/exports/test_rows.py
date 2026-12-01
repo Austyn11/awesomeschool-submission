@@ -91,7 +91,20 @@ def test_rows_use_notice_label_and_status_label():
     by_id = {row[0]: row for row in rows_of()}
 
     assert by_id[str(sent.pk)][6:8] == ["완료", "발송 완료"]
-    assert by_id[str(missed.pk)][6:8] == ["확인중", "미발송"]
+    # 완료되지 않은 채 날짜가 지난 신청의 상태 열은 "종료"다(APP-10).
+    assert by_id[str(missed.pk)][6:8] == ["종료", "미발송"]
+
+
+def test_app10_status_column_says_closed_only_for_closed_applications():
+    # 오늘은 2026-03-10이다.
+    today = make_application(status="reviewing", contact_date=kst(2026, 3, 10).date())
+    closed = make_application(status="received", contact_date=kst(2026, 3, 9).date())
+    done = make_application(status="completed", contact_date=kst(2026, 3, 9).date())
+
+    by_id = {row[0]: row[6] for row in rows_of()}
+
+    assert by_id == {str(today.pk): "확인중", str(closed.pk): "종료", str(done.pk): "완료"}
+    assert [row[6] for row in rows_of(status="closed")] == ["종료"]
 
 
 def test_rows_use_seoul_time_for_created_at(frozen_today):

@@ -68,6 +68,30 @@
   color: var(--color-success);
 }
 
+.bo-message--info {
+  border-color: var(--color-border, #d0d5dd);
+  background: #f4f5f7;
+}
+
+/* 종료된 신청의 표시. 색만으로 구분하지 않고 글자를 쓴다. */
+.bo-status--closed {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* 입력란을 한꺼번에 잠그는 묶음. 테두리와 여백을 없애 원래의 배치를 유지한다. */
+.bo-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .bo-panel {
   margin-bottom: var(--space-6);
   padding: var(--space-4);

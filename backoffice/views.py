@@ -109,6 +109,7 @@ class ApplicationListPageView(StaffRequiredMixin, View):
             # 상세에서 돌아올 주소. 필터와 페이지를 그대로 가지고 간다.
             "current_url": request.get_full_path(),
             "status_choices": Application.Status.choices,
+            "closed_label": selectors.CLOSED_LABEL,
         }
 
         status = 400 if errors else 200
@@ -125,6 +126,8 @@ class ApplicationListPageView(StaffRequiredMixin, View):
                     },
                     # 공개 여부와 무관하게 전부. 공개를 내린 교육의 신청도 찾을 수 있어야 한다.
                     "courses": Course.objects.order_by("title", "id"),
+                    # 상태 필터는 보이는 상태다. 저장된 세 상태에 "종료"가 더 있다.
+                    "status_filter_choices": selectors.SHOWN_STATUS_CHOICES,
                     "mail_choices": [
                         (value, selectors.NOTICE_STATE_LABELS[value])
                         for value in selectors.MAIL_FILTERS
@@ -176,6 +179,7 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             "status_logs": selectors.status_logs_of(application),
             "notices": notices,
             "status_choices": Application.Status.choices,
+            "closed_label": selectors.CLOSED_LABEL,
             "list_url": _list_url_from(request),
         }
         return render(request, "backoffice/application_detail.html", context)

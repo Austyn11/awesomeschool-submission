@@ -48,7 +48,7 @@ def test_export01_csv_follows_list_filters_search_and_ordering(staff_client):
     make_application(course=course, name="박셋", contact_date=date(2026, 3, 3))
     make_application(course=course, name="김넷", contact_date=date(2026, 3, 20))
     make_application(
-        course=course, name="김다섯", contact_date=date(2026, 3, 4), status="reviewing"
+        course=course, name="김다섯", contact_date=date(2026, 3, 4), status="completed"
     )
     make_application(course=course, name="김여섯", contact_date=date(2026, 2, 1))
     make_application(name="김일곱", contact_date=date(2026, 3, 4))
@@ -56,7 +56,8 @@ def test_export01_csv_follows_list_filters_search_and_ordering(staff_client):
     _, text = download(
         staff_client,
         course="python",
-        status="received",
+        # 완료되지 않은 채 날짜가 지난 신청은 종료다(APP-10). 상태의 조건은 보이는 상태다.
+        status="closed",
         contact_date_from="2026-03-01",
         contact_date_to="2026-03-31",
         q="김",
@@ -65,7 +66,7 @@ def test_export01_csv_follows_list_filters_search_and_ordering(staff_client):
     )
 
     assert [row[0] for row in parse(text)] == [str(early.pk), str(late.pk)]
-    assert parse(text)[0][7] == "미발송"
+    assert parse(text)[0][6:8] == ["종료", "미발송"]
 
 
 def test_export02_csv_guards_formula_values(staff_client):

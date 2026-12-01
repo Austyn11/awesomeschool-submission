@@ -38,11 +38,19 @@
           <td>{{ application.email }}</td>
           <td>{{ application.contact_date|date:"Y-m-d" }}</td>
           <td>
+            {# 종료된 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
+            {% if application.is_closed %}
+            <span class="bo-status bo-status--closed">{{ closed_label }}</span>
+            {% elif application.is_date_passed %}
+            {# 날짜가 지난 완료 신청도 상태를 바꿀 수 없다. #}
+            <span class="bo-status">{{ application.get_status_display }}</span>
+            {% else %}
             <select data-status-select data-url="{% url 'api-manage-application-detail' application.pk %}" data-current="{{ application.status }}" aria-label="신청 {{ application.pk }}의 상태">
               {% for value, label in status_choices %}
               <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
+            {% endif %}
           </td>
           <td>
             {% if row.notice_label %}<span class="bo-notice bo-notice--{{ row.notice_state }}">{{ row.notice_label }}</span>{% endif %}
