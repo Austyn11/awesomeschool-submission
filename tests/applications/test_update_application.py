@@ -221,3 +221,24 @@ def test_app05_concurrent_status_changes_keep_log_chain(run_concurrently):
     assert logs[1].from_status == logs[0].to_status
     application.refresh_from_db()
     assert application.status == logs[1].to_status
+
+
+def test_app09_contact_date_limit_counts_from_received_date(staff, frozen_today):
+    # 3월 10일에 접수했다. 한도는 고치는 날이 아니라 접수일부터 센다.
+    application = make_application()
+    frozen_today.move_to(kst(2026, 4, 10))
+
+    update(application, staff, contact_date=date(2026, 6, 8))
+
+    errors = errors_of(application, staff, contact_date=date(2026, 6, 9))
+    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+
+
+def test_app09_other_fields_can_change_when_stored_date_is_beyond_limit(staff):
+    # 한도가 생기기 전에 접수된 먼 날짜의 신청도 다른 항목은 고칠 수 있다.
+    application = make_application(contact_date=date(2027, 1, 1))
+
+    update(application, staff, address="부산시 1")
+
+    application.refresh_from_db()
+    assert application.address == "부산시 1"

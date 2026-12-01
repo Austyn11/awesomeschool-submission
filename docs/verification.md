@@ -19,6 +19,9 @@
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
 | APP-06 | 공개 신청 API는 요청 수 제한을 넘으면 접수하지 않는다 | `test_application_api` |
+| APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
+| APP-08 | 이름에 줄바꿈, 제어 문자, 인터넷 주소를 받지 않는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
+| APP-09 | 연락 가능 날짜는 접수일부터 90일까지 받는다. 수정할 때도 접수일부터 센다 | `test_create_application`, `test_update_application`, `test_application_api` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |

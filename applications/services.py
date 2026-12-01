@@ -10,7 +10,7 @@
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -34,6 +34,7 @@ MSG_COURSE_UNAVAILABLE = "신청할 수 없는 교육입니다."
 MSG_COURSE_CLOSED = "모집이 마감된 교육입니다."
 MSG_CONSENT_REQUIRED = "개인정보 수집·이용에 동의해 주세요."
 MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해 주세요."
+MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 접수일부터 {days}일 이내로 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 신청한 이메일입니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
@@ -43,6 +44,16 @@ MSG_BULK_LIMIT = "한 번에 {limit}건까지 요청할 수 있습니다."
 
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
+
+
+def _contact_date_error(contact_date: date, *, today: date, received_on: date) -> str | None:
+    """연락 가능 날짜의 범위. 내일부터, 접수일에서 정해진 날수까지다(docs/spec.md 5절)."""
+    if contact_date <= today:
+        return MSG_CONTACT_DATE_TOO_EARLY
+    days = settings.CONTACT_DATE_MAX_DAYS
+    if contact_date > received_on + timedelta(days=days):
+        return MSG_CONTACT_DATE_TOO_LATE.format(days=days)
+    return None
 
 
 def _is_duplicate_email_error(exc: IntegrityError) -> bool:
@@ -77,8 +88,9 @@ def create_application(
         errors: dict[str, list[str]] = {}
         if not consented:
             errors["consented"] = [MSG_CONSENT_REQUIRED]
-        if contact_date <= today:
-            errors["contact_date"] = [MSG_CONTACT_DATE_TOO_EARLY]
+        date_error = _contact_date_error(contact_date, today=today, received_on=today)
+        if date_error:
+            errors["contact_date"] = [date_error]
         if Application.objects.filter(course=course, email=email).exists():
             errors["email"] = [MSG_DUPLICATE_EMAIL]
         if errors:
@@ -144,8 +156,14 @@ def update_application(
             ).exclude(pk=application.pk)
             if duplicates.exists():
                 errors["email"] = [MSG_DUPLICATE_EMAIL]
-        if "contact_date" in changed and changed["contact_date"] <= today:
-            errors["contact_date"] = [MSG_CONTACT_DATE_TOO_EARLY]
+        if "contact_date" in changed:
+            date_error = _contact_date_error(
+                changed["contact_date"],
+                today=today,
+                received_on=timezone.localdate(application.created_at),
+            )
+            if date_error:
+                errors["contact_date"] = [date_error]
         if errors:
             raise ValidationFailed(errors)
 

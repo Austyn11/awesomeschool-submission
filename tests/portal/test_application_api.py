@@ -216,3 +216,62 @@ def test_application_create_with_csrf_token_passes(course):
     )
 
     assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "hong@한글.kr",  # 한글 도메인
+        "hong@ex\u1c89mple.com",  # Python과 PostgreSQL의 소문자 변환이 다른 글자
+        "hong@exämple.com",
+    ],
+)
+def test_app07_non_ascii_email_is_400_on_email_field(client, course, email):
+    response = post(client, email=email)
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"email": ["영문 이메일 주소를 입력해 주세요."]}}
+    assert not Application.objects.exists()
+
+
+@pytest.mark.parametrize("name", ["홍길동\n당첨 안내", "홍\r길동", "홍\u2028길동", "홍\x1b길동"])
+def test_app08_name_with_line_break_or_control_character_is_400(client, course, name):
+    response = post(client, name=name)
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"name": ["이름에 줄바꿈은 쓸 수 없습니다."]}}
+    assert not Application.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "name", ["당첨 http://evil.example", "HTTPS://evil.example", "www.evil.example 확인"]
+)
+def test_app08_name_with_link_is_400(client, course, name):
+    response = post(client, name=name)
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {"name": ["이름에 인터넷 주소는 쓸 수 없습니다."]}}
+    assert not Application.objects.exists()
+
+
+def test_app08_ordinary_names_are_accepted(client, course):
+    for number, name in enumerate(["홍길동", "Mary-Jane O'Neil", "김 www 아님"]):
+        response = post(client, name=name, email=f"n{number}@example.com")
+        assert response.status_code == 201, response.content
+
+
+def test_app09_contact_date_ninety_days_ahead_is_accepted(client, course):
+    # 오늘은 2026-03-10이다. 90일 뒤는 2026-06-08이다.
+    response = post(client, contact_date="2026-06-08")
+
+    assert response.status_code == 201
+
+
+def test_app09_contact_date_beyond_ninety_days_is_400(client, course):
+    response = post(client, contact_date="2026-06-09")
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "errors": {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+    }
+    assert not Application.objects.exists()
