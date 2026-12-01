@@ -151,7 +151,7 @@ ElastiCache의 지표 이름은 공식 문서에서 확인하지 않았다. 크�
 
 - SES의 SMTP 접속은 모든 연결에 TLS를 요구한다. STARTTLS는 25, 587, 2587번 포트, TLS Wrapper는 465, 2465번 포트다 [3].
 - SMTP 계정은 리전마다 따로 만든다. SMTP 비밀번호는 AWS의 비밀 액세스 키와 다른 값이다 [4].
-- 발송 코드(`notifications/mail.py`)는 Django의 메일 기능을 쓰므로 그대로다. 다만 **SMTP 계정과 TLS 설정을 받는 코드가 아직 없다**(7절).
+- 발송 코드(`notifications/mail.py`)는 Django의 메일 기능을 쓰므로 그대로다. SMTP 계정과 TLS 사용 여부는 환경변수로 받는다(`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`). Gmail의 SMTP 서버에 로그인되는 것까지 확인했고 SES로는 해 보지 않았다.
 
 **시험 모드(sandbox)와 운영 전환**
 
@@ -266,7 +266,6 @@ ElastiCache의 지표 이름은 공식 문서에서 확인하지 않았다. 크�
 
 | 항목 | 지금 | 더할 것 |
 |---|---|---|
-| 메일 서버의 계정과 TLS | `EMAIL_HOST`와 `EMAIL_PORT`만 환경변수로 받는다 | SMTP 계정과 TLS 사용 여부를 환경변수로 받는다. SES의 SMTP는 TLS가 필수이고 리전별 SMTP 계정이 필요하다 [3][4] |
 | HTTPS 뒤의 설정 | 없다 | ALB는 클라이언트가 쓴 프로토콜을 `X-Forwarded-Proto` 헤더로 넘긴다 [38]. Django가 이 헤더를 믿게 하고, 세션과 CSRF 쿠키를 HTTPS에서만 보내게 한다 |
 | Nginx의 `X-Forwarded-Proto` | `docker/nginx/default.conf`가 이 헤더를 자기가 받은 연결의 값(`$scheme`)으로 덮어쓴다 | ALB 뒤에서는 Nginx가 받는 연결이 HTTP라서 ALB가 넘긴 `https`가 `http`로 바뀐다. ALB의 값을 그대로 넘기게 고친다 |
 | 요청 수 제한의 캐시 | 프로세스 안의 메모리라 워커마다 따로 센다 | 캐시를 Redis로 바꿔 모든 작업이 함께 센다. 신청 접수와 로그인 실패의 제한이 설정값대로 된다 |
@@ -288,6 +287,7 @@ ElastiCache의 지표 이름은 공식 문서에서 확인하지 않았다. 크�
 | `NUM_PROXIES` | 앞에 있는 프록시의 수. ALB는 기본으로 클라이언트의 주소를 `X-Forwarded-For`에 덧붙여 넘긴다 [38]. 그 뒤의 Nginx도 덧붙이므로 ALB와 Nginx를 함께 두면 2다. 틀리면 요청 수 제한이 신청자가 아니라 프록시의 주소를 센다 |
 | `POSTGRES_*`, `REDIS_URL` | RDS와 ElastiCache의 주소 |
 | `EMAIL_HOST`, `EMAIL_PORT`, `DEFAULT_FROM_EMAIL` | `email-smtp.ap-northeast-2.amazonaws.com` [5], 587 [3], SES에서 인증한 도메인의 발신 주소 [1] |
+| `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | 켠다(SES의 SMTP는 TLS가 필수다 [3]), 서울 리전의 SMTP 계정과 그 비밀번호 [4]. 비밀번호는 Secrets Manager에 둔다 |
 
 **그 밖에 정할 것**
 
