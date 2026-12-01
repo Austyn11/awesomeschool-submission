@@ -205,7 +205,7 @@ def test_app01_application_due_today_still_blocks_reapplying():
 
 
 def test_app01_reapplying_is_accepted_after_the_application_is_closed():
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이다.
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 미처리 신청이다.
     course = make_course()
     make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 9))
 

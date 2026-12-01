@@ -15,7 +15,7 @@
 | AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
 | COURSE-02 | 교육 목록의 상태는 모집 중과 모집 마감 둘이다. 모집 중인 교육만 골라 볼 수 있다. 모집 중인 교육이 먼저이고 마감이 가까운 순서다 | `test_course_model`, `test_pages`, `test_course_api` |
 | COURSE-03 | 교육 목록은 화면과 공개 API 모두 한 페이지에 여섯 개씩 나눈다. 없는 페이지는 화면과 API 모두 404다 | `test_course_api`, `test_pages` |
-| APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 종료도 아닌 것)은 하나다. 완료됐거나 종료됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
+| APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 미처리도 아닌 것)은 하나다. 완료됐거나 미처리가 됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
 | APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다(완료된 신청의 지난 날짜는 다시 묻지 않는다) | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
 | APP-03 | 없는 교육과 마감된 교육은 신청을 받지 않는다. 고를 수 있는 연락 가능 날짜가 남은 날까지가 모집 중이다. 모집 마감일은 필수다 | `test_course_model`, `test_create_application`, `test_application_api` |
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
@@ -24,7 +24,7 @@
 | APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
 | APP-08 | 이름은 글자, 띄어쓰기, 하이픈, 작은따옴표, 가운뎃점, 뒤가 띄어쓰기이거나 끝인 마침표만 받는다. 접수와 수정이 같다 | `test_validators`, `test_application_api`, `test_manage_api` |
 | APP-09 | 연락 가능 날짜는 교육의 모집 마감 7일 전까지 받는다. 수정할 때도 같다 | `test_create_application`, `test_update_application`, `test_application_api` |
-| APP-10 | 완료되지 않은 채 연락 가능 날짜가 지난 신청은 종료다. 종료된 신청은 고칠 수 없다. 완료된 신청도 날짜가 지나면 날짜와 상태를 고칠 수 없다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "종료"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows` |
+| APP-10 | 완료되지 않은 채 연락 가능 날짜가 지난 신청은 미처리다. 미처리 신청은 고칠 수 없다. 완료된 신청도 날짜가 지나면 날짜와 상태를 고칠 수 없다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "미처리"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
@@ -148,4 +148,5 @@
 | 2026-12-01 | `bad72b5` | `.env`에 Gmail의 발송 계정을 적고 `make up`, 워커 컨테이너에서 메일 설정과 서버 로그인 | 실제로 실행해 확인. 주소, 포트, 암호화, 계정이 컨테이너에 들어가고 Gmail의 SMTP 서버가 로그인을 받는다. 메일은 보내지 않았다. 실제 수신함에 도착하는지는 확인하지 못함 |
 | 2026-12-01 | `bad72b5` 다음 커밋 | `make up` 뒤 교육 소개 페이지 둘(모집 중, 마감)과 교육 상세 API | 실제로 실행해 확인. 모집 마감이 12월 31일인 교육의 날짜 입력란이 12월 2일부터 24일까지이고, "12월 23일까지 신청할 수 있습니다"와 모집 마감일을 함께 보여 준다. API가 `last_contact_date`를 준다. 마감된 교육은 신청을 받은 마지막 날과 모집 마감일을 알린다. 이 컴퓨터의 DB는 예전 마감일로 만들어져 있어 교육의 마감일을 새 샘플 값으로 직접 고친 뒤 봤다. 범위 밖 날짜의 거절은 자동 테스트로만 확인했다 |
 | 2026-12-01 | `ece30d5` | `make up` 뒤 접수 API에 이름 여섯 가지를 보냄(다른 항목을 비워 저장되지 않게 함) | 실제로 실행해 확인. 이메일 주소와 전화번호는 글자 종류의 문구로, `evil.example 접속`은 마침표의 문구로 거절된다. `Martin Luther King Jr.`, `J. R. R. Tolkien`, `홍길동`은 이름 입력란에 오류가 없다 |
-| 2026-12-01 | `ece30d5` 다음 커밋 | 공개 여부를 지운 뒤 `make up`, 포털의 교육 API 전체와 관리자 목록의 교육 필터 | 실제로 실행해 확인. 마이그레이션이 적용되고, 비공개였던 교육이 포털에 보여 교육이 여덟(모집 중 일곱, 마감 하나)이다. 관리자 필터의 교육 여덟 개가 포털과 같은 교육, 같은 순서다 |
+| 2026-12-01 | `3c37ccc` | 공개 여부를 지운 뒤 `make up`, 포털의 교육 API 전체와 관리자 목록의 교육 필터 | 실제로 실행해 확인. 마이그레이션이 적용되고, 비공개였던 교육이 포털에 보여 교육이 여덟(모집 중 일곱, 마감 하나)이다. 관리자 필터의 교육 여덟 개가 포털과 같은 교육, 같은 순서다 |
+| 2026-12-01 | `3c37ccc` 다음 커밋 | "종료"를 "미처리"로 바꾼 뒤 `make up`, 관리자 목록 | 실제로 실행해 확인. 상태 필터가 접수, 확인중, 완료, 미처리이고 목록에 "미처리" 표시가 나온다. 필터와 표의 라벨이 "안내 메일"이고 내보내기의 날짜 라벨이 "연락 가능 날짜(부터)", "(까지)"다. 이 줄보다 앞의 기록에 나오는 "종료"는 그때의 이름이다 |

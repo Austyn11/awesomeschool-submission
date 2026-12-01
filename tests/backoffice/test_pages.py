@@ -490,24 +490,24 @@ def test_detail_page_keeps_list_address_from_next(staff_client):
     assert 'data-list-url="/manage/?status=received&amp;q=김&amp;page=2"' in html(response)
 
 
-# 종료된 신청(APP-10)
+# 미처리 신청(APP-10)
 
 
 def test_app10_list_page_shows_closed_instead_of_status_select(staff_client):
-    closed = make_application(name="김종료", contact_date=YESTERDAY, status="reviewing")
+    closed = make_application(name="김미처리", contact_date=YESTERDAY, status="reviewing")
     active = make_application(name="이진행", contact_date=TODAY)
 
     response = staff_client.get(LIST_URL)
 
     page = html(response)
-    # 종료된 행에는 상태를 고르는 칸이 없고 "종료" 표시가 있다.
+    # 미처리가 된 행에는 상태를 고르는 칸이 없고 "미처리" 표시가 있다.
     assert f'data-url="/api/v1/manage/applications/{closed.pk}/"' not in page
     assert f'data-url="/api/v1/manage/applications/{active.pk}/"' in page
-    assert ">종료</span>" in page
-    # 종료된 신청도 골라서 안내를 보낼 수 있다.
+    assert ">미처리</span>" in page
+    # 미처리 신청도 골라서 안내를 보낼 수 있다.
     assert f'data-select-row value="{closed.pk}"' in page
-    # 상태 필터에서 종료를 고를 수 있다.
-    assert re.search(r'<option value="closed"\s*>종료</option>', page)
+    # 상태 필터에서 미처리를 고를 수 있다.
+    assert re.search(r'<option value="closed"\s*>미처리</option>', page)
 
 
 def test_app10_list_page_filters_closed_applications(staff_client):
@@ -517,15 +517,15 @@ def test_app10_list_page_filters_closed_applications(staff_client):
     response = staff_client.get(LIST_URL, {"status": "closed"})
 
     assert [row["application"].pk for row in response.context["rows"]] == [closed.pk]
-    assert re.search(r'<option value="closed"\s+selected>종료</option>', html(response))
+    assert re.search(r'<option value="closed"\s+selected>미처리</option>', html(response))
 
 
 def test_app10_detail_page_of_closed_application_locks_the_form(staff_client):
-    application = make_application(contact_date=YESTERDAY, name="김종료")
+    application = make_application(contact_date=YESTERDAY, name="김미처리")
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "종료된 신청입니다" in page
+    assert "미처리 신청입니다" in page
     assert "<fieldset disabled" in page
     assert "data-save" not in page
     # 삭제와 안내 보내기는 그대로 쓸 수 있다.
@@ -538,7 +538,7 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "종료된 신청입니다" not in page
+    assert "미처리 신청입니다" not in page
     assert "<fieldset disabled" not in page
     assert "data-save" in page
 

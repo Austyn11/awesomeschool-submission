@@ -42,10 +42,10 @@ MAIL_FILTERS = ("missed", "failed")
 # 허용하는 정렬. 첫 값이 기본이다.
 ORDERING_CHOICES = ("-created_at", "created_at", "contact_date", "-contact_date")
 
-# 종료(docs/spec.md 5절 "종료"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
+# 미처리(docs/spec.md 5절 "미처리"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
 CLOSED = "closed"
-CLOSED_LABEL = "종료"
-# 목록의 status 조건으로 고를 수 있는 값과 문구. 저장된 세 상태에 "종료"를 더한 "보이는 상태"다.
+CLOSED_LABEL = "미처리"
+# 목록의 status 조건으로 고를 수 있는 값과 문구. 저장된 세 상태에 "미처리"를 더한 "보이는 상태"다.
 SHOWN_STATUS_CHOICES = (*Application.Status.choices, (CLOSED, CLOSED_LABEL))
 SHOWN_STATUS_VALUES = tuple(value for value, _ in SHOWN_STATUS_CHOICES)
 
@@ -108,9 +108,9 @@ def with_notice_state(
 def with_closed_state(
     queryset: QuerySet[Application], today: date | None = None
 ) -> QuerySet[Application]:
-    """신청마다 종료 여부(is_closed)와 날짜가 지났는지(is_date_passed)를 주석으로 붙인다.
+    """신청마다 미처리 여부(is_closed)와 날짜가 지났는지(is_date_passed)를 주석으로 붙인다.
 
-    완료되지 않은 채 연락 가능 날짜가 지난 신청이 종료다. Application.is_closed_on과 같은
+    완료되지 않은 채 연락 가능 날짜가 지난 신청이 미처리다. Application.is_closed_on과 같은
     식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
     """
     today = today or timezone.localdate()
@@ -124,7 +124,7 @@ def with_closed_state(
 
 
 def status_label(application: Application, today: date | None = None) -> str:
-    """화면과 내보내기의 "상태" 문구. 종료된 신청은 저장된 상태 대신 "종료"다.
+    """화면과 내보내기의 "상태" 문구. 미처리 신청은 저장된 상태 대신 "미처리"다.
 
     목록이나 get_application으로 얻은 신청은 주석의 값을 쓴다.
     """
@@ -184,7 +184,7 @@ def list_applications(
 
     status = _given(filters, "status")
     if status is not None:
-        # 보이는 상태로 거른다. 종료된 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
+        # 보이는 상태로 거른다. 미처리 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
         if status == CLOSED:
             queryset = queryset.filter(is_closed=True)
         elif status in Application.Status.values:

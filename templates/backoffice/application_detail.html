@@ -18,7 +18,7 @@
     <dl class="bo-detail__meta">
       <dt>교육</dt><dd>{{ application.course.title }}</dd>
       <dt>접수 시각</dt><dd>{{ application.created_at|date:"Y-m-d H:i" }}</dd>
-      <dt>안내</dt>
+      <dt>안내 메일</dt>
       <dd>
         {% if notice_label %}<span class="bo-notice bo-notice--{{ notice_state }}">{{ notice_label }}</span>{% else %}<span class="muted">없음</span>{% endif %}
         {% if failure_tone %}<span class="bo-tone bo-tone--{{ failure_tone }}">{{ failure_label }}</span>{% endif %}
@@ -28,14 +28,14 @@
     {% if application.is_closed %}
     <p class="bo-message bo-message--info" id="closed-reason">
       <span class="bo-status bo-status--closed">{{ closed_label }}</span>
-      종료된 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 보내기와 삭제는 할 수 있습니다.
+      미처리 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 보내기와 삭제는 할 수 있습니다.
     </p>
     {% endif %}
     {% if application.is_date_passed and not application.is_closed %}
     <p class="bo-message bo-message--info" id="date-passed-reason">연락 가능 날짜가 지난 신청입니다. 날짜와 상태는 고칠 수 없고, 이름, 이메일, 주소는 고칠 수 있습니다.</p>
     {% endif %}
     <form id="edit-form" novalidate>
-      {# 종료된 신청은 입력란 전체를 잠근다. 서버도 409로 거절한다. #}
+      {# 미처리 신청은 입력란 전체를 잠근다. 서버도 409로 거절한다. #}
       <fieldset{% if application.is_closed %} disabled aria-describedby="closed-reason"{% endif %} class="bo-fieldset">
       <div class="bo-field">
         <label for="edit-name">이름</label>

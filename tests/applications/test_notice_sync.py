@@ -217,7 +217,7 @@ def test_mail03_date_with_pending_manual_notice_is_not_reserved_again(staff):
 
 
 def test_mail03_reopening_after_contact_date_is_refused_and_reserves_nothing(staff):
-    # 날짜가 지난 완료 신청은 되돌리면 그 순간 종료가 된다. 받지 않는다(APP-10).
+    # 날짜가 지난 완료 신청은 되돌리면 그 순간 미처리가 된다. 받지 않는다(APP-10).
     application = make_application(contact_date=date(2026, 3, 9), status="completed")
 
     with pytest.raises(Conflict):

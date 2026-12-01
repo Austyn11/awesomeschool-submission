@@ -127,7 +127,7 @@ class ApplicationListPageView(StaffRequiredMixin, View):
                     },
                     # 포털의 교육 목록과 같은 교육을 같은 순서로 보여 준다.
                     "courses": Course.objects.in_list_order(timezone.localdate()),
-                    # 상태 필터는 보이는 상태다. 저장된 세 상태에 "종료"가 더 있다.
+                    # 상태 필터는 보이는 상태다. 저장된 세 상태에 "미처리"가 더 있다.
                     "status_filter_choices": selectors.SHOWN_STATUS_CHOICES,
                     "mail_choices": [
                         (value, selectors.NOTICE_STATE_LABELS[value])

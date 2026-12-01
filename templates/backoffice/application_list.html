@@ -42,7 +42,7 @@
     {% for message in errors.contact_date_to %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
   <div>
-    <label for="filter-mail">안내</label>
+    <label for="filter-mail">안내 메일</label>
     <select id="filter-mail" name="mail">
       <option value="">전체</option>
       {% for value, label in mail_choices %}

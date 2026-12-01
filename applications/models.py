@@ -55,15 +55,15 @@ class Application(models.Model):
         return f"신청 {self.pk}"
 
     def is_closed_on(self, today) -> bool:
-        """종료된 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다(docs/spec.md 5절 "종료").
+        """미처리 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다(docs/spec.md 5절 "미처리").
 
-        저장하지 않는 값이다. 날짜 당일은 종료가 아니다. 완료된 신청은 종료되지 않는다.
+        저장하지 않는 값이다. 날짜 당일은 미처리가 아니다. 완료된 신청은 미처리가 되지 않는다.
         목록의 조건과 표시는 같은 식을 쿼리로 쓴다(selectors.with_closed_state).
         """
         return self.status != self.Status.COMPLETED and self.contact_date < today
 
     def is_active_on(self, today) -> bool:
-        """진행 중인 신청인가. 완료도 종료도 아니다."""
+        """진행 중인 신청인가. 완료도 미처리도 아니다."""
         return self.status != self.Status.COMPLETED and self.contact_date >= today
 
 

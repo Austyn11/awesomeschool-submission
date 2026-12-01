@@ -147,7 +147,7 @@ def test_list_api_filters_by_every_parameter(staff_client, four_applications):
     assert listed("?ordering=-contact_date") == [a3, a2, a1, a4]
     assert listed("?mail=missed") == [a4]
     assert listed("?mail=failed") == []
-    # 날짜가 지난 접수 상태의 신청은 종료로 보인다. 접수의 조건에는 나오지 않는다(APP-10).
+    # 날짜가 지난 접수 상태의 신청은 미처리로 보인다. 접수의 조건에는 나오지 않는다(APP-10).
     assert listed("?course=course-b&status=closed&q=nemo") == [a4]
     assert listed("?course=course-b&status=received&q=nemo") == []
 
@@ -773,7 +773,7 @@ def test_write_api_without_csrf_token_has_csrf_failed_code(staff, write):
 
 @pytest.mark.parametrize("write", WRITES)
 def test_write_api_with_csrf_token_passes(staff, write):
-    # 수정은 종료되지 않은 신청에만 된다(APP-10). 안내는 날짜가 지난 미발송 신청에 보낸다.
+    # 수정은 미처리가 되지 않은 신청에만 된다(APP-10). 안내는 날짜가 지난 미발송 신청에 보낸다.
     contact_date = TODAY if write == "patch" else YESTERDAY
     application = make_application(name="원래 이름", contact_date=contact_date)
     client, token = csrf_checking_client(staff)
@@ -872,7 +872,7 @@ def test_mail07_bulk_notice_queues_each_requested_send(staff_client, queued_task
     assert queued_tasks == [(SEND_TASK, (pk,), {}) for pk in expected]
 
 
-# 종료된 신청(APP-10)
+# 미처리 신청(APP-10)
 
 
 def test_app10_patch_on_closed_application_is_409_with_code(staff_client):
@@ -883,7 +883,7 @@ def test_app10_patch_on_closed_application_is_409_with_code(staff_client):
     assert response.status_code == 409
     body = response.json()
     assert body["code"] == "application_closed"
-    assert "종료" in body["message"]
+    assert "미처리" in body["message"]
     current = selectors.get_application(application.pk)
     assert (current.name, current.status) == ("그대로", "received")
 
@@ -920,7 +920,7 @@ def test_app10_api_rows_say_closed_and_keep_stored_status(staff_client):
     rows = {row["id"]: row for row in staff_client.get(API).json()["results"]}
 
     assert (rows[closed.pk]["status"], rows[closed.pk]["is_closed"]) == ("reviewing", True)
-    assert rows[closed.pk]["status_label"] == "종료"
+    assert rows[closed.pk]["status_label"] == "미처리"
     assert (rows[active.pk]["is_closed"], rows[active.pk]["status_label"]) == (False, "확인중")
     assert staff_client.get(detail(closed.pk)).json()["is_closed"] is True
 

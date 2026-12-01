@@ -38,7 +38,7 @@ MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해
 MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 모집 마감 {days}일 전인 {last}까지 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
-MSG_CLOSED = "종료된 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
+MSG_CLOSED = "미처리 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
 CODE_DATE_PASSED = "contact_date_passed"
 MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
@@ -76,7 +76,7 @@ def _others(course_id: int, email: str, exclude_id: int | None = None):
 
 
 def _has_active(course_id: int, email: str, today: date, exclude_id: int | None = None) -> bool:
-    """같은 교육에 같은 이메일로 진행 중인(완료도 종료도 아닌) 다른 신청이 있는가.
+    """같은 교육에 같은 이메일로 진행 중인(완료도 미처리도 아닌) 다른 신청이 있는가.
 
     Application.is_active_on과 같은 식이다. 같은 순간에 들어온 두 요청은 서로를 보지 못한다.
     내용이 같은 두 요청은 DB의 제약이 하나를 거절하고, 날짜만 다른 두 요청은 둘 다 접수된다
@@ -161,7 +161,7 @@ def update_application(
 
     바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
 
-    종료된 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
+    미처리 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
     날짜가 지나도 이름, 이메일, 주소를 고칠 수 있지만 날짜와 상태는 고칠 수 없다. 삭제와
     수동 안내는 이 규칙과 무관하다.
 

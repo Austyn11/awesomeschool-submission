@@ -288,7 +288,7 @@ def test_app09_contact_date_within_a_week_of_deadline_is_400(client):
 
 
 def test_app01_reapplying_after_closed_application_is_201(client, course):
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 종료된 신청이라 다시 신청할 수 있다.
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 미처리 신청이라 다시 신청할 수 있다.
     make_application(course=course, email="hong@example.com", contact_date=date(2026, 3, 9))
 
     response = post(client)

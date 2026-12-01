@@ -233,7 +233,7 @@ def test_app10_seed_shows_closed_applications_and_a_reapplication():
 
     closed = list(list_applications({"status": "closed"}))
     assert closed
-    # 같은 사람이 종료된 뒤 같은 교육에 다시 신청한 예가 있다. 하나는 종료, 하나는 진행 중이다.
+    # 같은 사람이 미처리가 된 뒤 같은 교육에 다시 신청한 예가 있다. 하나는 미처리, 하나는 진행 중이다.
     again = [
         row
         for row in closed

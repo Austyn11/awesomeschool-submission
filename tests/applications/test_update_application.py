@@ -111,7 +111,7 @@ def test_app01_update_keeping_own_email_is_allowed(staff):
 
 def test_app02_unchanged_past_contact_date_is_not_checked_again(staff):
     # 날짜가 지난 완료 신청이다. 같은 날짜가 실려 와도 "내일 이후"를 다시 묻지 않는다.
-    # (완료되지 않은 채 날짜가 지난 신청은 종료라서 고칠 수 없다. APP-10)
+    # (완료되지 않은 채 날짜가 지난 신청은 미처리라서 고칠 수 없다. APP-10)
     application = make_application(contact_date=date(2026, 3, 9), status="completed")
 
     update(application, staff, address="부산시 1", contact_date=date(2026, 3, 9))

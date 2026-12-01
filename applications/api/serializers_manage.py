@@ -69,14 +69,14 @@ class ApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     @extend_schema_field(
-        serializers.CharField(help_text="화면의 상태 문구. 종료된 신청은 저장된 상태 대신 종료")
+        serializers.CharField(help_text="화면의 상태 문구. 미처리 신청은 저장된 상태 대신 미처리")
     )
     def get_status_label(self, application) -> str:
         return selectors.status_label(application)
 
     @extend_schema_field(
         serializers.BooleanField(
-            help_text="종료된 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다. 고칠 수 없다"
+            help_text="미처리 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다. 고칠 수 없다"
         )
     )
     def get_is_closed(self, application) -> bool:

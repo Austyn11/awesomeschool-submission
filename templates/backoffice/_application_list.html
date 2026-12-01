@@ -21,7 +21,7 @@
             <a href="{{ sort.contact_date.url }}">연락 가능 날짜</a>{% if sort.contact_date.direction %} <span class="muted">{{ sort.contact_date.direction }}</span>{% endif %}
           </th>
           <th scope="col">상태</th>
-          <th scope="col">안내</th>
+          <th scope="col">안내 메일</th>
           <th scope="col"{% if sort.created_at.direction %} aria-sort="{% if sort.created_at.direction == '오름차순' %}ascending{% else %}descending{% endif %}"{% endif %}>
             <a href="{{ sort.created_at.url }}">접수 시각</a>{% if sort.created_at.direction %} <span class="muted">{{ sort.created_at.direction }}</span>{% endif %}
           </th>
@@ -38,7 +38,7 @@
           <td>{{ application.email }}</td>
           <td>{{ application.contact_date|date:"Y-m-d" }}</td>
           <td>
-            {# 종료된 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
+            {# 미처리 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
             {% if application.is_closed %}
             <span class="bo-status bo-status--closed">{{ closed_label }}</span>
             {% elif application.is_date_passed %}
