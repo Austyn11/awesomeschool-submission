@@ -55,3 +55,8 @@ def test_google_key_is_given_to_the_web_server_only():
 def test_mailpit_image_is_pinned():
     assert "axllent/mailpit:v1.34.0" in COMPOSE
     assert ":latest" not in COMPOSE
+
+
+def test_local_run_seeds_demo_data_by_default():
+    # 평가자의 첫 실행에는 샘플 데이터가 들어간다. 끄려면 SEED_DEMO=0을 준다.
+    assert "SEED_DEMO: ${SEED_DEMO:-1}" in COMPOSE
