@@ -78,32 +78,6 @@
     await reloadListOrWarn("상태를 바꿨습니다.");
   }
 
-  async function requestNotices(button) {
-    var ids = Array.prototype.map.call(
-      region.querySelectorAll("[data-select-row]:checked"),
-      function (box) {
-        return Number(box.value);
-      }
-    );
-    if (!ids.length) {
-      showMessage("안내를 보낼 신청을 골라 주세요.", "error");
-      return;
-    }
-    button.disabled = true;
-    var result = await window.api.request("POST", region.dataset.bulkUrl, { application_ids: ids });
-    if (!result.ok) {
-      button.disabled = false;
-      showMessage(errorText(result, "application_ids"), "error");
-      return;
-    }
-    var text = result.data.requested + "건의 안내를 요청했습니다.";
-    if (result.data.skipped) {
-      text +=
-        " " + result.data.skipped + "건은 건너뛰었습니다(미발송이나 실패가 아닌 신청, 지워진 신청).";
-    }
-    await reloadListOrWarn(text);
-  }
-
   // 정렬은 고르는 즉시 목록만 다시 그린다. 주소도 함께 바꿔, 새로 고치거나 상세에서
   // 돌아와도 같은 순서가 보인다. 순서가 바뀌면 지금 페이지의 뜻이 없으므로 첫 페이지로 간다.
   var orderingSelect = document.querySelector("[data-ordering-select]");
@@ -133,18 +107,6 @@
 
   // 조각을 교체해도 이어지도록 목록 영역에 한 번만 건다.
   region.addEventListener("change", function (event) {
-    var target = event.target;
-    if (target.matches("[data-status-select]")) {
-      changeStatus(target);
-    } else if (target.matches("[data-select-all]")) {
-      region.querySelectorAll("[data-select-row]").forEach(function (box) {
-        box.checked = target.checked;
-      });
-    }
-  });
-
-  region.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-bulk-notice]");
-    if (button && !button.disabled) requestNotices(button);
+    if (event.target.matches("[data-status-select]")) changeStatus(event.target);
   });
 })();

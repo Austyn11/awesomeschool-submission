@@ -7,7 +7,7 @@
 
 <p id="detail-message" class="bo-message" role="status" aria-live="polite" hidden></p>
 
-{# 저장, 안내 보내기, 삭제는 application-detail.js가 API를 부른다. 이 페이지는 조회만 한다. #}
+{# 저장, 안내 메일 발송, 삭제는 application-detail.js가 API를 부른다. 이 페이지는 조회만 한다. #}
 <div class="bo-detail" id="application-detail"
      data-url="{% url 'api-manage-application-detail' application.pk %}"
      data-notice-url="{% url 'api-manage-application-notice' application.pk %}"
@@ -28,7 +28,7 @@
     {% if application.is_closed %}
     <p class="bo-message bo-message--info" id="closed-reason">
       <span class="bo-status bo-status--closed">{{ closed_label }}</span>
-      미처리 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 보내기와 삭제는 할 수 있습니다.
+      미처리 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 메일 발송과 삭제는 할 수 있습니다.
     </p>
     {% endif %}
     {% if application.is_date_passed and not application.is_closed %}
@@ -75,7 +75,7 @@
       </fieldset>
       <div class="bo-actions">
         {% if not application.is_closed %}<button type="submit" class="button button--primary" data-save>저장</button>{% endif %}
-        <button type="button" class="button" data-notice-send>안내 보내기</button>
+        <button type="button" class="button" data-notice-send>안내 메일 발송</button>
         <button type="button" class="button button--danger" data-delete-open>삭제</button>
       </div>
     </form>
@@ -108,7 +108,7 @@
 
     <section class="bo-panel" id="contact-notices" aria-labelledby="notices-title">
       <h2 id="notices-title">안내 기록</h2>
-      <p class="muted">안내 보내기를 누르면 바로 발송을 시작합니다. 결과는 잠시 뒤 아래 안내 기록에 나타납니다.</p>
+      <p class="muted">안내 메일 발송을 누르고 확인하면 바로 발송을 시작합니다. 결과는 잠시 뒤 아래 안내 기록에 나타납니다.</p>
       <div class="bo-table-wrap">
         <table class="bo-table">
           <thead>
@@ -145,6 +145,16 @@
   <p>신청과 상태 변경 이력, 안내 기록이 함께 지워집니다. <strong>삭제하면 되돌릴 수 없습니다.</strong></p>
   <div class="bo-actions">
     <button type="button" class="button button--danger" data-delete-confirm>삭제</button>
+    <button type="button" class="button" data-dialog-cancel autofocus>취소</button>
+  </div>
+</dialog>
+
+{# 수동 발송의 확인 창. 확인을 눌러야 발송 요청을 보낸다. #}
+<dialog id="send-dialog" class="bo-dialog" aria-labelledby="send-dialog-title">
+  <h2 id="send-dialog-title">안내 메일을 수동으로 발송할까요?</h2>
+  <p>{{ application.email }} 주소로 연락 가능 날짜의 안내 메일을 지금 보냅니다.</p>
+  <div class="bo-actions">
+    <button type="button" class="button button--primary" data-send-confirm>발송</button>
     <button type="button" class="button" data-dialog-cancel autofocus>취소</button>
   </div>
 </dialog>

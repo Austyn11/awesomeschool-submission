@@ -1,4 +1,4 @@
-{# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태를 바꾸거나 안내를 요청한 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
+{# 목록 영역의 조각. 표, 건수, 페이지 이동이 모두 든다. 상태나 정렬을 바꾼 뒤 application-list.js가 이 조각을 다시 받아 통째로 교체한다. #}
 <div data-list-fragment data-page="{{ page.number }}">
   {# 전체 페이지에서는 필터의 입력란 옆에 문구가 있다. 조각만 받을 때는 여기에 보여 준다. #}
   {% if is_partial %}{% for message in error_list %}
@@ -6,13 +6,11 @@
   {% endfor %}{% endif %}
   <div class="bo-toolbar">
     <p>전체 {{ page.paginator.count }}건 · {{ page.number }} / {{ page.paginator.num_pages }} 페이지</p>
-    <button type="button" class="button" data-bulk-notice{% if not rows %} disabled{% endif %}>고른 신청에 안내 보내기</button>
   </div>
   <div class="bo-table-wrap">
     <table class="bo-table">
       <thead>
         <tr>
-          <th scope="col"><input type="checkbox" data-select-all aria-label="이 페이지의 신청을 모두 고르기"></th>
           <th scope="col">번호</th>
           <th scope="col">교육</th>
           <th scope="col">이름</th>
@@ -27,7 +25,6 @@
         {% for row in rows %}
         {% with application=row.application %}
         <tr>
-          <td><input type="checkbox" data-select-row value="{{ application.pk }}" aria-label="신청 {{ application.pk }} 고르기"></td>
           <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}">{{ application.pk }}</a></td>
           <td class="bo-table__wrap">{{ application.course.title }}</td>
           <td>{{ application.name }}</td>

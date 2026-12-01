@@ -9,6 +9,7 @@
   var messageBox = document.getElementById("detail-message");
   var deleteDialog = document.getElementById("delete-dialog");
   var resendDialog = document.getElementById("resend-dialog");
+  var sendDialog = document.getElementById("send-dialog");
   if (!root || !form || !messageBox || !deleteDialog || !resendDialog) return;
 
   var FIELDS = ["name", "email", "address", "contact_date", "status", "note"];
@@ -142,7 +143,14 @@
     save();
   });
 
+  // 발송 버튼은 바로 보내지 않는다. 확인 창을 열고, 확인을 눌러야 요청한다.
   document.querySelector("[data-notice-send]").addEventListener("click", function () {
+    clearErrors();
+    sendDialog.showModal();
+  });
+
+  document.querySelector("[data-send-confirm]").addEventListener("click", function () {
+    sendDialog.close();
     sendNotice(false);
   });
 

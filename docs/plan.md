@@ -244,7 +244,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 ### B. 관리자 화면
 
-- **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기, 여러 건 안내 발송), 신청 상세(수정, 이력, 안내 기록, 안내 보내기, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
+- **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기), 신청 상세(수정, 이력, 안내 기록, 안내 메일 발송, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
 - **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`, `request_manual_notices`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
 - **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.

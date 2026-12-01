@@ -403,7 +403,7 @@ def test_detail_page_shows_fields_logs_and_notices(staff_client, staff):
     assert 'name="note"' in page
     assert f'data-url="/api/v1/manage/applications/{application.pk}/"' in page
     assert f'data-notice-url="/api/v1/manage/applications/{application.pk}/notice/"' in page
-    assert "안내 보내기" in page
+    assert "안내 메일 발송" in page
     assert response.context["notice_label"] == "오늘 발송 예정"
 
     # 상태 이력: 이전 상태, 새 상태, 바꾼 사람, 메모
@@ -502,8 +502,6 @@ def test_app10_list_page_shows_closed_instead_of_status_select(staff_client):
     assert f'data-url="/api/v1/manage/applications/{closed.pk}/"' not in page
     assert f'data-url="/api/v1/manage/applications/{active.pk}/"' in page
     assert ">미처리</span>" in page
-    # 미처리 신청도 골라서 안내를 보낼 수 있다.
-    assert f'data-select-row value="{closed.pk}"' in page
     # 상태 필터에서 미처리를 고를 수 있다.
     assert re.search(r'<option value="closed"\s*>미처리</option>', page)
 
@@ -605,3 +603,27 @@ def test_list_page_shows_the_list_before_the_export_panel(staff_client):
     page = html(staff_client.get(LIST_URL))
 
     assert page.index('id="application-list"') < page.index('class="export-panel"')
+
+
+def test_list_page_has_no_bulk_notice_controls(staff_client):
+    # 안내 메일은 신청 상세에서 한 건씩 보낸다. 목록에는 고르는 칸도 여러 건 발송 버튼도 없다.
+    make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert "data-bulk-notice" not in page
+    assert "data-bulk-url" not in page
+    assert 'type="checkbox"' not in page
+
+
+def test_detail_page_asks_before_sending_a_notice(staff_client):
+    # 발송 버튼은 바로 보내지 않고 확인 창을 먼저 연다.
+    application = make_application()
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    assert re.search(r"<button[^>]*data-notice-send[^>]*>안내 메일 발송</button>", page)
+    dialog = re.search(r'<dialog id="send-dialog".*?</dialog>', page, re.S).group(0)
+    assert "안내 메일을 수동으로 발송할까요?" in dialog
+    assert "data-send-confirm" in dialog
+    assert "data-dialog-cancel" in dialog

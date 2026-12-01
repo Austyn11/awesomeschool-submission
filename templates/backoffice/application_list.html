@@ -70,7 +70,7 @@
 <p id="list-message" class="bo-message" role="status" aria-live="polite" hidden></p>
 
 {# 목록 영역. 데이터를 바꾼 뒤에는 서버가 그린 조각을 다시 받아 이 안을 교체한다. #}
-<section id="application-list" aria-label="신청 목록" data-bulk-url="{% url 'api-manage-application-bulk-notice' %}">
+<section id="application-list" aria-label="신청 목록">
   {% include "backoffice/_application_list.html" %}
 </section>
 
