@@ -83,7 +83,7 @@ def test_course02_list_page_can_show_only_open_courses(client):
     response = client.get("/", {"show": "open"})
 
     page = html(response)
-    assert [course.slug for course, _ in response.context["courses"]] == ["open", "last-day"]
+    assert [course.slug for course, _ in response.context["courses"]] == ["last-day", "open"]
     assert "마감된 교육" not in page
     assert "숨긴 교육" not in page
     assert re.search(r'<option value="open"\s+selected>모집 중인 교육만</option>', page)
@@ -278,3 +278,14 @@ def test_course03_list_page_has_no_pager_when_everything_fits(client):
     make_course(slug="only")
 
     assert "page-nav" not in html(client.get("/"))
+
+
+def test_course02_list_page_shows_open_courses_before_closed_ones(client):
+    # 오늘은 2026-03-10이다.
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="far", title="먼 교육", application_deadline=date(2026, 7, 1))
+    make_course(slug="near", title="가까운 교육", application_deadline=date(2026, 4, 1))
+
+    response = client.get("/")
+
+    assert [course.slug for course, _ in response.context["courses"]] == ["near", "far", "closed"]

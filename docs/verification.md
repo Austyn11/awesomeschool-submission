@@ -14,7 +14,7 @@
 | AUTH-02 | 로그인 실패는 사유를 구분하지 않고 같은 문구로 거절한다 | `test_login` |
 | AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
 | COURSE-01 | 공개된 교육만 포털과 공개 API에 보인다 | `test_course_api`, `test_pages` |
-| COURSE-02 | 교육 목록의 상태는 모집 중과 모집 마감 둘이다. 모집 중인 교육만 골라 볼 수 있다 | `test_course_model`, `test_pages` |
+| COURSE-02 | 교육 목록의 상태는 모집 중과 모집 마감 둘이다. 모집 중인 교육만 골라 볼 수 있다. 모집 중인 교육이 먼저이고 마감이 가까운 순서다 | `test_course_model`, `test_pages`, `test_course_api` |
 | COURSE-03 | 교육 목록은 화면과 공개 API 모두 한 페이지에 여섯 개씩 나눈다. API의 없는 페이지는 404이고, 화면은 마지막 페이지로 맞춘다 | `test_course_api`, `test_pages` |
 | APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 종료도 아닌 것)은 하나다. 완료됐거나 종료됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
 | APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다(완료된 신청의 지난 날짜는 다시 묻지 않는다) | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |

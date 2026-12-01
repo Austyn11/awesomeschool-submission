@@ -194,7 +194,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`. 목록처럼 기록 없이 오류 종류만 있을 때는 `applications.models.failure_tone_of(error_kind)`를 쓴다. 문구는 `FAILURE_TONE_LABELS`.
 
-**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일에서 계산한다. 공개 여부는 따로 본다), `Course.objects.open_on(날짜)`(같은 식의 쿼리).
+**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일에서 계산한다. 공개 여부는 따로 본다), `Course.objects.open_on(날짜)`(같은 식의 쿼리), `Course.objects.in_list_order(날짜)`(목록의 순서).
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 

@@ -77,3 +77,24 @@ def test_course02_open_on_returns_courses_open_on_that_day():
     # 한 행에 답하는 is_open_on과 같은 답이다.
     for course in Course.objects.all():
         assert course.is_open_on(date(2026, 3, 10)) == (course in found)
+
+
+def test_course02_list_order_puts_open_courses_first_by_nearest_deadline():
+    # 오늘은 2026-03-10이다. 모집 중인 교육을 마감이 가까운 순서로, 그 뒤에 마감된 교육을 둔다.
+    make_course(slug="closed-old", application_deadline=date(2026, 2, 1))
+    make_course(slug="open-far", application_deadline=date(2026, 7, 1))
+    make_course(slug="closed-last-week", application_deadline=date(2026, 3, 17))
+    make_course(slug="open-near", application_deadline=date(2026, 3, 18))
+    make_course(slug="open-same-day-a", application_deadline=date(2026, 5, 1))
+    make_course(slug="open-same-day-b", application_deadline=date(2026, 5, 1))
+
+    ordered = Course.objects.in_list_order(date(2026, 3, 10))
+
+    assert [course.slug for course in ordered] == [
+        "open-near",
+        "open-same-day-a",
+        "open-same-day-b",
+        "open-far",
+        "closed-old",
+        "closed-last-week",
+    ]

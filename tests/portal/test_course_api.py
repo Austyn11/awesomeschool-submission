@@ -149,3 +149,14 @@ def test_course03_list_api_ignores_page_size_parameter(client):
     body = client.get(LIST_URL, {"page_size": 100}).json()
 
     assert len(body["results"]) == 6
+
+
+def test_course02_list_api_uses_the_same_order_as_the_page(client):
+    # 오늘은 2026-03-10이다. 모집 중인 교육이 먼저이고 마감이 가까운 순서다.
+    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+    make_course(slug="far", application_deadline=date(2026, 7, 1))
+    make_course(slug="near", application_deadline=date(2026, 4, 1))
+
+    slugs = [course["slug"] for course in client.get(LIST_URL).json()["results"]]
+
+    assert slugs == ["near", "far", "closed"]

@@ -37,7 +37,7 @@ class CourseListPageView(View):
         today = timezone.localdate()
         # 모르는 값은 전체 보기로 본다. 주소를 손으로 고쳐도 빈 화면이 되지 않는다.
         show = SHOW_OPEN if request.GET.get("show") == SHOW_OPEN else ""
-        queryset = Course.objects.published()
+        queryset = Course.objects.published().in_list_order(today)
         if show == SHOW_OPEN:
             queryset = queryset.open_on(today)
         # 범위를 벗어난 페이지는 마지막으로 유효한 페이지로 맞춘다.

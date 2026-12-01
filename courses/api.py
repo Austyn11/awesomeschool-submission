@@ -4,6 +4,7 @@
 """
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -38,7 +39,8 @@ class CourseListAPIView(APIView):
     )
     def get(self, request):
         paginator = CourseListPagination()
-        page = paginator.paginate_queryset(Course.objects.published(), request, view=self)
+        courses = Course.objects.published().in_list_order(timezone.localdate())
+        page = paginator.paginate_queryset(courses, request, view=self)
         serializer = CourseListSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)
 

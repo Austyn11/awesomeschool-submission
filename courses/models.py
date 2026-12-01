@@ -7,14 +7,32 @@ from django.db import models
 COURSES_PER_PAGE = 6
 
 
+def _first_open_deadline(day: date) -> date:
+    """그 날짜에 모집 중이려면 모집 마감일이 이 날짜 이후여야 한다. Course.is_open_on과 같은 식이다."""
+    return day + timedelta(days=settings.CONTACT_DATE_DEADLINE_GAP_DAYS + 1)
+
+
 class CourseQuerySet(models.QuerySet):
     def published(self):
         return self.filter(is_published=True)
 
     def open_on(self, day: date):
         """그 날짜에 모집 중인 교육. Course.is_open_on과 같은 식을 쿼리로 쓴다."""
-        gap = settings.CONTACT_DATE_DEADLINE_GAP_DAYS
-        return self.filter(application_deadline__gte=day + timedelta(days=gap + 1))
+        return self.filter(application_deadline__gte=_first_open_deadline(day))
+
+    def in_list_order(self, day: date):
+        """목록의 순서. 그 날짜에 모집 중인 교육이 먼저이고, 마감이 가까운 것부터다.
+
+        마감된 교육은 그 뒤에 마감일 순서로 둔다. 마감일이 같으면 등록한 순서다.
+        """
+        is_closed = models.Case(
+            models.When(application_deadline__gte=_first_open_deadline(day), then=0),
+            default=1,
+            output_field=models.IntegerField(),
+        )
+        return self.annotate(list_is_closed=is_closed).order_by(
+            "list_is_closed", "application_deadline", "id"
+        )
 
 
 class Course(models.Model):
