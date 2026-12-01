@@ -6,6 +6,7 @@
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views import View
@@ -29,7 +30,9 @@ class CourseDetailPageView(View):
             "course": course,
             "curriculum": course.curriculum_items.all(),
             "is_open": course.is_open_on(today),
-            # 날짜 입력란의 min이다. 화면의 편의이고 검증은 서비스가 한다.
+            # 날짜 입력란의 min과 max다. 화면의 편의이고 검증은 서비스가 한다.
             "min_contact_date": today + timedelta(days=1),
+            "max_contact_date": today + timedelta(days=settings.CONTACT_DATE_MAX_DAYS),
+            "contact_date_max_days": settings.CONTACT_DATE_MAX_DAYS,
         }
         return render(request, "portal/course_detail.html", context)

@@ -116,6 +116,8 @@ def test_course_detail_page_has_form_fields_and_consent_text(client):
         assert f'aria-describedby="error-{name}' in page
     # 연락 가능 날짜는 내일부터 고를 수 있다. 오늘은 2026-03-10이다.
     assert 'min="2026-03-11"' in page
+    # 가장 늦은 날짜는 접수일부터 90일이다.
+    assert 'max="2026-06-08"' in page
     # 동의 문구에 수집하는 항목과 이용 목적을 적는다. 보유 기간은 약속하지 않는다.
     assert "이름, 이메일, 주소, 연락 가능 날짜" in page
     assert "신청의 접수와 교육 안내" in page
