@@ -15,7 +15,7 @@
 | AUTH-03 | 한 IP에서 10분 안에 로그인 실패가 10번이면 그 뒤의 시도를 비밀번호 검사 없이 거절한다. 성공한 로그인은 세지 않고, 세던 값을 지우지도 않는다 | `test_login` |
 | COURSE-02 | 교육 목록의 상태는 모집 중과 모집 마감 둘이다. 모집 중인 교육만 골라 볼 수 있다. 모집 중인 교육이 먼저이고 마감이 가까운 순서다 | `test_course_model`, `test_pages`, `test_course_api` |
 | COURSE-03 | 교육 목록은 화면과 공개 API 모두 한 페이지에 여섯 개씩 나눈다. 없는 페이지는 화면과 API 모두 404다 | `test_course_api`, `test_pages` |
-| APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료도 미처리도 아닌 것)은 하나다. 완료됐거나 미처리가 됐으면 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
+| APP-01 | 같은 교육에 같은 이메일로 진행 중인 신청(완료되지 않았고 모집 마감일이 지나지 않은 것)은 하나다. 연락 가능 날짜가 지나도 진행 중이다. 완료된 뒤에는 다시 신청할 수 있다. 같은 신청이 동시에 두 번 들어와도 하나만 접수된다 | `test_application_model`, `test_create_application`, `test_update_application`, `test_application_api`, `test_manage_api` |
 | APP-02 | 연락 가능 날짜는 내일 이후만 받는다. 수정할 때는 바뀐 경우만 검사한다(완료된 신청의 지난 날짜는 다시 묻지 않는다) | `test_create_application`, `test_update_application`, `test_application_api`, `test_pages` |
 | APP-03 | 없는 교육과 마감된 교육은 신청을 받지 않는다. 고를 수 있는 연락 가능 날짜가 남은 날까지가 모집 중이다. 모집 마감일은 필수다 | `test_course_model`, `test_create_application`, `test_application_api` |
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
@@ -24,7 +24,7 @@
 | APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
 | APP-08 | 이름은 글자, 띄어쓰기, 하이픈, 작은따옴표, 가운뎃점, 뒤가 띄어쓰기이거나 끝인 마침표만 받는다. 읽을 글자가 하나는 있어야 한다. 접수와 수정이 같다 | `test_validators`, `test_application_api`, `test_manage_api` |
 | APP-09 | 연락 가능 날짜는 교육의 모집 마감 7일 전까지 받는다. 수정할 때도 같다 | `test_create_application`, `test_update_application`, `test_application_api`, `test_course_model` |
-| APP-10 | 완료되지 않은 채 연락 가능 날짜가 지난 신청은 미처리다. 미처리 신청은 고칠 수 없다. 완료된 신청도 날짜가 지나면 날짜와 상태를 고칠 수 없다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "미처리"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows`, `test_seed_demo` |
+| APP-10 | 완료되지 않은 채 교육의 모집 마감일이 지난 신청은 미처리다. 미처리 신청은 고칠 수 없다. 완료된 신청도 모집 마감일이 지나면 날짜와 상태를 고칠 수 없다. 모집 마감일까지는 연락 가능 날짜가 지난 신청도 고칠 수 있다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "미처리"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows`, `test_seed_demo` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
@@ -163,3 +163,4 @@
 | 2026-12-01 | `c071ded` | 같은 안내 기록의 발송 작업을 큐에 네 번 넣음 | 실제로 실행해 확인. Mailpit에 한 통만 늘었고 기록의 시도 횟수는 1이다(MAIL-02). 확인에 쓴 신청은 지웠다 |
 | 2026-12-01 | `d0832f3` | 구현하지 않은 검토자 일곱이 문서 전체를 코드와 대조하고(넷), 업무 규칙·메일과 운영·화면과 흐름의 허점을 찾음(셋) | 업무 규칙이 문서와 어긋난 곳과 높음 등급의 코드 결함은 없다. 낡은 문장(README 다섯 곳, spec, plan, 주석)과 작은 결함을 고쳤다: 포털에 보이던 샘플 교육의 옛 문구, 빈 목록의 칸 수, 다른 탭에서 로그인한 뒤의 CSRF 실패, 저장하지 않은 수정이 있는 채의 발송, 잠긴 날짜 입력란의 안내, 메모만 적은 저장, 버전을 고정하지 않은 API 문서 스크립트, 실패한 채 날짜를 넘긴 안내의 오류 종류, 읽을 글자가 없는 이름. 고치지 않고 README의 한계에 적은 것도 있다. 검토자는 로그인하지 않았고 데이터를 바꾸는 요청을 보내지 않았다 |
 | 2026-12-01 | `d0832f3` 다음 커밋 | `make up` 뒤 신청 상세와 없는 신청의 주소 | 실제로 실행해 확인. 이름을 고친 채 발송을 누르면 창이 뜨지 않고 먼저 저장하라고 알린다. 메모만 적고 저장하면 이유를 알린다. 관리자 화면의 404는 신청 목록으로 가는 단추를 준다. API 문서 화면이 고정한 버전의 스크립트를 싣는다. 이 컴퓨터의 DB에 남은 샘플 교육의 옛 문구는 새 문구로 직접 고쳤다 |
+| 2026-12-01 | `78d6556` 다음 커밋 | `make up` 뒤 관리자 화면에서 잠그는 기준(모집 마감일)을 확인 | 실제로 실행해 확인. 상태 필터의 "미처리"에는 마감된 교육의 완료되지 않은 신청만 나오고, 상세의 입력란이 잠기며 저장 버튼이 없다. 연락 가능 날짜가 지났지만 모집 마감 전인 신청은 미처리가 아니고, 날짜(내일부터 모집 마감 7일 전까지)와 상태의 입력란이 열려 있다. 실제로 고쳐 저장하는 것은 자동 테스트로만 확인했다(APP-10) |

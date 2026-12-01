@@ -228,20 +228,29 @@ def test_sample_emails_are_fixed_and_unique():
     assert all(email == email.lower() and email.endswith("@example.com") for email in SAMPLE_EMAILS)
 
 
-def test_app10_seed_shows_closed_applications_and_a_reapplication():
+def test_app10_seed_shows_closed_applications_and_a_reapplication_after_completion():
     seed()
 
+    # 미처리는 완료되지 않은 채 모집 마감일이 지난 신청이다. 마감된 교육의 신청에만 있다.
     closed = list(list_applications({"status": "closed"}))
     assert closed
-    # 같은 사람이 미처리가 된 뒤 같은 교육에 다시 신청한 예가 있다. 하나는 미처리, 하나는 진행 중이다.
+    assert all(row.course.application_deadline < TODAY for row in closed)
+    # 연락 가능 날짜가 지났어도 모집 중인 교육의 신청은 미처리가 아니다.
+    overdue = [
+        row
+        for row in list_applications()
+        if row.contact_date < TODAY and row.status != "completed" and not row.is_closed
+    ]
+    assert overdue
+    # 같은 사람이 완료된 뒤 같은 교육에 다시 신청한 예가 있다. 하나는 완료, 하나는 진행 중이다.
     again = [
         row
-        for row in closed
+        for row in list_applications({"status": "completed"})
         if Application.objects.filter(course=row.course, email=row.email).count() == 2
     ]
     assert len(again) == 1
     pair = list_applications({"q": again[0].email, "course": again[0].course.slug})
-    assert sorted(row.is_closed for row in pair) == [False, True]
+    assert sorted(row.status for row in pair) == ["completed", "received"]
     # 진행 중인 신청은 교육과 이메일마다 하나다.
     active = [(row.course_id, row.email) for row in list_applications() if row.is_active_on(TODAY)]
     assert len(active) == len(set(active))

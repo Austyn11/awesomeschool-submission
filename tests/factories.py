@@ -58,6 +58,12 @@ def make_course(
     )
 
 
+def make_closed_course(**fields) -> Course:
+    """모집 마감일이 어제인 교육. 이 교육의 완료되지 않은 신청은 미처리다."""
+    fields.setdefault("application_deadline", timezone.localdate() - timedelta(days=1))
+    return make_course(**fields)
+
+
 def make_application(
     course: Course | None = None,
     email: str | None = None,

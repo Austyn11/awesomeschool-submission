@@ -28,11 +28,11 @@
     {% if application.is_closed %}
     <p class="bo-message bo-message--info" id="closed-reason">
       <span class="bo-status bo-status--closed">{{ closed_label }}</span>
-      미처리 신청입니다. 연락 가능 날짜가 지나 내용과 상태를 고칠 수 없습니다. 안내 메일 발송과 삭제는 할 수 있습니다.
+      미처리 신청입니다. 모집 마감일이 지나 내용과 상태를 고칠 수 없습니다. 안내 메일 발송과 삭제는 할 수 있습니다.
     </p>
     {% endif %}
-    {% if application.is_date_passed and not application.is_closed %}
-    <p class="bo-message bo-message--info" id="date-passed-reason">연락 가능 날짜가 지난 신청입니다. 날짜와 상태는 고칠 수 없고, 이름, 이메일, 주소는 고칠 수 있습니다.</p>
+    {% if application.is_deadline_passed and not application.is_closed %}
+    <p class="bo-message bo-message--info" id="date-passed-reason">모집 마감일이 지난 신청입니다. 날짜와 상태는 고칠 수 없고, 이름, 이메일, 주소는 고칠 수 있습니다.</p>
     {% endif %}
     <form id="edit-form" novalidate>
       {# 미처리 신청은 입력란 전체를 잠근다. 서버도 409로 거절한다. #}
@@ -54,9 +54,9 @@
       </div>
       <div class="bo-field">
         <label for="edit-contact-date">연락 가능 날짜</label>
-        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" min="{{ min_contact_date|date:'Y-m-d' }}" max="{{ application.course.last_contact_date|date:'Y-m-d' }}" required{% if application.is_date_passed %} disabled aria-describedby="date-passed-reason"{% elif date_range_is_empty %} disabled aria-describedby="date-range-reason"{% endif %}>
+        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" min="{{ min_contact_date|date:'Y-m-d' }}" max="{{ application.course.last_contact_date|date:'Y-m-d' }}" required{% if application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% elif date_range_is_empty %} disabled aria-describedby="date-range-reason"{% endif %}>
         {# 잠긴 입력란에는 고를 수 있다는 안내를 붙이지 않는다. #}
-        {% if application.is_date_passed or application.is_closed %}
+        {% if application.is_deadline_passed or application.is_closed %}
         {% elif date_range_is_empty %}
         <p class="field-hint" id="date-range-reason">연락 가능 날짜는 모집 마감 {{ contact_date_gap_days }}일 전인 {{ application.course.last_contact_date|date:"Y년 n월 j일" }}까지입니다. 그 날짜가 지나 옮길 수 없습니다.</p>
         {% else %}
@@ -66,7 +66,7 @@
       </div>
       <div class="bo-field">
         <label for="edit-status">상태</label>
-        <select id="edit-status" name="status"{% if application.is_date_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
+        <select id="edit-status" name="status"{% if application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
           {% for value, label in status_choices %}
           <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -75,7 +75,7 @@
       </div>
       <div class="bo-field">
         <label for="edit-note">메모 <span class="muted">(선택. 상태를 바꿀 때 이력에 남습니다)</span></label>
-        <input type="text" id="edit-note" name="note" value="" maxlength="500"{% if application.is_date_passed %} disabled{% endif %}>
+        <input type="text" id="edit-note" name="note" value="" maxlength="500"{% if application.is_deadline_passed %} disabled{% endif %}>
         <p class="field-error" data-error-for="note" hidden></p>
       </div>
       </fieldset>

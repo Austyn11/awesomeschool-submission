@@ -204,15 +204,14 @@ def test_app01_application_due_today_still_blocks_reapplying():
     assert errors_of(course) == DUPLICATE
 
 
-def test_app01_reapplying_is_accepted_after_the_application_is_closed():
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 미처리 신청이다.
+def test_app01_reapplying_is_refused_while_an_overdue_application_is_not_completed():
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 모집 마감일 전이라 미처리가 아니고 진행 중이다.
+    # 담당자가 모집 마감일까지 그 신청을 처리한다. 같은 이메일로 하나 더 받지 않는다.
     course = make_course()
     make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 9))
 
-    again = apply(course)
-
-    assert Application.objects.filter(course=course, email="kim@example.com").count() == 2
-    assert ContactNotice.objects.filter(application=again, kind="auto").count() == 1
+    assert errors_of(course) == DUPLICATE
+    assert Application.objects.filter(course=course, email="kim@example.com").count() == 1
 
 
 def test_app01_reapplying_is_accepted_after_the_application_is_completed():

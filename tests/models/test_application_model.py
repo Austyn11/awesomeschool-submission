@@ -27,22 +27,25 @@ def test_app01_same_course_and_email_with_another_date_is_allowed_by_database():
 
 
 @pytest.mark.parametrize(
-    ("status", "contact_date", "closed"),
+    ("status", "deadline", "closed"),
     [
         ("received", date(2026, 3, 9), True),
         ("reviewing", date(2026, 3, 9), True),
-        # 날짜 당일은 미처리가 아니다.
+        # 모집 마감일 당일은 미처리가 아니다.
         ("received", date(2026, 3, 10), False),
         ("received", date(2026, 3, 11), False),
-        # 완료된 신청은 날짜가 지나도 미처리가 아니다.
+        # 완료된 신청은 모집 마감일이 지나도 미처리가 아니다.
         ("completed", date(2026, 3, 9), False),
     ],
 )
-def test_app10_closed_means_not_completed_and_contact_date_passed(status, contact_date, closed):
-    application = make_application(status=status, contact_date=contact_date)
+def test_app10_closed_means_not_completed_and_deadline_passed(status, deadline, closed):
+    # 기준은 교육의 모집 마감일이다. 연락 가능 날짜는 모두 지난 날짜로 둔다.
+    course = make_course(application_deadline=deadline)
+    application = make_application(course=course, status=status, contact_date=date(2026, 3, 1))
     today = date(2026, 3, 10)
 
     assert application.is_closed_on(today) is closed
+    assert application.is_deadline_passed_on(today) is (deadline < today)
     # 진행 중은 완료도 미처리도 아닌 것이다.
     assert application.is_active_on(today) is (status != "completed" and not closed)
 

@@ -287,14 +287,15 @@ def test_app09_contact_date_within_a_week_of_deadline_is_400(client):
     assert not Application.objects.exists()
 
 
-def test_app01_reapplying_after_closed_application_is_201(client, course):
-    # 어제가 연락 가능 날짜였고 완료되지 않았다. 미처리 신청이라 다시 신청할 수 있다.
+def test_app01_reapplying_while_overdue_application_is_not_completed_is_400(client, course):
+    # 어제가 연락 가능 날짜였고 완료되지 않았다. 모집 마감일 전이라 아직 진행 중인 신청이다.
     make_application(course=course, email="hong@example.com", contact_date=date(2026, 3, 9))
 
     response = post(client)
 
-    assert response.status_code == 201
-    assert Application.objects.filter(email="hong@example.com").count() == 2
+    assert response.status_code == 400
+    assert list(response.json()["errors"]) == ["email"]
+    assert Application.objects.filter(email="hong@example.com").count() == 1
 
 
 def test_app01_reapplying_with_another_date_while_active_is_400(client, course):

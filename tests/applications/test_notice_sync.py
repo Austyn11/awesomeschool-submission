@@ -8,7 +8,7 @@ from applications.models import ContactNotice
 from applications.selectors import get_application, notice_state
 from applications.services import update_application
 from common.errors import Conflict
-from tests.factories import make_application, make_notice
+from tests.factories import make_application, make_closed_course, make_notice
 
 pytestmark = pytest.mark.django_db
 
@@ -216,21 +216,33 @@ def test_mail03_date_with_pending_manual_notice_is_not_reserved_again(staff):
     assert auto_notices(application) == {MAR_12: "canceled"}
 
 
-def test_mail03_reopening_after_contact_date_is_refused_and_reserves_nothing(staff):
-    # 날짜가 지난 완료 신청은 되돌리면 그 순간 미처리가 된다. 받지 않는다(APP-10).
+def test_mail03_reopening_after_contact_date_reserves_nothing(staff):
+    # 연락 가능 날짜가 지난 완료 신청을 모집 마감일 전에 되돌린다. 받지만 자동 안내를 다시
+    # 예약하지 않는다. 지난 날짜에 보낼 것이 없다. 안내 메일은 "미발송"으로 보인다.
     application = make_application(contact_date=date(2026, 3, 9), status="completed")
+
+    update(application, staff, status="received")
+
+    assert auto_notices(application) == {}
+    assert notice_state(get_application(application.pk)) == "missed"
+
+
+def test_mail03_reopening_with_a_new_date_after_contact_date_reserves_for_the_new_date(staff):
+    # 모집 마감일 전에는 날짜가 지난 신청도 날짜를 옮길 수 있다. 새 날짜에 예약된다.
+    application = make_application(contact_date=date(2026, 3, 9), status="completed")
+
+    update(application, staff, status="received", contact_date=MAR_12)
+
+    assert auto_notices(application) == {MAR_12: "pending"}
+
+
+def test_mail03_reopening_after_deadline_is_refused_and_reserves_nothing(staff):
+    # 모집 마감일이 지난 완료 신청은 되돌릴 수 없다(APP-10).
+    application = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="completed"
+    )
 
     with pytest.raises(Conflict):
         update(application, staff, status="received")
-
-    assert auto_notices(application) == {}
-
-
-def test_mail03_reopening_with_a_new_date_after_contact_date_is_refused(staff):
-    # 날짜가 지나면 날짜도 고칠 수 없다. 날짜를 옮겨 되돌리는 길이 없다(APP-10).
-    application = make_application(contact_date=date(2026, 3, 9), status="completed")
-
-    with pytest.raises(Conflict):
-        update(application, staff, status="received", contact_date=MAR_12)
 
     assert auto_notices(application) == {}

@@ -36,9 +36,9 @@ MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해
 MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 모집 마감 {days}일 전인 {last}까지 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
-MSG_CLOSED = "미처리 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
-CODE_DATE_PASSED = "contact_date_passed"
-MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다."
+MSG_CLOSED = "미처리 신청은 고칠 수 없습니다. 모집 마감일이 지났습니다."
+CODE_DEADLINE_PASSED = "deadline_passed"
+MSG_DEADLINE_PASSED = "모집 마감일이 지난 신청은 날짜와 상태를 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
 
@@ -74,6 +74,9 @@ def _others(course_id: int, email: str, exclude_id: int | None = None):
 def _has_active(course_id: int, email: str, today: date, exclude_id: int | None = None) -> bool:
     """같은 교육에 같은 이메일로 진행 중인(완료도 미처리도 아닌) 다른 신청이 있는가.
 
+    모집 중인 교육에서는 완료되지 않은 신청이 모두 진행 중이다. 미처리는 모집 마감일이
+    지나야 되고, 그때는 교육이 이미 닫혀 있다.
+
     Application.is_active_on과 같은 식이다. 같은 순간에 들어온 두 요청은 서로를 보지 못한다.
     내용이 같은 두 요청은 DB의 제약이 하나를 거절하고, 날짜만 다른 두 요청은 둘 다 접수된다
     (docs/spec.md 5절).
@@ -81,7 +84,7 @@ def _has_active(course_id: int, email: str, today: date, exclude_id: int | None 
     return (
         _others(course_id, email, exclude_id)
         .exclude(status=Application.Status.COMPLETED)
-        .filter(contact_date__gte=today)
+        .filter(course__application_deadline__gte=today)
         .exists()
     )
 
@@ -157,9 +160,10 @@ def update_application(
 
     바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
 
-    미처리 신청(완료되지 않은 채 연락 가능 날짜가 지난 신청)은 고칠 수 없다. 완료된 신청은
-    날짜가 지나도 이름, 이메일, 주소를 고칠 수 있지만 날짜와 상태는 고칠 수 없다. 삭제와
-    수동 안내는 이 규칙과 무관하다.
+    잠그는 기준은 교육의 모집 마감일이다. 그 전에는 연락 가능 날짜가 지났어도 내용, 날짜,
+    상태를 모두 고칠 수 있다. 모집 마감일이 지나면 미처리 신청(완료되지 않은 신청)은 아무것도
+    고칠 수 없고, 완료된 신청은 이름, 이메일, 주소만 고칠 수 있다. 삭제와 수동 안내는 이
+    규칙과 무관하다.
 
     신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
     어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
@@ -182,10 +186,10 @@ def update_application(
 
         if changed and application.is_closed_on(today):
             raise Conflict(CODE_CLOSED, MSG_CLOSED)
-        if application.contact_date < today and ({"contact_date", "status"} & set(changed)):
-            # 날짜가 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만 날짜와
-            # 상태는 고칠 수 없다. 날짜를 옮겨 다시 여는 길을 두지 않는다.
-            raise Conflict(CODE_DATE_PASSED, MSG_DATE_PASSED)
+        if application.is_deadline_passed_on(today) and ({"contact_date", "status"} & set(changed)):
+            # 모집 마감일이 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만
+            # 날짜와 상태는 고칠 수 없다. 완료를 되돌려 다시 여는 길을 두지 않는다.
+            raise Conflict(CODE_DEADLINE_PASSED, MSG_DEADLINE_PASSED)
 
         errors: dict[str, list[str]] = {}
         new_date = application.contact_date
@@ -203,7 +207,9 @@ def update_application(
         # 고친 뒤의 모습. 저장하기 전에 결과를 놓고 규칙을 본다. 받을 수 없는 날짜는 위에서
         # 따로 답하고, 여기서는 지금의 날짜로 본다.
         result = Application(
-            status=changed.get("status", application.status), contact_date=new_date
+            course=application.course,
+            status=changed.get("status", application.status),
+            contact_date=new_date,
         )
         new_email = changed.get("email", application.email)
 

@@ -11,7 +11,7 @@ from applications.selectors import (
 )
 from applications.services import delete_application
 from common.errors import ValidationFailed
-from tests.factories import kst, make_application, make_course
+from tests.factories import kst, make_application, make_closed_course, make_course
 
 pytestmark = pytest.mark.django_db
 
@@ -219,13 +219,17 @@ def test_contact_notices_are_newest_first_with_requester(staff, django_assert_nu
 
 
 def test_app10_status_filter_uses_the_shown_state():
-    # 오늘은 2026-03-10이다. 완료되지 않은 채 날짜가 지난 신청은 미처리로 보인다.
+    # 오늘은 2026-03-10이다. 완료되지 않은 채 모집 마감일이 지난 신청은 미처리로 보인다.
     received = make_application(contact_date=date(2026, 3, 10))
     reviewing = make_application(contact_date=date(2026, 3, 11), status="reviewing")
     completed = make_application(contact_date=date(2026, 3, 11), status="completed")
-    completed_past = make_application(contact_date=date(2026, 3, 9), status="completed")
-    closed_received = make_application(contact_date=date(2026, 3, 9))
-    closed_reviewing = make_application(contact_date=date(2026, 3, 1), status="reviewing")
+    completed_past = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 9), status="completed"
+    )
+    closed_received = make_application(course=make_closed_course(), contact_date=date(2026, 3, 9))
+    closed_reviewing = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="reviewing"
+    )
 
     # 미처리 신청은 저장된 상태(접수, 확인중)의 조건에 나오지 않는다.
     assert ids({"status": "received"}) == [received.pk]
@@ -236,24 +240,32 @@ def test_app10_status_filter_uses_the_shown_state():
 
 
 def test_app10_rows_carry_closed_flag_and_shown_status(frozen_today):
-    active = make_application(contact_date=date(2026, 3, 10), status="reviewing")
-    closed = make_application(contact_date=date(2026, 3, 9), status="reviewing")
-    done = make_application(contact_date=date(2026, 3, 9), status="completed")
+    # 오늘은 2026-03-10이다. 미처리의 기준은 연락 가능 날짜가 아니라 교육의 모집 마감일이다.
+    closing = make_course(application_deadline=date(2026, 3, 10))
+    overdue = make_application(contact_date=date(2026, 3, 9), status="reviewing")
+    last_day = make_application(course=closing, contact_date=date(2026, 3, 3), status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="reviewing"
+    )
+    done = make_application(
+        course=make_closed_course(), contact_date=date(2026, 3, 1), status="completed"
+    )
 
     rows = {application.pk: application for application in list_applications()}
 
-    assert [rows[pk].is_closed for pk in (active.pk, closed.pk, done.pk)] == [False, True, False]
-    assert [status_label(rows[pk]) for pk in (active.pk, closed.pk, done.pk)] == [
-        "확인중",
-        "미처리",
-        "완료",
-    ]
+    shown = [(rows[pk].is_closed, status_label(rows[pk])) for pk in (overdue.pk, last_day.pk)]
+    # 연락 가능 날짜가 지났어도, 모집 마감일 당일에도 미처리가 아니다.
+    assert shown == [(False, "확인중"), (False, "확인중")]
+    assert (rows[closed.pk].is_closed, status_label(rows[closed.pk])) == (True, "미처리")
+    assert (rows[done.pk].is_closed, status_label(rows[done.pk])) == (False, "완료")
+    assert rows[done.pk].is_deadline_passed is True
     assert get_application(closed.pk).is_closed is True
 
-    # 날짜 당일의 신청은 한국 시간 자정이 지나면 미처리로 보인다.
+    # 모집 마감일 당일의 신청은 한국 시간 자정이 지나면 미처리로 보인다.
     frozen_today.move_to(kst(2026, 3, 11, 0, 1))
-    assert get_application(active.pk).is_closed is True
-    assert set(ids({"status": "closed"})) == {closed.pk, active.pk}
+    assert get_application(last_day.pk).is_closed is True
+    assert get_application(overdue.pk).is_closed is False
+    assert set(ids({"status": "closed"})) == {closed.pk, last_day.pk}
 
 
 def names(filters):
@@ -283,8 +295,12 @@ def test_list_orders_by_number_name_email_and_course():
 def test_list_orders_by_shown_status_with_closed_last():
     # 오늘은 2026-03-10이다. 화면에 보이는 상태의 순서다: 접수, 확인중, 완료, 미처리.
     yesterday, tomorrow = date(2026, 3, 9), date(2026, 3, 11)
-    make_application(name="완료", status="completed", contact_date=yesterday)
-    make_application(name="미처리", status="reviewing", contact_date=yesterday)
+    make_application(
+        course=make_closed_course(), name="완료", status="completed", contact_date=yesterday
+    )
+    make_application(
+        course=make_closed_course(), name="미처리", status="reviewing", contact_date=yesterday
+    )
     make_application(name="확인중", status="reviewing", contact_date=tomorrow)
     make_application(name="접수", status="received", contact_date=tomorrow)
 

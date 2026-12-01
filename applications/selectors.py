@@ -126,18 +126,19 @@ def with_notice_state(
 def with_closed_state(
     queryset: QuerySet[Application], today: date | None = None
 ) -> QuerySet[Application]:
-    """신청마다 미처리 여부(is_closed)와 날짜가 지났는지(is_date_passed)를 주석으로 붙인다.
+    """신청마다 미처리 여부(is_closed)와 모집 마감일이 지났는지(is_deadline_passed)를 붙인다.
 
-    완료되지 않은 채 연락 가능 날짜가 지난 신청이 미처리다. Application.is_closed_on과 같은
-    식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
+    완료되지 않은 채 교육의 모집 마감일이 지난 신청이 미처리다. Application.is_closed_on과
+    같은 식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
     """
     today = today or timezone.localdate()
-    closed = ~Q(status=Application.Status.COMPLETED) & Q(contact_date__lt=today)
-    # 날짜가 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는 데 쓴다.
-    passed = Q(contact_date__lt=today)
+    # 모집 마감일이 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는
+    # 데 쓴다.
+    passed = Q(course__application_deadline__lt=today)
+    closed = ~Q(status=Application.Status.COMPLETED) & passed
     return queryset.annotate(
         is_closed=ExpressionWrapper(closed, output_field=BooleanField()),
-        is_date_passed=ExpressionWrapper(passed, output_field=BooleanField()),
+        is_deadline_passed=ExpressionWrapper(passed, output_field=BooleanField()),
     )
 
 

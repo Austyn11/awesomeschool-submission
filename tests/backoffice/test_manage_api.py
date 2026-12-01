@@ -6,7 +6,13 @@ import pytest
 from kombu.exceptions import OperationalError
 
 from applications import selectors, services
-from tests.factories import make_application, make_course, make_notice, make_user
+from tests.factories import (
+    make_application,
+    make_closed_course,
+    make_course,
+    make_notice,
+    make_user,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -117,9 +123,12 @@ def four_applications():
             contact_date=date(2026, 3, 20),
             status="completed",
         ),
-        # 날짜가 지났는데 안내 기록이 없다. 안내는 미발송이다.
+        # 모집 마감일이 지난 교육의 완료되지 않은 신청이다. 미처리이고 안내는 미발송이다.
         make_application(
-            course=course_b, name="최네모", email="nemo@example.com", contact_date=YESTERDAY
+            course=make_closed_course(slug="course-c", title="교육 C"),
+            name="최네모",
+            email="nemo@example.com",
+            contact_date=YESTERDAY,
         ),
     ]
 
@@ -146,9 +155,9 @@ def test_list_api_filters_by_every_parameter(staff_client, four_applications):
     # 넷 다 안내 기록이 없다. 보낼 예약이 없어 미발송이다.
     assert listed("?mail=missed") == [a4, a3, a2, a1]
     assert listed("?mail=failed") == []
-    # 날짜가 지난 접수 상태의 신청은 미처리로 보인다. 접수의 조건에는 나오지 않는다(APP-10).
-    assert listed("?course=course-b&status=closed&q=nemo") == [a4]
-    assert listed("?course=course-b&status=received&q=nemo") == []
+    # 모집 마감일이 지난 접수 상태의 신청은 미처리로 보인다. 접수의 조건에는 나오지 않는다(APP-10).
+    assert listed("?course=course-c&status=closed&q=nemo") == [a4]
+    assert listed("?course=course-c&status=received&q=nemo") == []
 
     row = staff_client.get(API + "?status=reviewing").json()["results"][0]
     assert set(row) == ROW_KEYS
@@ -785,7 +794,9 @@ def test_mail07_rejected_notice_request_queues_nothing(staff_client, staff, queu
 
 
 def test_app10_patch_on_closed_application_is_409_with_code(staff_client):
-    application = make_application(contact_date=YESTERDAY, name="그대로")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, name="그대로"
+    )
 
     response = patch(staff_client, application.pk, {"name": "바뀜", "status": "completed"})
 
@@ -798,14 +809,16 @@ def test_app10_patch_on_closed_application_is_409_with_code(staff_client):
 
 
 def test_app10_reopening_completed_application_after_its_date_is_409(staff_client):
-    application = make_application(contact_date=YESTERDAY, status="completed")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
     response = patch(staff_client, application.pk, {"status": "received"})
 
     assert response.status_code == 409
     assert response.json() == {
-        "code": "contact_date_passed",
-        "message": "연락 가능 날짜가 지난 신청은 날짜와 상태를 고칠 수 없습니다.",
+        "code": "deadline_passed",
+        "message": "모집 마감일이 지난 신청은 날짜와 상태를 고칠 수 없습니다.",
     }
 
 
@@ -820,7 +833,9 @@ def test_app10_closed_application_can_still_be_deleted_and_noticed(staff_client,
 
 
 def test_app10_api_rows_say_closed_and_keep_stored_status(staff_client):
-    closed = make_application(contact_date=YESTERDAY, status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="reviewing"
+    )
     active = make_application(contact_date=TODAY, status="reviewing")
 
     rows = {row["id"]: row for row in staff_client.get(API).json()["results"]}
@@ -832,7 +847,9 @@ def test_app10_api_rows_say_closed_and_keep_stored_status(staff_client):
 
 
 def test_app10_list_api_filters_by_shown_status(staff_client):
-    closed = make_application(contact_date=YESTERDAY, status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="reviewing"
+    )
     active = make_application(contact_date=TODAY, status="reviewing")
 
     assert ids(staff_client.get(API, {"status": "closed"})) == [closed.pk]

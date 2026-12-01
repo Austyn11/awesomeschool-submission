@@ -10,7 +10,13 @@ from pytest_django.asserts import assertTemplateNotUsed, assertTemplateUsed
 
 from accounts.forms import LOGIN_ERROR
 from applications import selectors, services
-from tests.factories import make_application, make_course, make_notice, make_user
+from tests.factories import (
+    make_application,
+    make_closed_course,
+    make_course,
+    make_notice,
+    make_user,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -493,7 +499,9 @@ def test_detail_page_keeps_list_address_from_next(staff_client):
 
 
 def test_app10_list_page_shows_closed_instead_of_status_select(staff_client):
-    closed = make_application(name="김미처리", contact_date=YESTERDAY, status="reviewing")
+    closed = make_application(
+        course=make_closed_course(), name="김미처리", contact_date=YESTERDAY, status="reviewing"
+    )
     active = make_application(name="이진행", contact_date=TODAY)
 
     response = staff_client.get(LIST_URL)
@@ -508,7 +516,7 @@ def test_app10_list_page_shows_closed_instead_of_status_select(staff_client):
 
 
 def test_app10_list_page_filters_closed_applications(staff_client):
-    closed = make_application(contact_date=YESTERDAY)
+    closed = make_application(course=make_closed_course(), contact_date=YESTERDAY)
     make_application(contact_date=TODAY)
 
     response = staff_client.get(LIST_URL, {"status": "closed"})
@@ -518,7 +526,9 @@ def test_app10_list_page_filters_closed_applications(staff_client):
 
 
 def test_app10_detail_page_of_closed_application_locks_the_form(staff_client):
-    application = make_application(contact_date=YESTERDAY, name="김미처리")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, name="김미처리"
+    )
 
     page = html(staff_client.get(detail_url(application)))
 
@@ -541,11 +551,13 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
 
 
 def test_app10_completed_application_after_its_date_locks_date_and_status_only(staff_client):
-    application = make_application(contact_date=YESTERDAY, status="completed")
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+    )
 
     page = html(staff_client.get(detail_url(application)))
 
-    assert "연락 가능 날짜가 지난 신청입니다" in page
+    assert "모집 마감일이 지난 신청입니다" in page
     assert re.search(r'id="edit-contact-date"[^>]*disabled', page)
     assert re.search(r'id="edit-status"[^>]*disabled', page)
     # 이름, 이메일, 주소는 고칠 수 있다.
@@ -557,7 +569,7 @@ def test_app10_completed_application_after_its_date_locks_date_and_status_only(s
 def test_app10_list_page_has_no_status_select_for_completed_application_after_its_date(
     staff_client,
 ):
-    make_application(contact_date=YESTERDAY, status="completed")
+    make_application(course=make_closed_course(), contact_date=YESTERDAY, status="completed")
     editable = make_application(contact_date=TODAY, status="completed")
 
     page = html(staff_client.get(LIST_URL))
