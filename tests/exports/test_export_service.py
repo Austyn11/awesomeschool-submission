@@ -54,13 +54,16 @@ def test_export01_sheets_gets_all_filtered_rows_in_created_order(staff, frozen_t
     assert job.row_count == 30
 
 
-def test_export02_sheets_rows_are_guarded(staff):
-    make_application(name="=1+1")
+def test_export02_sheets_gets_values_as_they_are(staff):
+    # Sheets에는 값을 문자열로만 쓴다(test_sheets의 stringValue). 수식으로 해석되지 않으므로
+    # CSV처럼 작은따옴표를 붙이지 않는다. 붙이면 시트에 그 따옴표가 그대로 보인다.
+    make_application(name="=1+1", address="+82 서울시")
     fake = FakeSheetsClient()
 
     run(staff, fake)
 
-    assert fake.calls[0][2][1][2] == "'=1+1"
+    row = fake.calls[0][2][1]
+    assert (row[2], row[4]) == ("=1+1", "+82 서울시")
 
 
 def test_export03_request_while_running_is_409_with_job_id(staff):
@@ -413,14 +416,6 @@ def test_failure_message_tells_what_staff_can_do():
     for kind in ("temporary", "stale", "RuntimeError", "anything"):
         assert retry in services.failure_message(kind)
     assert services.failure_message("") == ""
-
-
-def test_get_export_job_returns_job_or_raises(staff):
-    job = run(staff, FakeSheetsClient())
-
-    assert services.get_export_job(job.pk) == job
-    with pytest.raises(ExportJob.DoesNotExist):
-        services.get_export_job(job.pk + 1)
 
 
 class Clock:

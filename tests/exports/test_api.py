@@ -143,15 +143,14 @@ def test_export_create_ignores_search_and_other_names(staff_client, fake_sheets)
     assert ExportJob.objects.get().filters == {}
 
 
-def test_export_detail_reports_status_and_failure_message(staff_client, fake_sheets):
+def test_export_create_reports_failure_message_in_its_own_response(staff_client, fake_sheets):
+    # 결과는 요청의 응답으로 돌려준다. 따로 조회하는 주소가 없다.
     fake_sheets.errors = [SheetsError("temporary"), None]
-    failed_id = post(staff_client).json()["id"]
-    succeeded_id = post(staff_client).json()["id"]
 
-    failed = staff_client.get(f"{URL}{failed_id}/")
-    succeeded = staff_client.get(f"{URL}{succeeded_id}/")
+    failed = post(staff_client)
+    succeeded = post(staff_client)
 
-    assert failed.status_code == succeeded.status_code == 200
+    assert failed.status_code == succeeded.status_code == 201
     assert failed.json()["status"] == "failed"
     assert failed.json()["error_kind"] == "temporary"
     assert "잠시 뒤 다시 시도해 주세요" in failed.json()["message"]
@@ -160,19 +159,11 @@ def test_export_detail_reports_status_and_failure_message(staff_client, fake_she
     assert succeeded.json()["result_url"] == fake_sheets.url
 
 
-def test_export_detail_of_missing_job_is_404(staff_client):
-    response = staff_client.get(f"{URL}999/")
-
-    assert response.status_code == 404
-    assert response.json()["code"] == "not_found"
-
-
 def test_export_api_requires_staff(client, fake_sheets):
     created = post(client)
-    detail = client.get(f"{URL}1/")
 
-    assert created.status_code == detail.status_code == 403
-    assert created.json()["code"] == detail.json()["code"] == "forbidden"
+    assert created.status_code == 403
+    assert created.json()["code"] == "forbidden"
     assert fake_sheets.calls == []
     assert not ExportJob.objects.exists()
 

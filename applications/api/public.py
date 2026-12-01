@@ -15,12 +15,11 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from applications.services import create_application
-from courses.serializers import PublicErrorSerializer
+from common.serializers import ErrorSerializer, FieldErrorsSerializer
 
 from .serializers_public import (
     ApplicationCreatedSerializer,
     ApplicationCreateSerializer,
-    PublicFieldErrorsSerializer,
 )
 
 
@@ -55,9 +54,9 @@ class ApplicationCreateAPIView(APIView):
         request=ApplicationCreateSerializer,
         responses={
             201: ApplicationCreatedSerializer,
-            400: PublicFieldErrorsSerializer,
-            403: PublicErrorSerializer,
-            429: PublicErrorSerializer,
+            400: FieldErrorsSerializer,
+            403: ErrorSerializer,
+            429: ErrorSerializer,
         },
     )
     def post(self, request):

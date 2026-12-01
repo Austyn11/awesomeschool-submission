@@ -32,7 +32,7 @@
 | DATA-01 | 삭제는 신청과 그 상태 이력, 안내 기록을 실제로 지운다. 지운 신청은 조회, 수정, 안내 발송에서 없는 데이터이고, 같은 이메일로 다시 신청할 수 있다 | `test_delete_application`, `test_selectors`, `test_manual_notice`, `test_manage_api`, `test_pages` |
 | DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다. 잡히지 않은 오류의 로그도 같다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, `test_send_contact_notice`, `test_unhandled_errors`, `test_compose` |
 | EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | `test_csv`, `test_export_service` |
-| EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다 | `test_rows`, `test_csv`, `test_export_service` |
+| EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다. CSV는 값 앞에 작은따옴표를 붙이고, Sheets는 값을 문자열 값으로만 쓴다 | `test_rows`, `test_csv`, `test_export_service` |
 | EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다. 멈춘 채 남은 기록은 다음 요청이 실패로 바꾼다 | `test_export_job_model`, `test_export_service`, `test_api` |
 | EXPORT-04 | Sheets는 2,000행을 넘으면 쓰지 않는다. Google을 부르기 전에, 쓸 행을 읽은 그 결과로 확인한다 | `test_export_service`, `test_api` |
 | EXPORT-05 | Sheets 설정이 없으면 요청을 거절하고, 나머지 기능은 동작한다 | `test_export_service`, `test_api`, `test_panel` |

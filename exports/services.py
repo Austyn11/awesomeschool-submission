@@ -46,8 +46,19 @@ def guard_formula(value: str) -> str:
     return value
 
 
+def guard_row(row: list[str]) -> list[str]:
+    """행의 값마다 guard_formula를 적용한다. 파일을 여는 프로그램이 값을 해석하는 CSV가 쓴다.
+
+    Sheets에는 쓰지 않는다. Sheets에는 값을 문자열 값으로만 써서 수식으로 해석되지 않는다
+    (sheets.build_replace_request). 거기에 작은따옴표를 붙이면 시트에 그대로 보인다.
+    """
+    return [guard_formula(value) for value in row]
+
+
 def export_rows(applications: Iterable[Application]) -> Iterator[list[str]]:
     """신청마다 COLUMNS 순서의 문자열 행을 낸다. 머리 행은 내지 않는다.
+
+    값은 저장된 그대로다. 수식으로 실행되지 않게 하는 처리는 출력 형식마다 다르다.
 
     list_applications로 얻은 신청을 받는다(교육과 안내의 상태가 붙어 있다).
     """
@@ -64,7 +75,7 @@ def export_rows(applications: Iterable[Application]) -> Iterator[list[str]]:
             NOTICE_STATE_LABELS[application.notice_state_value],
             created_at.strftime("%Y-%m-%d %H:%M"),
         ]
-        yield [guard_formula(value) for value in values]
+        yield values
 
 
 # 스프레드시트에서 통째로 바꾸는 탭
@@ -112,11 +123,6 @@ def failure_message(error_kind: str) -> str:
     if not error_kind:
         return ""
     return FAILURE_MESSAGES.get(error_kind, MSG_RETRY_LATER)
-
-
-def get_export_job(job_id: int) -> ExportJob:
-    """내보내기 기록 한 건. 없으면 ExportJob.DoesNotExist다."""
-    return ExportJob.objects.get(pk=job_id)
 
 
 def export_to_sheets(

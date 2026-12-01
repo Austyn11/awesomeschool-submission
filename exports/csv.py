@@ -10,7 +10,7 @@ from django.db.models import QuerySet
 
 from applications.models import Application
 
-from .services import COLUMNS, export_rows
+from .services import COLUMNS, export_rows, guard_row
 
 # Excel이 UTF-8로 읽게 하는 표시. 없으면 한글이 깨진다.
 BOM = "﻿"
@@ -29,7 +29,8 @@ def stream_csv(queryset: QuerySet[Application]) -> Iterator[str]:
     첫 조각은 여기서 미리 읽는다. 첫 쿼리가 실패하면 이 함수가 예외를 내므로, 응답을 만들기
     전이라 머리 행만 있는 200이 아니라 오류 응답이 된다.
     """
-    rows = export_rows(queryset.iterator(chunk_size=500))
+    # 파일을 여는 프로그램(Excel 등)이 값을 수식으로 읽지 않게 한다.
+    rows = map(guard_row, export_rows(queryset.iterator(chunk_size=500)))
     first = next(rows, None)
     return _lines(first, rows)
 

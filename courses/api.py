@@ -9,8 +9,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.serializers import ErrorSerializer
+
 from .models import Course
-from .serializers import CourseDetailSerializer, CourseListSerializer, PublicErrorSerializer
+from .serializers import CourseDetailSerializer, CourseListSerializer
 
 
 class CourseListAPIView(APIView):
@@ -37,7 +39,7 @@ class CourseDetailAPIView(APIView):
     @extend_schema(
         summary="교육 상세와 커리큘럼",
         description="공개되지 않은 교육은 없는 교육과 같은 404다.",
-        responses={200: CourseDetailSerializer, 404: PublicErrorSerializer},
+        responses={200: CourseDetailSerializer, 404: ErrorSerializer},
     )
     def get(self, request, slug):
         course = get_object_or_404(
