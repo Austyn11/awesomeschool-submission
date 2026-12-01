@@ -60,3 +60,10 @@ def test_mailpit_image_is_pinned():
 def test_local_run_seeds_demo_data_by_default():
     # 평가자의 첫 실행에는 샘플 데이터가 들어간다. 끄려면 SEED_DEMO=0을 준다.
     assert "SEED_DEMO: ${SEED_DEMO:-1}" in COMPOSE
+
+
+def test_proxy_count_reaches_the_containers():
+    # 요청 수 제한이 요청자의 주소를 세려면 앞에 선 프록시의 수를 알아야 한다.
+    # .env에 적은 값이 컨테이너까지 가야 한다.
+    shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
+    assert "NUM_PROXIES: ${NUM_PROXIES:-1}" in shared

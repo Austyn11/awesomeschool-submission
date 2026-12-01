@@ -37,7 +37,7 @@ class ApplicationCreateSerializer(serializers.Serializer):
     email = serializers.EmailField(
         max_length=_max_length("email"),
         validators=[validate_email_is_ascii],
-        help_text="이메일. 같은 교육에 같은 이메일로는 한 번만 신청할 수 있다",
+        help_text="이메일. 같은 교육에 같은 이메일로 진행 중인 신청은 하나다",
         error_messages=_messages(
             "이메일을 입력해 주세요.",
             invalid="이메일 주소의 형식을 확인해 주세요.",

@@ -105,6 +105,10 @@ class ApplicationDetailAPIView(APIView):
     @extend_schema(
         operation_id="manage_applications_update",
         summary="신청의 내용을 고치고 상태를 바꾼다. 온 항목만 고친다",
+        description=(
+            "409의 코드는 application_closed(종료된 신청), "
+            "contact_date_passed(날짜가 지난 완료 신청의 날짜나 상태)다."
+        ),
         tags=[TAG],
         request=ApplicationUpdateSerializer,
         responses={
@@ -112,6 +116,7 @@ class ApplicationDetailAPIView(APIView):
             400: FieldErrorsSerializer,
             403: ErrorSerializer,
             404: ErrorSerializer,
+            409: ErrorSerializer,
         },
     )
     def patch(self, request, pk):

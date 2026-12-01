@@ -3,7 +3,7 @@
 # 이 컴퓨터에서 여는 포트는 셋이고 .env로 바꿀 수 있다: WEB_PORT(8000), MAILPIT_PORT(8025),
 # POSTGRES_PORT(54329).
 #
-# 순서: db와 redis가 상태 확인을 통과한다 → init이 마이그레이션, 샘플 데이터, 정적 파일
+# 순서: db가 상태 확인을 통과한다 → init이 마이그레이션, 샘플 데이터, 정적 파일
 # 수집을 하고 끝난다 → web, worker, scheduler가 시작한다 → nginx가 web을 기다린다.
 
 x-app: &app
@@ -17,6 +17,8 @@ x-app: &app
     DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
     CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+    # 이 서비스 앞에 있는 프록시의 수. 여기서는 Nginx 한 대다. 로드밸런서가 더 있으면 늘린다.
+    NUM_PROXIES: ${NUM_PROXIES:-1}
     POSTGRES_DB: ${POSTGRES_DB:-awesomeschool}
     POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}

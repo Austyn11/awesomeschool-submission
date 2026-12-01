@@ -8,6 +8,8 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+# 맞는 주소가 없을 때의 응답. API의 주소는 JSON으로, 화면의 주소는 안내 화면으로 답한다.
+handler404 = "common.views.not_found"
 # 잡히지 않은 오류의 응답. 오류의 내용 대신 요청 번호를 준다.
 handler500 = "common.views.server_error"
 

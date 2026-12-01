@@ -74,7 +74,7 @@
 
 ## 브랜치와 커밋
 
-- `main`은 항상 `make check`를 통과하는 상태로 둔다. `main`에 직접 커밋하지 않고 강제 푸시도 하지 않는다. 저장소를 만드는 첫 커밋만 예외이고, 커밋 전 훅이 커밋이 하나도 없을 때만 통과시킨다.
+- `main`은 항상 `make check`를 통과하는 상태로 둔다. `main`에 직접 커밋하지 않고 강제 푸시도 하지 않는다. 저장소를 만드는 첫 커밋만 예외이고, 커밋 전 훅이 커밋이 하나도 없을 때 통과시킨다. 훅에는 사람이 직접 여는 환경변수(`ALLOW_MAIN_COMMIT`)가 하나 더 있고, 명령 실행 전 훅이 에이전트가 그 변수를 쓰는 것을 막는다.
 - 브랜치: 0단계는 `feat/foundation`, 갈래는 `track/a-portal`·`track/b-backoffice`·`track/c-mail`·`track/d-exports`·`track/e-demo`·`track/f-docs`, 통합은 `feat/integration`, 그 뒤의 수정은 `fix/<짧은-설명>`.
 - 풀 리퀘스트로 한 번에 하나씩 합친다. 병합 커밋을 남긴다. 합치기는 `make merge PR=<번호>`로만 한다. CI가 실패했거나 끝나지 않았으면 합치지 않고, `main`이 앞서 있으면 브랜치가 `main`을 받아 CI가 다시 통과한 뒤에 합친다. 실패의 원인이 이미 `main`에서 고쳐졌어도 같다. `gh pr merge`를 직접 부르지 않는다.
 - 커밋 메시지는 `종류: 한국어 요약` 형식이다. 종류는 `feat`, `fix`, `test`, `docs`, `chore`, `refactor`. 본문에 이유와 관련 규칙 식별자를 적는다.

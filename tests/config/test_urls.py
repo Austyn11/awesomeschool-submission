@@ -133,3 +133,25 @@ def test_unknown_page_gets_korean_not_found_page(client):
     # 돌아갈 곳을 준다.
     assert 'href="/"' in page
     assert "Not Found" not in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "address",
+    ["/api/v1/nope/", "/api/nope", "/api/v1/manage/applications/export.csv", "/api/v1/exports/7/"],
+)
+def test_unknown_api_address_gets_json_not_found(client, address):
+    # API의 오류는 주소가 없을 때도 같은 모양이다(docs/spec.md 7절 "오류 응답").
+    response = client.get(address)
+
+    assert response.status_code == 404
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"code": "not_found", "message": "요청한 데이터를 찾을 수 없습니다."}
+
+
+@pytest.mark.django_db
+def test_unknown_api_address_is_json_for_other_methods_too(client):
+    response = client.post("/api/v1/nope/", data={}, content_type="application/json")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
