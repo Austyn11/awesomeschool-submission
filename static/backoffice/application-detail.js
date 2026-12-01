@@ -106,6 +106,29 @@
     showErrors(result);
   }
 
+  function wait(milliseconds) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, milliseconds);
+    });
+  }
+
+  // 발송은 요청한 뒤 몇 초 안에 작업이 한다. 결과가 적힐 때까지 기다렸다가 화면을 다시
+  // 불러와, 담당자가 새로 고치지 않아도 "발송 완료"나 "실패"가 보이게 한다. 대기 중인 수동
+  // 요청이 없어지면 끝난 것이다. 오래 걸리면(큐에 넣지 못해 정기 실행을 기다리는 경우)
+  // 기다리기를 그만두고 지금의 상태를 보여 준다.
+  async function waitForNoticeResult() {
+    for (var attempt = 0; attempt < 15; attempt += 1) {
+      await wait(1000);
+      var result = await window.api.request("GET", root.dataset.url);
+      if (!result.ok) return;
+      var notices = (result.data && result.data.contact_notices) || [];
+      var pending = notices.some(function (notice) {
+        return notice.kind === "manual" && notice.status === "pending";
+      });
+      if (!pending) return;
+    }
+  }
+
   async function sendNotice(confirmResend) {
     clearErrors();
     setBusy(true);
@@ -113,6 +136,8 @@
       confirm_resend: confirmResend,
     });
     if (result.ok) {
+      showMessage("안내 메일을 보내는 중입니다. 결과가 나오면 화면이 바뀝니다.", "");
+      await waitForNoticeResult();
       window.location.reload();
       return;
     }
