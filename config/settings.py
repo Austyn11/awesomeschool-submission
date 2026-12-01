@@ -70,6 +70,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     # 허용 호스트 검사보다 먼저 답해야 하므로 맨 앞에 둔다.
     "common.middleware.HealthCheckMiddleware",
+    "common.middleware.RequestIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -102,7 +103,8 @@ DATABASES = {
         "USER": env_str("POSTGRES_USER", "awesomeschool"),
         "PASSWORD": env_str("POSTGRES_PASSWORD", "awesomeschool"),
         "HOST": env_str("POSTGRES_HOST", "localhost"),
-        "PORT": env_int("POSTGRES_PORT", 5432),
+        # 컨테이너의 DB가 이 컴퓨터에 여는 포트의 기본값과 같다(compose.yaml).
+        "PORT": env_int("POSTGRES_PORT", 54329),
         # 연결을 요청마다 새로 맺지 않는다. 연결 수의 근거는 docker/gunicorn.conf.py에 있다.
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
@@ -177,14 +179,25 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"application_create": APPLICATION_TH
 GOOGLE_SHEETS_SPREADSHEET_ID = env_str("GOOGLE_SHEETS_SPREADSHEET_ID")
 GOOGLE_SERVICE_ACCOUNT_FILE = env_str("GOOGLE_SERVICE_ACCOUNT_FILE")
 
+# 예외의 문구를 로그에 쓰지 않는다. 문구에는 신청자의 값이 들어 있을 수 있다(common/logs.py).
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "request_id": {"()": "common.logs.RequestIdFilter"},
+    },
     "formatters": {
-        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+        "plain": {
+            "()": "common.logs.SafeFormatter",
+            "format": "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s",
+        },
     },
     "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "plain",
+            "filters": ["request_id"],
+        },
     },
     "root": {"handlers": ["console"], "level": "INFO"},
 }

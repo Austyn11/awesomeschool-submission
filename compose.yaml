@@ -1,5 +1,7 @@
 # 비밀값 없이 `docker compose up` 한 번으로 전체 흐름이 열린다.
 # 포털과 관리자 화면은 http://localhost:8000/, Mailpit은 http://localhost:8025/ 이다.
+# 이 컴퓨터에서 여는 포트는 셋이고 .env로 바꿀 수 있다: WEB_PORT(8000), MAILPIT_PORT(8025),
+# POSTGRES_PORT(54329).
 #
 # 순서: db와 redis가 상태 확인을 통과한다 → init이 마이그레이션, 샘플 데이터, 정적 파일
 # 수집을 하고 끝난다 → web, worker, scheduler가 시작한다 → nginx가 web을 기다린다.
@@ -37,10 +39,19 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-awesomeschool}
       POSTGRES_USER: ${POSTGRES_USER:-awesomeschool}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-awesomeschool}
-    # 테스트가 호스트에서 이 DB를 쓴다. 5432를 다른 PostgreSQL이 쓰고 있으면 .env로 바꾼다.
-    # 비밀번호가 알려진 기본값이므로 이 컴퓨터 안에서만 연다.
+    # 오류 로그에 실패한 행(DETAIL)과 실행한 문장을 쓰지 않는다. 신청자의 이름, 이메일,
+    # 주소가 들어 있다. 오류의 종류와 제약의 이름은 남는다.
+    command:
+      - postgres
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+    # 테스트가 호스트에서 이 DB를 쓴다. 이 컴퓨터에 이미 있는 PostgreSQL(5432)과 겹치지
+    # 않게 잘 쓰지 않는 포트를 기본으로 한다. 비밀번호가 알려진 기본값이므로 이 컴퓨터
+    # 안에서만 연다.
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-54329}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -63,7 +74,7 @@ services:
     image: axllent/mailpit:latest
     # 받은 메일에 신청자의 주소가 있다. 이 컴퓨터 안에서만 연다.
     ports:
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     restart: unless-stopped
 
   init:
@@ -125,7 +136,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-      - "8000:80"
+      - "${WEB_PORT:-8000}:80"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - static-files:/srv/static:ro
