@@ -21,12 +21,26 @@ class CourseListSerializer(serializers.ModelSerializer):
         read_only=True, allow_null=True, help_text="대표 이미지의 주소. 없으면 null"
     )
     is_open = serializers.SerializerMethodField(
-        help_text="오늘(한국 시간) 신청을 받는지. 마감일 당일까지 받는다"
+        help_text=(
+            "오늘(한국 시간) 신청을 받는지. 고를 수 있는 연락 가능 날짜가 남은 날까지 받는다. "
+            "모집 마감일보다 먼저 닫힌다"
+        )
+    )
+    last_contact_date = serializers.DateField(
+        read_only=True, help_text="고를 수 있는 가장 늦은 연락 가능 날짜. 모집 마감일의 7일 전이다"
     )
 
     class Meta:
         model = Course
-        fields = ["slug", "title", "summary", "image", "application_deadline", "is_open"]
+        fields = [
+            "slug",
+            "title",
+            "summary",
+            "image",
+            "application_deadline",
+            "last_contact_date",
+            "is_open",
+        ]
         read_only_fields = fields
 
     def get_is_open(self, course: Course) -> bool:

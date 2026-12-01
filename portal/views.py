@@ -68,7 +68,7 @@ class CourseDetailPageView(View):
             "is_open": course.is_open_on(today),
             # 날짜 입력란의 min과 max다. 화면의 편의이고 검증은 서비스가 한다.
             "min_contact_date": today + timedelta(days=1),
-            "max_contact_date": today + timedelta(days=settings.CONTACT_DATE_MAX_DAYS),
-            "contact_date_max_days": settings.CONTACT_DATE_MAX_DAYS,
+            "max_contact_date": course.last_contact_date(),
+            "contact_date_gap_days": settings.CONTACT_DATE_DEADLINE_GAP_DAYS,
         }
         return render(request, "portal/course_detail.html", context)

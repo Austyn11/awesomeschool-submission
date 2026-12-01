@@ -192,7 +192,8 @@ LOGIN_FAILURE_WINDOW_SECONDS = 600
 
 # 업무 설정
 # 연락 가능 날짜는 접수일부터 이 날수까지 받는다.
-CONTACT_DATE_MAX_DAYS = 90
+# 연락 가능 날짜는 교육의 모집 마감일에서 이만큼 앞선 날까지 고를 수 있다.
+CONTACT_DATE_DEADLINE_GAP_DAYS = 7
 CONTACT_NOTICE_SEND_HOUR = 8
 CONTACT_NOTICE_MAX_ATTEMPTS = 3
 # 실패한 시도 뒤에 다시 시도하기까지 두는 최소 간격. 정기 실행의 주기(10분)보다 짧게 둔다.

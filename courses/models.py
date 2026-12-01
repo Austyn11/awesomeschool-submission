@@ -1,5 +1,6 @@
-from datetime import date
+from datetime import date, timedelta
 
+from django.conf import settings
 from django.db import models
 
 # 교육 목록 한 페이지의 수. 포털의 화면과 공개 API가 같은 수로 나눈다.
@@ -12,9 +13,8 @@ class CourseQuerySet(models.QuerySet):
 
     def open_on(self, day: date):
         """그 날짜에 모집 중인 교육. Course.is_open_on과 같은 식을 쿼리로 쓴다."""
-        return self.filter(
-            models.Q(application_deadline__isnull=True) | models.Q(application_deadline__gte=day)
-        )
+        gap = settings.CONTACT_DATE_DEADLINE_GAP_DAYS
+        return self.filter(application_deadline__gte=day + timedelta(days=gap + 1))
 
 
 class Course(models.Model):
@@ -26,7 +26,7 @@ class Course(models.Model):
     description = models.TextField("설명")
     image = models.ImageField("대표 이미지", upload_to="courses/", blank=True)
     is_published = models.BooleanField("공개 여부", default=False)
-    application_deadline = models.DateField("모집 마감일", null=True, blank=True)
+    application_deadline = models.DateField("모집 마감일")
     created_at = models.DateTimeField("만든 시각", auto_now_add=True)
 
     objects = CourseQuerySet.as_manager()
@@ -37,13 +37,24 @@ class Course(models.Model):
     def __str__(self) -> str:
         return self.title
 
+    def last_contact_date(self) -> date:
+        """고를 수 있는 가장 늦은 연락 가능 날짜. 모집 마감일의 정해진 날수 전이다."""
+        return self.application_deadline - timedelta(days=settings.CONTACT_DATE_DEADLINE_GAP_DAYS)
+
+    def last_application_day(self) -> date:
+        """신청을 받는 마지막 날. 연락 가능 날짜는 내일부터라 마지막 날짜의 하루 전이다."""
+        return self.last_contact_date() - timedelta(days=1)
+
     def is_open_on(self, day: date) -> bool:
-        """그 날짜에 모집 중인지. 마감일 당일까지 접수하고 다음 날부터 마감이다.
+        """그 날짜에 모집 중인지. 고를 수 있는 연락 가능 날짜가 남아 있는 날까지다.
+
+        모집 마감일보다 먼저 닫힌다. 연락 가능 날짜가 마감일의 정해진 날수 전까지여야 해서,
+        그 뒤에는 신청해도 고를 날짜가 없다(docs/spec.md 4절).
 
         공개 여부는 보지 않는다. 공개되지 않은 교육은 주소 자체가 없는 것이고(404),
         마감된 교육은 소개 페이지가 열린 채 신청만 받지 않는다.
         """
-        return self.application_deadline is None or day <= self.application_deadline
+        return day <= self.last_application_day()
 
 
 class CurriculumItem(models.Model):

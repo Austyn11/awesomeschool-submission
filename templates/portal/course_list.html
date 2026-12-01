@@ -37,7 +37,7 @@
         <a class="course-card__link" href="{% url 'portal:course-detail' slug=course.slug %}">{{ course.title }}</a>
       </h2>
       <p class="course-card__summary">{{ course.summary }}</p>
-      {# 상태는 둘이다. 마감일이 있든 없든 모집 중인 교육의 표시는 같다. #}
+      {# 상태는 둘이다. 고를 수 있는 연락 가능 날짜가 남아 있으면 모집 중이다. #}
       {% if is_open %}
       <p class="course-card__status">모집 중</p>
       {% else %}

@@ -156,7 +156,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 모델 | 주요 항목 | 제약과 비고 |
 |---|---|---|
 | User | 이메일(로그인 ID), 이름, 활성 여부 | 처음부터 커스텀 사용자 모델. 이메일은 소문자로 저장하고 고유(소문자는 검사 제약으로도 막는다). 역할과 관리자 표시가 없다 |
-| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 공개 여부, 모집 마감일(선택) | 슬러그 고유. `is_open_on(날짜)` |
+| Course | 제목, 슬러그, 한 줄 소개, 설명, 대표 이미지, 공개 여부, 모집 마감일(필수) | 슬러그 고유. `is_open_on(날짜)`, `last_contact_date()`, `last_application_day()` |
 | CurriculumItem | 교육, 순서, 제목, 설명 | (교육, 순서) 고유. 교육과 함께 지워진다 |
 | Application | 교육, 이름, 이메일, 주소, 연락 가능 날짜, 상태, 동의 시각, 생성·수정 시각 | (교육, 이메일, 연락 가능 날짜) 고유. 같은 신청이 동시에 두 번 들어오는 것을 막는다. "진행 중인 신청은 하나"는 서비스가 검사한다(날짜에 따라 달라지는 값이라 제약으로 적을 수 없다). 이메일은 소문자(검사 제약). 교육은 신청이 있으면 지울 수 없다(PROTECT) |
 | ApplicationStatusLog | 신청, 이전 상태, 새 상태, 바꾼 사람, 메모(선택), 시각 | 신청과 함께 지워진다(CASCADE) |
@@ -194,7 +194,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **`ContactNotice`의 메서드**: `max_attempts()`, `record_success(now=None)`, `record_failure(error_kind, now=None)`, `failure_tone()`. 목록처럼 기록 없이 오류 종류만 있을 때는 `applications.models.failure_tone_of(error_kind)`를 쓴다. 문구는 `FAILURE_TONE_LABELS`.
 
-**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일만 본다. 공개 여부는 따로 본다).
+**교육**: `Course.objects.published()`, `Course.is_open_on(날짜)`(마감일에서 계산한다. 공개 여부는 따로 본다), `Course.objects.open_on(날짜)`(같은 식의 쿼리).
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
@@ -274,7 +274,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **규칙**: spec 11절.
 - **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내의 여섯 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
 - 샘플 신청은 명령 안의 고정된 이메일 목록으로 구분한다. 모델에 샘플 표시를 두지 않는다. 담당자가 샘플 신청의 이메일을 고치면 그 신청은 더는 샘플이 아니다. 다음 실행이 그 이메일의 샘플을 새로 만들고 `--reset`은 고친 신청을 지우지 않는다.
-- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이고 `--reset`도 교육은 다시 만들지 않는다. 그래서 날이 지나면 마감되는 교육이 늘고(가장 이른 마감이 14일 뒤, 가장 늦은 마감이 45일 뒤다) 그 뒤에는 마감이 있는 교육이 모두 마감된다. 마감이 없는 공개 교육이 둘 있어 신청할 수 있는 교육은 항상 있다.
+- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이고 `--reset`도 교육은 다시 만들지 않는다. 모집 마감일은 처음 만든 날로부터 30일에서 120일 사이다. 신청은 모집 마감 8일 전까지 받으므로, 처음 만든 날로부터 22일이 지나면 닫히는 교육이 생기고 112일이 지나면 모두 닫힌다. 그 뒤에 다시 보려면 DB를 비우고 다시 띄운다.
 
 ### F. 문서
 

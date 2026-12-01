@@ -53,6 +53,7 @@ def test_course_list_api_has_only_public_fields(client):
             "summary": "소개",
             "image": None,
             "application_deadline": "2026-03-31",
+            "last_contact_date": "2026-03-24",
             "is_open": True,
         }
     ]
@@ -81,6 +82,7 @@ def test_course_detail_api_has_curriculum_in_order(client):
         "summary",
         "image",
         "application_deadline",
+        "last_contact_date",
         "is_open",
         "description",
         "curriculum",
@@ -93,16 +95,16 @@ def test_course_detail_api_has_curriculum_in_order(client):
 
 
 def test_course_api_marks_closed_course_as_not_open(client):
-    # 오늘은 2026-03-10이다. 마감일 당일까지 접수하고 다음 날부터 마감이다.
-    make_course(slug="closed", application_deadline=date(2026, 3, 9))
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
-    make_course(slug="no-deadline")
+    # 오늘은 2026-03-10이다. 고를 수 있는 연락 가능 날짜(마감 7일 전까지)가 남은 날까지 받는다.
+    make_course(slug="closed", application_deadline=date(2026, 3, 17))
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
+    make_course(slug="far", application_deadline=date(2026, 7, 1))
 
     listed = {
         course["slug"]: course["is_open"] for course in client.get(LIST_URL).json()["results"]
     }
 
-    assert listed == {"closed": False, "last-day": True, "no-deadline": True}
+    assert listed == {"closed": False, "last-day": True, "far": True}
     assert client.get(detail_url("closed")).json()["is_open"] is False
 
 

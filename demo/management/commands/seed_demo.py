@@ -41,7 +41,8 @@ STAFF = [
 ]
 STAFF_EMAILS = [email for email, _ in STAFF]
 
-# deadline은 실행한 날로부터의 일수다. None이면 마감이 없다.
+# deadline은 실행한 날로부터 모집 마감일까지의 일수다. 한 달에서 넉 달 사이로 둔다.
+# 음수는 이미 마감된 교육이다. 연락 가능 날짜는 마감 7일 전까지라, 신청은 그보다 먼저 닫힌다.
 COURSES = [
     {
         "slug": "ai-literacy-basics",
@@ -53,7 +54,7 @@ COURSES = [
             "질문을 다듬는 법과 답을 검증하는 법을 연습합니다."
         ),
         "is_published": True,
-        "deadline": 30,
+        "deadline": 60,
         "curriculum": [
             (
                 "인공지능은 어떻게 배우는가",
@@ -77,7 +78,7 @@ COURSES = [
             "결과물을 검토하는 기준도 함께 정리합니다."
         ),
         "is_published": True,
-        "deadline": None,
+        "deadline": 120,
         "curriculum": [
             ("업무에 맞는 도구 고르기", "글, 표, 이미지마다 맞는 도구와 한계를 비교합니다."),
             ("초안을 함께 쓰기", "보고서와 메일의 초안을 만들고 고쳐 쓰는 흐름을 연습합니다."),
@@ -115,7 +116,7 @@ COURSES = [
             "법과, 받은 답을 보고 질문을 고쳐 가는 법을 실습으로 익힙니다."
         ),
         "is_published": True,
-        "deadline": 21,
+        "deadline": 30,
         "curriculum": [
             ("좋은 질문의 세 가지", "목적, 맥락, 원하는 형식을 한 번에 담는 법을 살펴봅니다."),
             ("답을 보고 다시 묻기", "첫 답이 아쉬울 때 무엇을 고쳐 물을지 연습합니다."),
@@ -131,7 +132,7 @@ COURSES = [
             "사례 중심으로 다룹니다. 정답을 주기보다 판단의 기준을 세우는 과정입니다."
         ),
         "is_published": True,
-        "deadline": None,
+        "deadline": 90,
         "curriculum": [
             ("편향은 어디서 오는가", "학습한 자료가 답에 남기는 흔적을 예제로 봅니다."),
             ("만든 것의 주인", "생성한 글과 그림의 저작권을 둘러싼 논의를 정리합니다."),
@@ -147,7 +148,7 @@ COURSES = [
             "특징, 믿을 만한 자료를 찾는 법을 직접 해 보며 익힙니다."
         ),
         "is_published": True,
-        "deadline": 14,
+        "deadline": 45,
         "curriculum": [
             ("출처를 거슬러 올라가기", "처음 올린 곳과 날짜를 찾는 절차를 따라 해 봅니다."),
             ("조작된 이미지의 흔적", "합성하거나 생성한 이미지에서 자주 보이는 특징을 살펴봅니다."),
@@ -163,7 +164,7 @@ COURSES = [
             "고른 작은 프로그램을 완성합니다. 인공지능 도구에게 도움을 받는 법도 함께 다룹니다."
         ),
         "is_published": True,
-        "deadline": 45,
+        "deadline": 75,
         "curriculum": [
             ("순서대로 시키기", "컴퓨터에게 일을 시키는 가장 작은 단위를 써 봅니다."),
             ("조건과 반복", "상황에 따라 다르게, 여러 번 하게 만드는 법을 익힙니다."),
@@ -179,7 +180,7 @@ COURSES = [
             "주는 인상, 표본의 크기를 예제로 다룹니다. 아직 공개하지 않은 과정입니다."
         ),
         "is_published": False,
-        "deadline": None,
+        "deadline": 100,
         "curriculum": [
             ("숫자를 의심하는 법", "평균과 비율이 감추는 것을 예제로 살펴봅니다."),
             ("그래프 읽기", "축과 눈금이 인상을 어떻게 바꾸는지 비교합니다."),
@@ -490,7 +491,7 @@ class Command(BaseCommand):
             summary=spec["summary"],
             description=spec["description"],
             is_published=spec["is_published"],
-            application_deadline=None if deadline is None else today + timedelta(days=deadline),
+            application_deadline=today + timedelta(days=deadline),
         )
         with (IMAGES / f"{spec['slug']}.png").open("rb") as image:
             course.image.save(f"{spec['slug']}.png", File(image), save=False)

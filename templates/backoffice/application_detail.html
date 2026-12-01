@@ -55,6 +55,7 @@
       <div class="bo-field">
         <label for="edit-contact-date">연락 가능 날짜</label>
         <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" required{% if application.is_date_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
+        <p class="field-hint">내일부터 {{ application.course.last_contact_date|date:"Y년 n월 j일" }}(모집 마감 7일 전)까지 고를 수 있습니다.</p>
         <p class="field-error" data-error-for="contact_date" hidden></p>
       </div>
       <div class="bo-field">

@@ -9,17 +9,25 @@ from tests.factories import make_course
 pytestmark = pytest.mark.django_db
 
 
-def test_app03_course_is_open_through_deadline_day_and_closed_after():
-    course = make_course(application_deadline=date(2026, 3, 10))
+def test_app09_last_contact_date_is_a_week_before_deadline():
+    course = make_course(application_deadline=date(2026, 3, 18))
+    assert course.last_contact_date() == date(2026, 3, 11)
+
+
+def test_app03_course_is_open_while_a_contact_date_can_still_be_chosen():
+    # 연락 가능 날짜는 내일부터 마감 7일 전까지다. 고를 날짜가 남은 날까지 신청을 받는다.
+    course = make_course(application_deadline=date(2026, 3, 18))
+    assert course.last_application_day() == date(2026, 3, 10)
     assert course.is_open_on(date(2026, 3, 9)) is True
     assert course.is_open_on(date(2026, 3, 10)) is True
+    # 3월 11일에 고를 수 있는 가장 이른 날짜는 12일인데 마지막 날짜가 11일이다.
     assert course.is_open_on(date(2026, 3, 11)) is False
+    assert course.is_open_on(date(2026, 3, 18)) is False
 
 
-def test_app03_course_without_deadline_is_always_open():
-    course = make_course(application_deadline=None)
-    assert course.is_open_on(date(2026, 3, 10)) is True
-    assert course.is_open_on(date(2099, 1, 1)) is True
+def test_app03_deadline_is_required():
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_course(application_deadline=None)
 
 
 def test_is_open_on_ignores_publication():
@@ -58,14 +66,14 @@ def test_curriculum_items_are_ordered_and_deleted_with_course():
 
 
 def test_course02_open_on_returns_courses_open_on_that_day():
-    # 마감일 당일까지 모집 중이다. 마감일이 없으면 언제나 모집 중이다.
-    make_course(slug="no-deadline")
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    make_course(slug="far", application_deadline=date(2026, 6, 30))
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
+    make_course(slug="last-week", application_deadline=date(2026, 3, 17))
     make_course(slug="closed", application_deadline=date(2026, 3, 9))
 
     found = Course.objects.open_on(date(2026, 3, 10))
 
-    assert [course.slug for course in found] == ["no-deadline", "last-day"]
+    assert [course.slug for course in found] == ["far", "last-day"]
     # 한 행에 답하는 is_open_on과 같은 답이다.
     for course in Course.objects.all():
         assert course.is_open_on(date(2026, 3, 10)) == (course in found)

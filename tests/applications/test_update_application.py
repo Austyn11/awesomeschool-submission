@@ -223,20 +223,22 @@ def test_app05_concurrent_status_changes_keep_log_chain(run_concurrently):
     assert application.status == logs[1].to_status
 
 
-def test_app09_contact_date_limit_counts_from_received_date(staff, frozen_today):
-    # 3월 10일에 접수했다. 한도는 고치는 날이 아니라 접수일부터 센다.
-    # 한 달 뒤에도 진행 중이도록 연락 가능 날짜를 넉넉히 둔다.
-    application = make_application(contact_date=date(2026, 5, 1))
+def test_app09_changed_contact_date_is_at_most_a_week_before_deadline(staff, frozen_today):
+    # 담당자가 날짜를 옮길 때도 교육의 모집 마감 7일 전까지다. 고치는 날과는 무관하다.
+    course = make_course(application_deadline=date(2026, 6, 15))
+    application = make_application(course=course, contact_date=date(2026, 5, 1))
     frozen_today.move_to(kst(2026, 4, 10))
 
     update(application, staff, contact_date=date(2026, 6, 8))
 
     errors = errors_of(application, staff, contact_date=date(2026, 6, 9))
-    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+    assert errors == {
+        "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+    }
 
 
 def test_app09_other_fields_can_change_when_stored_date_is_beyond_limit(staff):
-    # 한도가 생기기 전에 접수된 먼 날짜의 신청도 다른 항목은 고칠 수 있다.
+    # 저장된 날짜가 범위 밖이어도(규칙이 바뀌기 전의 신청) 다른 항목은 고칠 수 있다.
     application = make_application(contact_date=date(2027, 1, 1))
 
     update(application, staff, address="부산시 1")

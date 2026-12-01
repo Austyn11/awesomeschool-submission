@@ -91,7 +91,7 @@ def test_app03_unpublished_course_is_400_on_course_field(client):
 
 
 def test_app03_closed_course_is_400_as_non_field_error(client):
-    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", application_deadline=date(2026, 3, 17))
 
     response = post(client, course="closed")
 
@@ -100,18 +100,18 @@ def test_app03_closed_course_is_400_as_non_field_error(client):
     assert not Application.objects.exists()
 
 
-def test_app03_course_on_deadline_day_is_accepted(client):
-    # 마감일 당일까지 접수한다.
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+def test_app03_course_is_accepted_on_last_application_day(client):
+    # 모집 마감이 3월 18일이면 마지막 연락 가능 날짜는 11일이고, 신청은 10일(오늘)까지 받는다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
 
-    response = post(client, course="last-day")
+    response = post(client, course="last-day", contact_date="2026-03-11")
 
     assert response.status_code == 201
 
 
 def test_app03_deadline_is_korean_date_just_after_midnight(client, frozen_today):
-    # 한국 시간 3월 11일 00:30은 UTC로 3월 10일 15:30이다. 마감일(10일)은 이미 지났다.
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    # 한국 시간 3월 11일 00:30은 UTC로 3월 10일 15:30이다. 신청을 받는 마지막 날(10일)은 지났다.
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
     frozen_today.move_to(kst(2026, 3, 11, 0, 30))
 
     response = post(client, course="last-day", contact_date="2026-03-13")
@@ -260,19 +260,24 @@ def test_app08_ordinary_names_are_accepted(client, course):
         assert response.status_code == 201, response.content
 
 
-def test_app09_contact_date_ninety_days_ahead_is_accepted(client, course):
-    # 오늘은 2026-03-10이다. 90일 뒤는 2026-06-08이다.
-    response = post(client, contact_date="2026-06-08")
+def test_app09_contact_date_a_week_before_deadline_is_accepted(client):
+    make_course(slug="python", application_deadline=date(2026, 6, 15))
+
+    response = post(client, course="python", contact_date="2026-06-08")
 
     assert response.status_code == 201
 
 
-def test_app09_contact_date_beyond_ninety_days_is_400(client, course):
-    response = post(client, contact_date="2026-06-09")
+def test_app09_contact_date_within_a_week_of_deadline_is_400(client):
+    make_course(slug="python", application_deadline=date(2026, 6, 15))
+
+    response = post(client, course="python", contact_date="2026-06-09")
 
     assert response.status_code == 400
     assert response.json() == {
-        "errors": {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+        "errors": {
+            "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+        }
     }
     assert not Application.objects.exists()
 

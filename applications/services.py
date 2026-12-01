@@ -10,7 +10,7 @@
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from typing import Any
 
 from django.conf import settings
@@ -35,7 +35,7 @@ MSG_COURSE_UNAVAILABLE = "신청할 수 없는 교육입니다."
 MSG_COURSE_CLOSED = "모집이 마감된 교육입니다."
 MSG_CONSENT_REQUIRED = "개인정보 수집·이용에 동의해 주세요."
 MSG_CONTACT_DATE_TOO_EARLY = "연락 가능 날짜는 내일 이후로 선택해 주세요."
-MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 접수일부터 {days}일 이내로 선택해 주세요."
+MSG_CONTACT_DATE_TOO_LATE = "연락 가능 날짜는 모집 마감 {days}일 전인 {last}까지 선택해 주세요."
 MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다."
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
 MSG_CLOSED = "종료된 신청은 고칠 수 없습니다. 연락 가능 날짜가 지났습니다."
@@ -51,13 +51,15 @@ def _normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def _contact_date_error(contact_date: date, *, today: date, received_on: date) -> str | None:
-    """연락 가능 날짜의 범위. 내일부터, 접수일에서 정해진 날수까지다(docs/spec.md 5절)."""
+def _contact_date_error(contact_date: date, *, today: date, course: Course) -> str | None:
+    """연락 가능 날짜의 범위. 내일부터, 교육의 모집 마감 며칠 전까지다(docs/spec.md 5절)."""
     if contact_date <= today:
         return MSG_CONTACT_DATE_TOO_EARLY
-    days = settings.CONTACT_DATE_MAX_DAYS
-    if contact_date > received_on + timedelta(days=days):
-        return MSG_CONTACT_DATE_TOO_LATE.format(days=days)
+    last = course.last_contact_date()
+    if contact_date > last:
+        return MSG_CONTACT_DATE_TOO_LATE.format(
+            days=settings.CONTACT_DATE_DEADLINE_GAP_DAYS, last=f"{last.month}월 {last.day}일"
+        )
     return None
 
 
@@ -114,7 +116,7 @@ def create_application(
         errors: dict[str, list[str]] = {}
         if not consented:
             errors["consented"] = [MSG_CONSENT_REQUIRED]
-        date_error = _contact_date_error(contact_date, today=today, received_on=today)
+        date_error = _contact_date_error(contact_date, today=today, course=course)
         if date_error:
             errors["contact_date"] = [date_error]
         if _has_active(course.pk, email, today):
@@ -195,7 +197,7 @@ def update_application(
             date_error = _contact_date_error(
                 changed["contact_date"],
                 today=today,
-                received_on=timezone.localdate(application.created_at),
+                course=application.course,
             )
             if date_error:
                 errors["contact_date"] = [date_error]

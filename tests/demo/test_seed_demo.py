@@ -68,8 +68,10 @@ def test_seed_has_open_closed_and_unpublished_courses():
     assert any(course.is_open_on(TODAY) for course in published)
     assert any(not course.is_open_on(TODAY) for course in published)
     assert Course.objects.filter(is_published=False).exists()
-    # 날짜와 무관하게 언제나 신청할 수 있는 교육이 하나는 있다.
-    assert Course.objects.published().filter(application_deadline__isnull=True).exists()
+    # 모집 중인 교육의 마감일은 한 달에서 넉 달 사이다.
+    for course in published:
+        if course.is_open_on(TODAY):
+            assert 30 <= (course.application_deadline - TODAY).days <= 120, course.slug
 
 
 def test_seed_twice_creates_no_duplicates():

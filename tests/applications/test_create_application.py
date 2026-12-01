@@ -105,12 +105,12 @@ def test_app03_missing_or_unpublished_course_is_rejected():
 
 
 def test_app03_closed_course_is_rejected_as_non_field_error():
-    closed = make_course(application_deadline=date(2026, 3, 9))
+    closed = make_course(application_deadline=date(2026, 3, 17))
     assert errors_of(closed) == {"non_field_errors": ["모집이 마감된 교육입니다."]}
 
 
 def test_app03_course_is_open_on_deadline_day():
-    assert apply(make_course(application_deadline=date(2026, 3, 10))).pk
+    assert apply(make_course(application_deadline=date(2026, 3, 18))).pk
 
 
 def test_missing_consent_is_rejected():
@@ -167,14 +167,23 @@ def test_mail03_sync_twice_gives_same_result():
     assert list(ContactNotice.objects.values()) == before
 
 
-def test_app09_contact_date_limit_counts_from_today():
-    # 오늘은 2026-03-10이다.
-    course = make_course()
+def test_app09_contact_date_is_at_most_a_week_before_deadline():
+    # 오늘은 2026-03-10이다. 모집 마감이 6월 15일이면 마지막 날짜는 6월 8일이다.
+    course = make_course(application_deadline=date(2026, 6, 15))
 
     apply(course, contact_date=date(2026, 6, 8))
 
     errors = errors_of(course, email="late@example.com", contact_date=date(2026, 6, 9))
-    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}
+    assert errors == {
+        "contact_date": ["연락 가능 날짜는 모집 마감 7일 전인 6월 8일까지 선택해 주세요."]
+    }
+
+
+def test_app09_contact_date_has_no_limit_counted_from_received_date():
+    # 접수일부터 세는 한도는 없다. 마감이 멀면 먼 날짜도 고를 수 있다.
+    course = make_course(application_deadline=date(2027, 3, 10))
+
+    assert apply(course, contact_date=date(2027, 3, 3)).pk
 
 
 DUPLICATE = {"email": ["이미 이 교육에 진행 중인 신청이 있습니다."]}

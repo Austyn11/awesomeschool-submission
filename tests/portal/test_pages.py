@@ -34,8 +34,8 @@ def test_course01_list_page_shows_only_published(client):
 
 def test_course_list_page_marks_closed_course(client):
     # 오늘은 2026-03-10이다.
-    make_course(slug="closed", application_deadline=date(2026, 3, 9))
-    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    make_course(slug="closed", application_deadline=date(2026, 3, 17))
+    make_course(slug="last-day", application_deadline=date(2026, 3, 18))
 
     response = client.get("/")
 
@@ -49,9 +49,9 @@ def test_course_list_page_marks_closed_course(client):
     assert "까지 모집" not in page
 
 
-def test_course_list_page_marks_open_course_the_same_with_or_without_deadline(client):
-    make_course(slug="with-deadline", application_deadline=date(2026, 3, 20))
-    make_course(slug="no-deadline")
+def test_course_list_page_marks_open_courses_the_same_near_or_far_from_deadline(client):
+    make_course(slug="near", application_deadline=date(2026, 3, 20))
+    make_course(slug="far", application_deadline=date(2026, 7, 1))
 
     page = html(client.get("/"))
 
@@ -61,7 +61,7 @@ def test_course_list_page_marks_open_course_the_same_with_or_without_deadline(cl
 def test_course02_list_page_shows_all_courses_by_default(client):
     # 오늘은 2026-03-10이다.
     make_course(slug="open", title="모집 중인 교육")
-    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 17))
 
     response = client.get("/")
 
@@ -76,8 +76,8 @@ def test_course02_list_page_shows_all_courses_by_default(client):
 
 def test_course02_list_page_can_show_only_open_courses(client):
     make_course(slug="open", title="모집 중인 교육")
-    make_course(slug="last-day", title="오늘까지인 교육", application_deadline=date(2026, 3, 10))
-    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="last-day", title="오늘까지인 교육", application_deadline=date(2026, 3, 18))
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 17))
     make_course(slug="hidden", title="숨긴 교육", is_published=False)
 
     response = client.get("/", {"show": "open"})
@@ -90,7 +90,7 @@ def test_course02_list_page_can_show_only_open_courses(client):
 
 
 def test_course02_unknown_show_value_shows_all(client):
-    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 17))
 
     page = html(client.get("/", {"show": "nonsense"}))
 
@@ -99,7 +99,7 @@ def test_course02_unknown_show_value_shows_all(client):
 
 
 def test_course02_open_filter_without_open_courses_shows_its_own_notice(client):
-    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", title="마감된 교육", application_deadline=date(2026, 3, 17))
 
     page = html(client.get("/", {"show": "open"}))
 
@@ -162,7 +162,7 @@ def test_course_detail_page_shows_title_summary_image_curriculum(client):
 
 
 def test_course_detail_page_has_form_fields_and_consent_text(client):
-    make_course(slug="open")
+    make_course(slug="open", application_deadline=date(2026, 6, 15))
 
     response = client.get("/courses/open/")
 
@@ -177,8 +177,11 @@ def test_course_detail_page_has_form_fields_and_consent_text(client):
         assert f'aria-describedby="error-{name}' in page
     # 연락 가능 날짜는 내일부터 고를 수 있다. 오늘은 2026-03-10이다.
     assert 'min="2026-03-11"' in page
-    # 가장 늦은 날짜는 접수일부터 90일이다.
+    # 가장 늦은 날짜는 모집 마감(6월 15일)의 7일 전이다.
     assert 'max="2026-06-08"' in page
+    # 신청을 받는 마지막 날과 모집 마감일을 함께 알린다.
+    assert "6월 7일까지 신청할 수 있습니다" in page
+    assert "모집 마감일은 6월 15일입니다" in page
     # 동의 문구에 수집하는 항목과 이용 목적을 적는다. 보유 기간은 약속하지 않는다.
     assert "이름, 이메일, 주소, 연락 가능 날짜" in page
     assert "신청의 접수와 교육 안내" in page
@@ -208,7 +211,7 @@ def test_app02_detail_page_earliest_contact_date_is_korean_tomorrow(client, froz
 
 
 def test_course_detail_page_of_closed_course_shows_notice_instead_of_form(client):
-    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+    make_course(slug="closed", application_deadline=date(2026, 3, 17))
 
     response = client.get("/courses/closed/")
 
