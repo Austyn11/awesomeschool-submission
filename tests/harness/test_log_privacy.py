@@ -11,7 +11,6 @@ from applications.services import (
     create_application,
     delete_application,
     request_manual_notice,
-    request_manual_notices,
     update_application,
 )
 from common.errors import ValidationFailed
@@ -56,13 +55,12 @@ def test_data02_service_logs_contain_no_personal_data(staff, caplog):
         )
         request_manual_notice(application_id=application.pk, actor=staff)
         ContactNotice.objects.get(kind="manual").record_failure("SMTPRecipientsRefused")
-        request_manual_notices(application_ids=[application.pk, 999_999], actor=staff)
         delete_application(application_id=application.pk, actor=staff)
 
     messages = [record.getMessage() for record in caplog.records]
     ours = [record for record in caplog.records if record.name.startswith("applications")]
     # 쓰기마다 로그가 한 줄씩 남는다. 검사할 것이 있다는 뜻이다.
-    assert len(ours) >= 6
+    assert len(ours) >= 4
     for record, message in zip(caplog.records, messages, strict=True):
         text = f"{message} {record.args!r}"
         for private in PRIVATE:

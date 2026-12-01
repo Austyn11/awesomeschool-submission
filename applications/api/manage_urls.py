@@ -7,11 +7,6 @@ from . import manage
 urlpatterns = [
     path("", manage.ApplicationListAPIView.as_view(), name="api-manage-application-list"),
     path(
-        "notices/",
-        manage.ApplicationBulkNoticeAPIView.as_view(),
-        name="api-manage-application-bulk-notice",
-    ),
-    path(
         "<int:pk>/",
         manage.ApplicationDetailAPIView.as_view(),
         name="api-manage-application-detail",

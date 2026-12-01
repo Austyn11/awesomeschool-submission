@@ -11,7 +11,6 @@ from tests.factories import make_application, make_course, make_notice, make_use
 pytestmark = pytest.mark.django_db
 
 API = "/api/v1/manage/applications/"
-BULK_NOTICE = API + "notices/"
 
 TODAY = date(2026, 3, 10)
 YESTERDAY = date(2026, 3, 9)
@@ -48,7 +47,7 @@ def ids(response) -> list[int]:
 
 
 def every_request(client, application_id):
-    """네 주소의 모든 메서드를 한 번씩 부른다."""
+    """세 주소의 모든 메서드를 한 번씩 부른다."""
     json = "application/json"
     return [
         client.get(API),
@@ -56,7 +55,6 @@ def every_request(client, application_id):
         client.patch(detail(application_id), {"name": "바뀐 이름"}, content_type=json),
         client.delete(detail(application_id)),
         client.post(notice(application_id), {}, content_type=json),
-        client.post(BULK_NOTICE, {"application_ids": [application_id]}, content_type=json),
     ]
 
 
@@ -582,9 +580,6 @@ def test_data01_deleted_number_is_404_for_get_patch_delete_notice(staff_client):
     for response in responses:
         assert response.status_code == 404
         assert response.json()["code"] == "not_found"
-    # 여러 건 발송은 없는 번호를 건너뛴다.
-    response = post(staff_client, BULK_NOTICE, {"application_ids": [application.pk]})
-    assert response.json() == {"requested": 0, "skipped": 1}
 
 
 # 수동 발송
@@ -652,74 +647,6 @@ def test_notice_request_rejects_non_boolean_confirm(staff_client):
     assert not selectors.contact_notices_of(application).exists()
 
 
-def test_mail07_bulk_notice_returns_requested_and_skipped(staff_client, staff):
-    course = make_course()
-    missed = make_application(course=course, contact_date=YESTERDAY)
-    failed = make_application(course=course, contact_date=TODAY)
-    make_notice(failed, status="failed", error_kind="TimeoutError")
-    sent = make_application(course=course, contact_date=TODAY)
-    make_notice(sent, status="sent")
-    scheduled = make_application(course=course, contact_date=date(2026, 3, 20))
-    make_notice(scheduled)
-
-    response = post(
-        staff_client,
-        BULK_NOTICE,
-        {"application_ids": [missed.pk, failed.pk, sent.pk, scheduled.pk, 999_999]},
-    )
-
-    assert response.status_code == 202
-    assert response.json() == {"requested": 2, "skipped": 3}
-    for application in (missed, failed):
-        newest = selectors.contact_notices_of(application).first()
-        assert (newest.kind, newest.status, newest.requested_by) == ("manual", "pending", staff)
-    for application in (sent, scheduled):
-        assert not selectors.contact_notices_of(application).filter(kind="manual").exists()
-
-
-def test_mail07_bulk_notice_over_limit_is_400_on_application_ids(staff_client):
-    application = make_application(contact_date=YESTERDAY)
-
-    # 100건의 업무 한도는 서비스가 본다.
-    response = post(
-        staff_client, BULK_NOTICE, {"application_ids": [application.pk, *range(900_000, 900_100)]}
-    )
-    assert response.status_code == 400
-    assert response.json() == {
-        "errors": {"application_ids": [services.MSG_BULK_LIMIT.format(limit=100)]}
-    }
-
-    # 본문의 크기는 시리얼라이저가 제한한다.
-    response = post(staff_client, BULK_NOTICE, {"application_ids": list(range(1, 1002))})
-    assert response.status_code == 400
-    assert list(response.json()["errors"]) == ["application_ids"]
-
-    assert not selectors.contact_notices_of(application).exists()
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"application_ids": []},
-        {},
-        {"application_ids": ["abc"]},
-        {"application_ids": [1, None]},
-        {"application_ids": [0]},
-        {"application_ids": "1,2"},
-        {"application_ids": {"1": 2}},
-    ],
-)
-def test_bulk_notice_rejects_empty_or_non_integer_ids(staff_client, body):
-    response = post(staff_client, BULK_NOTICE, body)
-
-    assert response.status_code == 400
-    errors = response.json()["errors"]
-    assert list(errors) == ["application_ids"]
-    # 다른 400과 같은 모양이다. 입력란 이름별 문구의 목록.
-    assert errors["application_ids"]
-    assert all(isinstance(message, str) for message in errors["application_ids"])
-
-
 # CSRF
 
 
@@ -735,16 +662,15 @@ def csrf_checking_client(staff):
 
 
 def write_requests(application_id):
-    """쓰기 요청 넷. (이름, 메서드, 주소, 본문)"""
+    """쓰기 요청 셋. (이름, 메서드, 주소, 본문)"""
     return {
         "patch": ("patch", detail(application_id), {"name": "새 이름"}),
         "delete": ("delete", detail(application_id), None),
         "notice": ("post", notice(application_id), {}),
-        "bulk_notice": ("post", BULK_NOTICE, {"application_ids": [application_id]}),
     }
 
 
-WRITES = ["patch", "delete", "notice", "bulk_notice"]
+WRITES = ["patch", "delete", "notice"]
 
 
 @pytest.mark.parametrize("write", WRITES)
@@ -857,21 +783,6 @@ def test_mail07_rejected_notice_request_queues_nothing(staff_client, staff, queu
     assert queued_tasks == []
 
 
-def test_mail07_bulk_notice_queues_each_requested_send(staff_client, queued_tasks):
-    missed = make_application(contact_date=YESTERDAY)
-    other = make_application(contact_date=YESTERDAY)
-    scheduled = make_application(contact_date=date(2026, 3, 20))
-    make_notice(scheduled)
-
-    response = post(
-        staff_client, BULK_NOTICE, {"application_ids": [missed.pk, other.pk, scheduled.pk]}
-    )
-
-    assert response.json() == {"requested": 2, "skipped": 1}
-    expected = [selectors.contact_notices_of(item).get().pk for item in (missed, other)]
-    assert queued_tasks == [(SEND_TASK, (pk,), {}) for pk in expected]
-
-
 # 미처리 신청(APP-10)
 
 
@@ -902,12 +813,9 @@ def test_app10_reopening_completed_application_after_its_date_is_409(staff_clien
 
 def test_app10_closed_application_can_still_be_deleted_and_noticed(staff_client, queued_tasks):
     application = make_application(contact_date=YESTERDAY)
-    other = make_application(contact_date=YESTERDAY)
 
     assert post(staff_client, notice(application.pk)).status_code == 202
-    bulk = post(staff_client, BULK_NOTICE, {"application_ids": [other.pk]})
-    assert bulk.json() == {"requested": 1, "skipped": 0}
-    assert len(queued_tasks) == 2
+    assert len(queued_tasks) == 1
 
     assert staff_client.delete(detail(application.pk)).status_code == 204
     assert staff_client.get(detail(application.pk)).status_code == 404

@@ -8,8 +8,7 @@
 """
 
 import logging
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping
 from datetime import date, datetime, time
 from typing import Any
 
@@ -21,7 +20,6 @@ from common.errors import NON_FIELD, Conflict, ValidationFailed
 from courses.models import Course
 
 from .models import Application, ApplicationStatusLog, ContactNotice
-from .selectors import MAIL_FILTERS, notice_state
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +42,6 @@ MSG_DATE_PASSED = "연락 가능 날짜가 지난 신청은 날짜와 상태를 
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
 MSG_NOTICE_LIMIT = "오늘은 더 보낼 수 없습니다. 한 신청에 하루 {limit}번까지 보낼 수 있습니다."
-MSG_BULK_LIMIT = "한 번에 {limit}건까지 요청할 수 있습니다."
 
 
 def _normalize_email(email: str) -> str:
@@ -329,52 +326,6 @@ def request_manual_notice(
 
     logger.info("manual notice requested id=%s by=%s", application_id, actor.pk)
     return notice
-
-
-@dataclass(frozen=True)
-class ManualNoticesResult:
-    requested: int
-    skipped: int
-    # 새로 만든 대기 기록의 번호. 부르는 쪽이 저장이 끝난 뒤 큐에 넣는 데 쓴다.
-    # 결과의 비교에는 넣지 않는다. 결과는 건수다.
-    notice_ids: tuple[int, ...] = field(default=(), compare=False)
-
-
-def request_manual_notices(*, application_ids: Sequence[int], actor) -> ManualNoticesResult:
-    """여러 건의 수동 발송을 요청한다(docs/spec.md 8절 "여러 건 수동 발송").
-
-    안내가 "미발송"이거나 "실패"인 신청만 받는다. 그 밖의 신청과 없는 번호는 건너뛴다.
-    한 건이 거부돼도 나머지는 요청한다.
-    """
-    ids = list(dict.fromkeys(application_ids))
-    limit = settings.MANUAL_NOTICE_BULK_LIMIT
-    if len(ids) > limit:
-        raise ValidationFailed({"application_ids": [MSG_BULK_LIMIT.format(limit=limit)]})
-
-    notice_ids: list[int] = []
-    for application_id in ids:
-        try:
-            with transaction.atomic():
-                application = Application.objects.select_for_update().get(pk=application_id)
-                if notice_state(application) not in MAIL_FILTERS:
-                    continue
-                notice = request_manual_notice(application_id=application_id, actor=actor)
-        except (Application.DoesNotExist, Conflict):
-            continue
-        notice_ids.append(notice.pk)
-
-    result = ManualNoticesResult(
-        requested=len(notice_ids),
-        skipped=len(ids) - len(notice_ids),
-        notice_ids=tuple(notice_ids),
-    )
-    logger.info(
-        "manual notices requested by=%s requested=%s skipped=%s",
-        actor.pk,
-        result.requested,
-        result.skipped,
-    )
-    return result
 
 
 def _sync_contact_notice(application: Application) -> None:

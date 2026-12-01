@@ -63,13 +63,6 @@ ROUTES = [
         "api-manage-application-notice",
         {"pk": 7},
     ),
-    (
-        "/api/v1/manage/applications/notices/",
-        "applications.api.manage",
-        "ApplicationBulkNoticeAPIView",
-        "api-manage-application-bulk-notice",
-        {},
-    ),
     ("/api/v1/exports/", "exports.api", "ExportJobCreateAPIView", "api-export-create", {}),
     ("/api/schema/", "drf_spectacular.views", "SpectacularAPIView", "api-schema", {}),
     ("/api/docs/", "drf_spectacular.views", "SpectacularSwaggerView", "api-docs", {}),

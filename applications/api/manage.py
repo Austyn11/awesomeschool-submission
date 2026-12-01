@@ -18,8 +18,6 @@ from .serializers_manage import (
     ApplicationPageSerializer,
     ApplicationSerializer,
     ApplicationUpdateSerializer,
-    BulkNoticeRequestSerializer,
-    BulkNoticeResultSerializer,
     NoticeRequestSerializer,
     NoticeStateSerializer,
 )
@@ -170,29 +168,4 @@ class ApplicationNoticeAPIView(APIView):
         tasks.enqueue_contact_notices([notice.pk])
         state = selectors.notice_state(selectors.get_application(pk))
         body = {"notice_state": state, "notice_label": selectors.NOTICE_STATE_LABELS[state]}
-        return Response(body, status=status.HTTP_202_ACCEPTED)
-
-
-class ApplicationBulkNoticeAPIView(APIView):
-    """POST 여러 건 수동 발송 요청"""
-
-    @extend_schema(
-        operation_id="manage_applications_notices_create",
-        summary="여러 신청의 수동 발송을 요청한다. 미발송과 실패만 받고 나머지는 건너뛴다",
-        tags=[TAG],
-        request=BulkNoticeRequestSerializer,
-        responses={
-            202: BulkNoticeResultSerializer,
-            400: FieldErrorsSerializer,
-            403: ErrorSerializer,
-        },
-    )
-    def post(self, request):
-        serializer = BulkNoticeRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        result = services.request_manual_notices(
-            application_ids=serializer.validated_data["application_ids"], actor=request.user
-        )
-        tasks.enqueue_contact_notices(result.notice_ids)
-        body = {"requested": result.requested, "skipped": result.skipped}
         return Response(body, status=status.HTTP_202_ACCEPTED)

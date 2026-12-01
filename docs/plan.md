@@ -178,7 +178,6 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | `update_application(*, application_id, actor, changes, note="")` | 내용 수정과 상태 변경, 이력, 예약 맞추기 |
 | `delete_application(*, application_id, actor)` | 신청과 그 이력, 안내 기록을 지우고 번호와 지운 사람을 로그에 남긴다 |
 | `request_manual_notice(*, application_id, actor, confirm_resend=False)` | 수동 발송 요청 한 건 |
-| `request_manual_notices(*, application_ids, actor)` | 여러 건. `ManualNoticesResult(requested, skipped)`를 돌려준다 |
 | `_sync_contact_notice(application)` | 자동 예약을 신청의 지금 값에 맞춘다. 접수와 수정이 부른다 |
 
 **`applications/selectors.py`**
@@ -198,7 +197,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `MANUAL_NOTICE_BULK_LIMIT=100`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `MANUAL_NOTICE_DAILY_LIMIT=3`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -215,7 +214,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 7 | 수정과 상태 변경 | `update_application` | APP-02, APP-04, APP-05(서로 다른 DB 연결로 동시 실행), MAIL-03 |
 | 8 | 삭제 | `delete_application` | DATA-01 |
 | 9 | 조회 | `list_applications`, `get_application`, `notice_state`, `contact_notices_due_for_sending` | MAIL-05, MAIL-06(상태별 표 하나로 값과 필터를 함께 확인) |
-| 10 | 수동 발송 요청 | `request_manual_notice`, `request_manual_notices` | MAIL-07 |
+| 10 | 수동 발송 요청 | `request_manual_notice` | MAIL-07 |
 | 11 | 내보내기 작업 모델 | `ExportJob`과 부분 고유 제약 | EXPORT-03의 DB 제약 |
 | 12 | 주소와 자리 | `config/urls.py`, 갈래가 채울 주소 파일과 뷰 클래스의 이름, `config/celery.py`의 스케줄, 발송 작업의 자리 | 주소마다 연결된 뷰 클래스, OPS-02(스케줄의 이름마다 등록된 작업) |
 | 13 | 구조 테스트 | 층의 순서(import 계약과 외래 키), 신청의 직접 조회 금지, 서비스가 큐와 메일을 건드리지 않음, 담당 경로가 겹치지 않음, 로그에 개인정보가 없음 | `tests/harness/`, DATA-02 |
@@ -245,7 +244,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 ### B. 관리자 화면
 
 - **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기), 신청 상세(수정, 이력, 안내 기록, 안내 메일 발송, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
-- **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`, `request_manual_notices`.
+- **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
 - **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.
 - **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다. B는 조각에 값을 넘기지 않는다. 조각은 템플릿 문맥의 `request`만 쓰고, 설정 여부는 자기 템플릿 태그(`exports/templatetags/`)로 읽는다.

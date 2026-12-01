@@ -170,9 +170,6 @@ class ApplicationPageSerializer(serializers.Serializer):
 # 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜, 한도)은 서비스가 본다.
 
 MSG_UNKNOWN_FIELD = "고칠 수 없는 항목입니다."
-MSG_BAD_APPLICATION_IDS = "신청 번호의 목록을 넣어 주세요."
-# 본문의 크기 제한이다. 한 번에 요청할 수 있는 건수(업무 한도)는 서비스가 본다.
-MAX_APPLICATION_IDS = 1000
 
 
 class ApplicationUpdateSerializer(serializers.Serializer):
@@ -214,26 +211,3 @@ class NoticeStateSerializer(serializers.Serializer):
 
     notice_state = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
     notice_label = serializers.CharField(allow_blank=True)
-
-
-class ApplicationIdsField(serializers.ListField):
-    """신청 번호의 목록. 항목의 오류도 다른 400과 같이 문구의 목록 하나로 답한다."""
-
-    child = serializers.IntegerField(min_value=1)
-
-    def run_child_validation(self, data):
-        try:
-            return super().run_child_validation(data)
-        except serializers.ValidationError:
-            raise serializers.ValidationError([MSG_BAD_APPLICATION_IDS]) from None
-
-
-class BulkNoticeRequestSerializer(serializers.Serializer):
-    application_ids = ApplicationIdsField(allow_empty=False, max_length=MAX_APPLICATION_IDS)
-
-
-class BulkNoticeResultSerializer(serializers.Serializer):
-    requested = serializers.IntegerField(help_text="요청한 수")
-    skipped = serializers.IntegerField(
-        help_text="건너뛴 수(미발송이나 실패가 아닌 신청, 없는 번호)"
-    )

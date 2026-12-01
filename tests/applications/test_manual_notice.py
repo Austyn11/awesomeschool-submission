@@ -8,14 +8,11 @@ from django.db import connection, transaction
 
 from applications.models import Application, ContactNotice
 from applications.services import (
-    ManualNoticesResult,
     delete_application,
     request_manual_notice,
-    request_manual_notices,
     update_application,
 )
-from common.errors import Conflict, ValidationFailed
-from tests.applications.notice_cases import NOTICE_CASES, build_case
+from common.errors import Conflict
 from tests.factories import kst, make_application, make_notice, make_user
 
 pytestmark = pytest.mark.django_db
@@ -196,70 +193,11 @@ def test_data01_manual_request_for_deleted_application_raises_does_not_exist(sta
         request(application, staff)
 
 
-def test_mail07_bulk_accepts_only_missed_and_failed(staff):
-    by_state = {}
-    for case in NOTICE_CASES:
-        by_state.setdefault(case[-1], build_case(case, staff))
-    assert len(by_state) == 6
-    before = manual_notices_total()
-
-    result = request_manual_notices(
-        application_ids=[*(application.pk for application in by_state.values()), 999_999],
-        actor=staff,
-    )
-
-    assert result == ManualNoticesResult(requested=2, skipped=5)
-    assert manual_notices_total() == before + 2
-    for state in ("missed", "failed"):
-        newest = manual_notices(by_state[state]).order_by("-id").first()
-        assert (newest.status, newest.requested_by) == ("pending", staff)
-
-
 def manual_notices_total():
     return ContactNotice.objects.filter(kind="manual").count()
 
 
-def test_mail07_bulk_counts_duplicate_ids_once(staff):
-    application = make_application(contact_date=MAR_9)
-
-    result = request_manual_notices(application_ids=[application.pk, application.pk], actor=staff)
-
-    assert result == ManualNoticesResult(requested=1, skipped=0)
-    assert manual_notices(application).count() == 1
-
-
-def test_mail07_bulk_over_limit_is_rejected_whole(staff):
-    applications = [make_application(contact_date=MAR_9) for _ in range(101)]
-    ids = [application.pk for application in applications]
-
-    with pytest.raises(ValidationFailed) as caught:
-        request_manual_notices(application_ids=ids, actor=staff)
-
-    assert caught.value.errors == {"application_ids": ["한 번에 100건까지 요청할 수 있습니다."]}
-    assert manual_notices_total() == 0
-
-    result = request_manual_notices(application_ids=ids[:100], actor=staff)
-    assert result == ManualNoticesResult(requested=100, skipped=0)
-
-
-def test_mail07_bulk_continues_after_one_rejection(staff):
-    limited = make_application(contact_date=MAR_9)
-    for _ in range(3):
-        request(limited, staff).record_failure("TimeoutError")
-    first, last = make_application(contact_date=MAR_9), make_application(contact_date=MAR_9)
-
-    result = request_manual_notices(application_ids=[first.pk, limited.pk, last.pk], actor=staff)
-
-    assert result == ManualNoticesResult(requested=2, skipped=1)
-    assert manual_notices(first).count() == manual_notices(last).count() == 1
-    assert manual_notices(limited).count() == 3
-
-
-def test_mail07_bulk_with_no_ids_requests_nothing(staff):
-    assert request_manual_notices(application_ids=[], actor=staff) == ManualNoticesResult(0, 0)
-
-
-def test_data02_manual_notice_logs_have_only_ids_and_counts(staff, caplog):
+def test_data02_manual_notice_logs_have_only_ids(staff, caplog):
     application = make_application(
         name="김비밀", email="secret@example.com", address="서울시 비밀로 1", contact_date=MAR_9
     )
@@ -269,11 +207,11 @@ def test_data02_manual_notice_logs_have_only_ids_and_counts(staff, caplog):
     caplog.set_level(logging.DEBUG)
 
     request(application, staff)
-    request_manual_notices(application_ids=[other.pk, application.pk], actor=staff)
+    request(other, staff)
 
     text = caplog.text
     assert f"id={application.pk}" in text
-    assert "requested=1 skipped=1" in text
+    assert f"id={other.pk}" in text
     for private in ("비밀", "secret@example.com", "hidden@example.com"):
         assert private not in text
 
