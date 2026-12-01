@@ -596,3 +596,12 @@ def test_list_page_sorting_select_can_refresh_only_the_list(staff_client):
     assert partial.status_code == 200
     assert "data-list-fragment" in html(partial)
     assert "<form" not in html(partial)
+
+
+def test_list_page_shows_the_list_before_the_export_panel(staff_client):
+    # 담당자가 먼저 보는 것은 목록이다. 내보내기 영역은 그 아래에 둔다.
+    make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert page.index('id="application-list"') < page.index('class="export-panel"')

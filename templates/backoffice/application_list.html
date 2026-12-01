@@ -67,14 +67,15 @@
   </div>
 </form>
 
-{# 내보내기 영역. 내보내기 갈래의 조각이고, 자기 스크립트와 스타일을 스스로 싣는다. #}
-{% include "exports/_panel.html" %}
-
 <p id="list-message" class="bo-message" role="status" aria-live="polite" hidden></p>
 
 {# 목록 영역. 데이터를 바꾼 뒤에는 서버가 그린 조각을 다시 받아 이 안을 교체한다. #}
 <section id="application-list" aria-label="신청 목록" data-bulk-url="{% url 'api-manage-application-bulk-notice' %}">
   {% include "backoffice/_application_list.html" %}
 </section>
+
+{# 내보내기 영역. 목록 아래에 둔다. 담당자가 먼저 보는 것은 목록이다. #}
+{# 내보내기 갈래의 조각이고, 자기 스크립트와 스타일을 스스로 싣는다. #}
+{% include "exports/_panel.html" %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'backoffice/application-list.js' %}"></script>{% endblock %}
