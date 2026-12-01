@@ -28,7 +28,7 @@
 | MAIL-04 | 발송 직전에 기록과 신청을 다시 확인한다 | `test_send_contact_notice` |
 | MAIL-05 | 자동 안내는 기준 날짜 당일 08시부터 보내고 날짜가 지나면 보내지 않는다. 수동 요청은 바로 보낸다. 자동은 세 번, 수동은 한 번 시도하고 실패로 표시한다. 실패한 시도 뒤 5분 안에는 다시 시도하지 않고, 쌓인 정기 작업은 버린다 | `test_due_notices`, `test_send_contact_notice`, `test_tasks`, `test_schedule` |
 | MAIL-06 | 안내의 상태가 한 값으로 드러난다. 대기 기록이 날짜를 넘겼든 기록이 아예 없든 미발송이고, 목록의 필터는 그 값과 정확히 같다. 실패는 받는 주소의 문제와 그 밖을 나눈다 | `test_notice_state`, `test_manage_api`, `test_pages` |
-| MAIL-07 | 수동 발송은 누른 사람을 기록하고, 보내는 중이거나 하루 한도를 넘으면 거부하며, 이미 보낸 신청은 확인을 거친다. 여러 건 발송은 미발송과 실패만 받는다. 수동 요청은 그 날짜의 자동 예약을 취소하고, 그 날짜는 다시 자동으로 예약하지 않는다 | `test_manual_notice`, `test_manage_api` |
+| MAIL-07 | 수동 발송은 누른 사람을 기록하고, 보내는 중이거나 하루 한도를 넘으면 거부하며, 이미 보낸 신청은 확인을 거친다. 여러 건 발송은 미발송과 실패만 받는다. 수동 요청은 그 날짜의 자동 예약을 취소하고, 그 날짜는 다시 자동으로 예약하지 않는다. 요청은 저장이 확정된 뒤 바로 큐에 넣고, 넣지 못해도 성공한다 | `test_manual_notice`, `test_manage_api`, `test_tasks` |
 | DATA-01 | 삭제는 신청과 그 상태 이력, 안내 기록을 실제로 지운다. 지운 신청은 조회, 수정, 안내 발송에서 없는 데이터이고, 같은 이메일로 다시 신청할 수 있다 | `test_delete_application`, `test_selectors`, `test_manual_notice`, `test_manage_api`, `test_pages` |
 | DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다. 잡히지 않은 오류의 로그도 같다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, `test_send_contact_notice`, `test_unhandled_errors`, `test_compose` |
 | EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | `test_csv`, `test_export_service` |
