@@ -76,7 +76,7 @@ class ApplicationListPageView(StaffRequiredMixin, View):
     def get(self, request):
         errors: dict[str, list[str]] = {}
         try:
-            # 조회 조건은 해석하지 않고 그대로 넘긴다. 목록 API, CSV와 같은 해석을 쓴다.
+            # 조회 조건은 해석하지 않고 그대로 넘긴다. 목록 API, Sheets와 같은 해석을 쓴다.
             applications = selectors.list_applications(request.GET)
         except ValidationFailed as exc:
             # 주소를 손으로 고친 경우다. 빈 목록과 파라미터별 문구를 보여 준다.

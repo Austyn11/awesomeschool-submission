@@ -56,7 +56,7 @@ def test_export01_sheets_gets_all_filtered_rows_in_created_order(staff, frozen_t
 
 def test_export02_sheets_gets_values_as_they_are(staff):
     # Sheets에는 값을 문자열로만 쓴다(test_sheets의 stringValue). 수식으로 해석되지 않으므로
-    # CSV처럼 작은따옴표를 붙이지 않는다. 붙이면 시트에 그 따옴표가 그대로 보인다.
+    # 값 앞에 작은따옴표를 붙이지 않는다. 붙이면 시트에 그 따옴표가 그대로 보인다.
     make_application(name="=1+1", address="+82 서울시")
     fake = FakeSheetsClient()
 
@@ -172,7 +172,6 @@ def test_export04_over_limit_is_rejected_without_job_or_call(staff, settings):
     (message,) = caught.value.errors[NON_FIELD]
     assert "3행" in message
     assert "기간" in message
-    assert "CSV" in message
     assert fake.calls == []
     assert not ExportJob.objects.exists()
 

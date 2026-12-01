@@ -8,8 +8,6 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from exports.api import ApplicationCsvExportView
-
 # 잡히지 않은 오류의 응답. 오류의 내용 대신 요청 번호를 준다.
 handler500 = "common.views.server_error"
 
@@ -21,14 +19,7 @@ urlpatterns = [
     # 공개 API
     path("api/v1/courses/", include("courses.api_urls")),
     path("api/v1/applications/", include("applications.api.public_urls")),
-    # 담당자 전용 API.
-    # export.csv는 신청 목록의 주소 아래에 있지만 뷰는 위층인 내보내기 앱에 있다.
-    # 신청 앱이 내보내기 앱을 가져오지 않도록 여기서 먼저 건다.
-    path(
-        "api/v1/manage/applications/export.csv",
-        ApplicationCsvExportView.as_view(),
-        name="api-manage-application-export-csv",
-    ),
+    # 담당자 전용 API
     path("api/v1/manage/applications/", include("applications.api.manage_urls")),
     path("api/v1/exports/", include("exports.urls")),
     # API 문서

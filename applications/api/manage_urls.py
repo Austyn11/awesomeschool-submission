@@ -1,7 +1,4 @@
-"""담당자 전용 신청 API의 주소.
-
-export.csv는 여기에 없다. 내보내기 앱이 위층이라 config/urls.py가 직접 건다.
-"""
+"""담당자 전용 신청 API의 주소."""
 
 from django.urls import path
 

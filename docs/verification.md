@@ -35,8 +35,8 @@
 | MAIL-07 | 수동 발송은 누른 사람을 기록하고, 보내는 중이거나 하루 한도를 넘으면 거부하며, 이미 보낸 신청은 확인을 거친다. 여러 건 발송은 미발송과 실패만 받는다. 수동 요청은 그 날짜의 자동 예약을 취소하고, 그 날짜는 다시 자동으로 예약하지 않는다. 요청은 저장이 확정된 뒤 바로 큐에 넣고, 넣지 못해도 성공한다 | `test_manual_notice`, `test_manage_api`, `test_tasks` |
 | DATA-01 | 삭제는 신청과 그 상태 이력, 안내 기록을 실제로 지운다. 지운 신청은 조회, 수정, 안내 발송에서 없는 데이터이고, 같은 이메일로 다시 신청할 수 있다 | `test_delete_application`, `test_selectors`, `test_manual_notice`, `test_manage_api`, `test_pages` |
 | DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다. 잡히지 않은 오류의 로그도 같다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, `test_send_contact_notice`, `test_unhandled_errors`, `test_compose` |
-| EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | `test_csv`, `test_export_service` |
-| EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다. CSV는 값 앞에 작은따옴표를 붙이고, Sheets는 값을 문자열 값으로만 쓴다 | `test_rows`, `test_csv`, `test_export_service` |
+| EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | `test_export_service` |
+| EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다. 값을 고치지 않고 문자열 값으로만 쓴다 | `test_rows`, `test_sheets`, `test_export_service` |
 | EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다. 멈춘 채 남은 기록은 다음 요청이 실패로 바꾼다 | `test_export_job_model`, `test_export_service`, `test_api` |
 | EXPORT-04 | Sheets는 2,000행을 넘으면 쓰지 않는다. Google을 부르기 전에, 쓸 행을 읽은 그 결과로 확인한다 | `test_export_service`, `test_api` |
 | EXPORT-05 | Sheets 설정이 없으면 요청을 거절하고, 나머지 기능은 동작한다 | `test_export_service`, `test_api`, `test_panel` |
@@ -142,4 +142,5 @@
 | 2026-12-01 | `8617e0b` | 신청 하나의 이름을 `=1+1`로 고친 뒤 내보내고, 그 칸을 보이는 값·원래 값·수식의 세 방식으로 읽기 | 실제로 실행해 확인. 세 방식 모두 `=1+1`이다. 계산된 값(2)이 아니라 글자로 들어간다. 작은따옴표 없이 문자열 값으로 쓰는 방식이 실제 시트에서 수식으로 실행되지 않는다(EXPORT-02) |
 | 2026-12-01 | `8617e0b` | 관리자 목록을 브라우저에서 휴대폰 크기(375×812)로 줄여 보기 | 실제로 실행해 확인. 페이지는 가로로 넘치지 않고 표만 자기 영역 안에서 가로로 밀린다. 종료 표시 7개와 상태를 고르는 칸이 보인다. 흉내 낸 화면이고 실제 기기는 아니다 |
 | 2026-12-01 | `8617e0b` | 실제 휴대 기기, 화면 낭독기, Safari와 Firefox / 실제 시트에 2,000행 쓰기 | 확인하지 못함 |
-
+| 2026-12-01 | `6986d60` | `make up` 뒤 포털의 교육 목록과 공개 교육 API | 실제로 실행해 확인. 카드의 상태가 "모집 중"과 "모집 마감" 둘이다. 보기를 "모집 중인 교육만"으로 바꾸면 주소가 `?show=open`이 되고 마감된 교육이 빠진다. 첫 쪽에 여섯, 둘째 쪽에 하나가 나온다. API는 `count` 7, `results` 6, 없는 쪽은 404다 |
+| 2026-12-01 | `6986d60` 다음 커밋 | CSV 내려받기를 뺀 뒤 `make up`, 관리자 목록의 내보내기 영역, 예전 CSV 주소, API 문서 | 실제로 실행해 확인. 내보내기 영역에 Sheets만 있고 설정이 없어 버튼이 꺼져 있다. 예전 주소(`export.csv`)는 404이고 API 문서에 CSV가 없다. 이 변경 뒤의 실제 Google Sheets 쓰기는 다시 하지 않았다. 쓰는 코드는 바뀌지 않았다 |

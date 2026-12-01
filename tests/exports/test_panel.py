@@ -4,7 +4,6 @@ import html
 import re
 from datetime import date
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -33,8 +32,6 @@ def test_export05_panel_disables_sheets_button_without_settings(rf, no_sheets_se
 
     assert " disabled" in tag(page, "data-export-submit")
     assert "Google Sheets 연동이 설정되지 않았습니다" in page
-    # CSV는 설정과 상관없이 쓸 수 있다.
-    assert attribute(tag(page, "data-export-csv"), "href")
 
 
 def test_panel_enables_sheets_button_with_settings(rf, sheets_settings):
@@ -43,38 +40,6 @@ def test_panel_enables_sheets_button_with_settings(rf, sheets_settings):
     assert " disabled" not in tag(page, "data-export-submit")
     assert "설정되지 않았습니다" not in page
     assert attribute(tag(page, "data-export-form"), "data-url") == "/api/v1/exports/"
-
-
-def test_panel_csv_link_keeps_current_filters_without_page(rf):
-    page = render(
-        rf,
-        course="python",
-        status="received",
-        q="홍 길동&x=1",
-        mail="missed",
-        ordering="contact_date",
-        contact_date_from="2026-03-01",
-        page="3",
-    )
-
-    url = urlsplit(attribute(tag(page, "data-export-csv"), "href"))
-    assert url.path == "/api/v1/manage/applications/export.csv"
-    assert parse_qs(url.query) == {
-        "course": ["python"],
-        "status": ["received"],
-        "q": ["홍 길동&x=1"],
-        "mail": ["missed"],
-        "ordering": ["contact_date"],
-        "contact_date_from": ["2026-03-01"],
-    }
-
-
-def test_panel_csv_link_without_filters_has_no_query(rf):
-    page = render(rf, page="2")
-
-    assert attribute(tag(page, "data-export-csv"), "href") == (
-        "/api/v1/manage/applications/export.csv"
-    )
 
 
 def test_panel_defaults_start_date_to_three_months_ago(rf):
@@ -195,17 +160,6 @@ def test_panel_keeps_rest_of_value_when_dropping_nul(rf):
 
     assert 'name="course" value="가나"' in page
     assert 'name="status" value="received"' in page
-    query = parse_qs(urlsplit(attribute(tag(page, "data-export-csv"), "href")).query)
-    assert query == {
-        "course": ["가나"],
-        "status": ["received"],
-        "q": ["홍길동"],
-        "mail": ["missed"],
-        "ordering": ["contact_date"],
-        "contact_date_from": ["2026-03-01"],
-        "contact_date_to": ["2026-03-31"],
-        "이름": ["값"],
-    }
     # 날짜도 NUL을 뺀 값으로 읽는다.
     assert attribute(tag(page, 'id="export-date-from"'), "value") == "2026-03-01"
     assert attribute(tag(page, 'id="export-date-to"'), "value") == "2026-03-31"

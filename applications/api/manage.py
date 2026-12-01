@@ -83,7 +83,7 @@ class ApplicationListAPIView(APIView):
         },
     )
     def get(self, request):
-        # 조회 조건은 해석하지 않고 그대로 넘긴다. 화면, CSV, Sheets와 같은 해석을 쓴다.
+        # 조회 조건은 해석하지 않고 그대로 넘긴다. 화면, Sheets와 같은 해석을 쓴다.
         applications = selectors.list_applications(request.GET)
         paginator = ApplicationListPagination()
         page = paginator.paginate_queryset(applications, request, view=self)

@@ -6,12 +6,6 @@
   <link rel="stylesheet" href="{% static 'exports/panel.css' %}">
   <h2 id="export-panel-title" class="export-panel__title">내보내기</h2>
 
-  <div class="export-panel__block">
-    <h3 class="export-panel__heading">CSV</h3>
-    <a class="button" href="{{ panel.csv_url }}" data-export-csv>CSV 내려받기</a>
-    <p class="muted export-panel__note">지금 목록의 조건과 정렬 그대로, 이 페이지뿐 아니라 조건에 맞는 신청 전체를 내려받습니다.</p>
-  </div>
-
   <form class="export-panel__block" data-export-form data-url="{{ panel.create_url }}" novalidate>
     <h3 class="export-panel__heading">Google Sheets</h3>
     <input type="hidden" name="course" value="{{ panel.course }}">
@@ -40,7 +34,7 @@
       <p class="export-panel__warning">스프레드시트의 "신청목록" 탭 전체가 교체됩니다. 그 탭에 직접 적어 둔 내용은 사라지고, 고른 기간의 신청만 시트에 남습니다.</p>
     </div>
     {% if not configured %}
-    <p class="export-panel__note">Google Sheets 연동이 설정되지 않았습니다. 스프레드시트 ID와 인증 키를 설정하면 쓸 수 있습니다. CSV 내려받기는 지금도 쓸 수 있습니다.</p>
+    <p class="export-panel__note">Google Sheets 연동이 설정되지 않았습니다. 스프레드시트 ID와 인증 키를 설정하면 쓸 수 있습니다.</p>
     {% endif %}
     <p class="export-panel__status" data-export-status role="status" aria-live="polite"></p>
   </form>

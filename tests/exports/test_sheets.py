@@ -119,7 +119,7 @@ def test_replace_request_fits_grid_to_rows():
     assert resize["fields"] == "gridProperties.rowCount,gridProperties.columnCount"
 
 
-def test_replace_request_writes_values_as_strings():
+def test_export02_replace_request_writes_values_as_strings():
     body = sheets.build_replace_request(5, ROWS)
 
     cells = [cell for row in body["requests"][1]["updateCells"]["rows"] for cell in row["values"]]

@@ -70,13 +70,6 @@ ROUTES = [
         "api-manage-application-bulk-notice",
         {},
     ),
-    (
-        "/api/v1/manage/applications/export.csv",
-        "exports.api",
-        "ApplicationCsvExportView",
-        "api-manage-application-export-csv",
-        {},
-    ),
     ("/api/v1/exports/", "exports.api", "ExportJobCreateAPIView", "api-export-create", {}),
     ("/api/schema/", "drf_spectacular.views", "SpectacularAPIView", "api-schema", {}),
     ("/api/docs/", "drf_spectacular.views", "SpectacularSwaggerView", "api-docs", {}),
@@ -98,9 +91,10 @@ def test_each_address_name_reverses_to_its_address(route):
     assert reverse(name, kwargs=kwargs) == address
 
 
-def test_export_csv_is_not_captured_by_manage_application_urls():
-    match = resolve("/api/v1/manage/applications/export.csv")
-    assert match.func.view_class.__module__ == "exports.api"
+def test_csv_download_address_is_gone():
+    # 내보내기는 Sheets 하나다(docs/spec.md 10절). 파일로 내려받는 주소는 없다.
+    with pytest.raises(Resolver404):
+        resolve("/api/v1/manage/applications/export.csv")
 
 
 def test_manage_api_placeholders_reject_anonymous_requests(client):

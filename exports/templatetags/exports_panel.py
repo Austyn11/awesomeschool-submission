@@ -8,7 +8,6 @@ import calendar
 from datetime import date
 
 from django import template
-from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
@@ -52,19 +51,6 @@ def export_panel(request) -> dict:
     params = getattr(request, "GET", None)
     today = timezone.localdate()
 
-    # CSV는 목록의 지금 조건과 정렬을 그대로 따른다. 페이지만 뺀다.
-    # 요청에서 읽은 값은 이름과 값 모두 NUL을 빼고 화면에 싣는다.
-    csv_url = reverse("api-manage-application-export-csv")
-    if params is not None:
-        query = QueryDict(mutable=True)
-        for name, values in params.lists():
-            if name != "page":
-                query.setlistdefault(_without_nul(name)).extend(
-                    _without_nul(value) for value in values
-                )
-        if query:
-            csv_url = f"{csv_url}?{query.urlencode()}"
-
     def given(key: str) -> str:
         return _without_nul(params.get(key, "")).strip() if params is not None else ""
 
@@ -81,7 +67,6 @@ def export_panel(request) -> dict:
         periods.append({"label": label, "start": start, "pressed": pressed})
 
     return {
-        "csv_url": csv_url,
         "create_url": reverse("api-export-create"),
         "course": given("course"),
         "status": given("status"),
