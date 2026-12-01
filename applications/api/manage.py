@@ -105,7 +105,7 @@ class ApplicationDetailAPIView(APIView):
         summary="신청의 내용을 고치고 상태를 바꾼다. 온 항목만 고친다",
         description=(
             "409의 코드는 application_closed(미처리 신청), "
-            "deadline_passed(모집 마감일이 지난 완료 신청의 날짜나 상태)다."
+            "deadline_passed(모집 마감일이 지난 완료 신청)다."
         ),
         tags=[TAG],
         request=ApplicationUpdateSerializer,

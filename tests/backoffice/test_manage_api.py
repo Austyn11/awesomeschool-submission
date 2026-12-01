@@ -818,8 +818,20 @@ def test_app10_reopening_completed_application_after_the_deadline_is_409(staff_c
     assert response.status_code == 409
     assert response.json() == {
         "code": "deadline_passed",
-        "message": "모집 마감일이 지난 신청은 날짜와 상태를 고칠 수 없습니다.",
+        "message": "모집 마감일이 지난 신청은 고칠 수 없습니다.",
     }
+
+
+def test_app10_patch_on_completed_application_after_the_deadline_is_409(staff_client):
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed", name="그대로"
+    )
+
+    response = patch(staff_client, application.pk, {"name": "바뀜"})
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "deadline_passed"
+    assert selectors.get_application(application.pk).name == "그대로"
 
 
 def test_app10_closed_application_can_still_be_deleted_and_noticed(staff_client, queued_tasks):

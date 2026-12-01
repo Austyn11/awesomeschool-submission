@@ -329,19 +329,40 @@ def test_app10_request_that_changes_nothing_on_closed_application_is_not_rejecte
     update(application, staff, name="그대로", status="received")
 
 
-def test_app10_completed_application_after_the_deadline_can_change_its_contents(staff):
+@pytest.mark.parametrize(
+    "changes",
+    [{"name": "박수정"}, {"email": "park@example.com"}, {"address": "부산시 1"}],
+)
+def test_app10_completed_application_after_the_deadline_cannot_change_its_contents(staff, changes):
+    # 모집 마감일이 지나면 완료된 신청도 내용을 고칠 수 없다. 미처리 신청과 같다.
     application = make_application(
-        course=make_closed_course(), contact_date=YESTERDAY, status="completed"
+        course=make_closed_course(),
+        contact_date=YESTERDAY,
+        status="completed",
+        name="김완료",
+        email="kim@example.com",
+        address="서울시 1",
     )
 
-    update(application, staff, name="박수정", email="park@example.com", address="부산시 1")
+    assert conflict_of(application, staff, **changes) == "deadline_passed"
 
     application.refresh_from_db()
     assert (application.name, application.email, application.address) == (
-        "박수정",
-        "park@example.com",
-        "부산시 1",
+        "김완료",
+        "kim@example.com",
+        "서울시 1",
     )
+
+
+def test_app10_same_values_on_completed_application_after_the_deadline_are_not_rejected(staff):
+    # 지금과 같은 값만 실린 요청은 고치는 것이 없으므로 거절하지 않는다.
+    application = make_application(
+        course=make_closed_course(), contact_date=YESTERDAY, status="completed", name="김완료"
+    )
+
+    update(application, staff, name="김완료", status="completed")
+
+    assert not ApplicationStatusLog.objects.exists()
 
 
 @pytest.mark.parametrize("status", ["received", "reviewing"])

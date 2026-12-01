@@ -57,7 +57,7 @@ class Application(models.Model):
     def is_deadline_passed_on(self, today) -> bool:
         """교육의 모집 마감일이 지났는가. 마감일 당일은 지난 것이 아니다.
 
-        이때부터 신청의 날짜와 상태를 고칠 수 없다. 담당자는 모집이 마감되기 전까지 신청을
+        이때부터 신청을 고칠 수 없다. 담당자는 모집이 마감되기 전까지 신청을
         처리한다(docs/spec.md 5절 "미처리").
         """
         return self.course.application_deadline < today

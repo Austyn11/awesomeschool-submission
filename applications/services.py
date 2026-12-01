@@ -38,7 +38,7 @@ MSG_DUPLICATE_EMAIL = "이미 이 교육에 진행 중인 신청이 있습니다
 MSG_SAME_DATE = "같은 이메일과 연락 가능 날짜로 접수된 신청이 이미 있습니다."
 MSG_CLOSED = "미처리 신청은 고칠 수 없습니다. 모집 마감일이 지났습니다."
 CODE_DEADLINE_PASSED = "deadline_passed"
-MSG_DEADLINE_PASSED = "모집 마감일이 지난 신청은 날짜와 상태를 고칠 수 없습니다."
+MSG_DEADLINE_PASSED = "모집 마감일이 지난 신청은 고칠 수 없습니다."
 MSG_NOTICE_PENDING = "보내는 중인 안내가 있습니다."
 MSG_NOTICE_ALREADY_SENT = "이미 안내를 보낸 신청입니다. 다시 보내려면 확인해 주세요."
 
@@ -161,9 +161,8 @@ def update_application(
     바뀐 항목만 검사한다. 지금과 같은 값만 실려 오면 이력을 만들지 않고 거부하지도 않는다.
 
     잠그는 기준은 교육의 모집 마감일이다. 그 전에는 연락 가능 날짜가 지났어도 내용, 날짜,
-    상태를 모두 고칠 수 있다. 모집 마감일이 지나면 미처리 신청(완료되지 않은 신청)은 아무것도
-    고칠 수 없고, 완료된 신청은 이름, 이메일, 주소만 고칠 수 있다. 삭제와 수동 안내는 이
-    규칙과 무관하다.
+    상태를 모두 고칠 수 있다. 모집 마감일이 지나면 미처리 신청(완료되지 않은 신청)도 완료된
+    신청도 아무것도 고칠 수 없다. 삭제와 수동 안내는 이 규칙과 무관하다.
 
     신청 행을 잠근 뒤 실제 이전 상태를 읽는다. 두 담당자가 동시에 바꿔도 이력의 이전 상태가
     어긋나지 않는다. 상태, 이력, 안내 예약은 한 트랜잭션이다.
@@ -186,9 +185,9 @@ def update_application(
 
         if changed and application.is_closed_on(today):
             raise Conflict(CODE_CLOSED, MSG_CLOSED)
-        if application.is_deadline_passed_on(today) and ({"contact_date", "status"} & set(changed)):
-            # 모집 마감일이 지난 완료 신청이다. 내용(이름, 이메일, 주소)은 고칠 수 있지만
-            # 날짜와 상태는 고칠 수 없다. 완료를 되돌려 다시 여는 길을 두지 않는다.
+        if changed and application.is_deadline_passed_on(today):
+            # 모집 마감일이 지난 완료 신청이다. 미처리 신청과 같이 아무것도 고칠 수 없다.
+            # 완료를 되돌려 다시 여는 길도 두지 않는다.
             raise Conflict(CODE_DEADLINE_PASSED, MSG_DEADLINE_PASSED)
 
         errors: dict[str, list[str]] = {}

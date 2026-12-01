@@ -24,7 +24,7 @@
 | APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
 | APP-08 | 이름은 글자, 띄어쓰기, 하이픈, 작은따옴표, 가운뎃점, 뒤가 띄어쓰기이거나 끝인 마침표만 받는다. 읽을 글자가 하나는 있어야 한다. 접수와 수정이 같다 | `test_validators`, `test_application_api`, `test_manage_api` |
 | APP-09 | 연락 가능 날짜는 교육의 모집 마감 7일 전까지 받는다. 수정할 때도 같다 | `test_create_application`, `test_update_application`, `test_application_api`, `test_course_model` |
-| APP-10 | 완료되지 않은 채 교육의 모집 마감일이 지난 신청은 미처리다. 미처리 신청은 고칠 수 없다. 완료된 신청도 모집 마감일이 지나면 날짜와 상태를 고칠 수 없다. 모집 마감일까지는 연락 가능 날짜가 지난 신청도 고칠 수 있다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "미처리"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows`, `test_seed_demo` |
+| APP-10 | 완료되지 않은 채 교육의 모집 마감일이 지난 신청은 미처리다. 미처리 신청은 고칠 수 없다. 완료된 신청도 모집 마감일이 지나면 고칠 수 없다. 모집 마감일까지는 연락 가능 날짜가 지난 신청도 고칠 수 있다. 삭제와 수동 안내는 할 수 있다. 목록, API, 내보내기가 같은 값으로 "미처리"를 보여 준다 | `test_application_model`, `test_update_application`, `test_selectors`, `test_manage_api`, `test_pages`, `test_rows`, `test_seed_demo` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
