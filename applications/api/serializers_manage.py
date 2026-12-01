@@ -14,6 +14,7 @@ from ..models import (
     ContactNotice,
     failure_tone_of,
 )
+from ..validators import validate_email_is_ascii, validate_person_name
 
 NOTICE_STATE_FIELD = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
 FAILURE_TONE_FIELD = serializers.ChoiceField(choices=list(FAILURE_TONE_LABELS), allow_null=True)
@@ -177,8 +178,10 @@ MAX_APPLICATION_IDS = 1000
 class ApplicationUpdateSerializer(serializers.Serializer):
     """수정의 본문. 온 것만 고친다. 신청한 교육은 바꿀 수 없다."""
 
-    name = serializers.CharField(required=False, max_length=100)
-    email = serializers.EmailField(required=False, max_length=254)
+    name = serializers.CharField(required=False, max_length=100, validators=[validate_person_name])
+    email = serializers.EmailField(
+        required=False, max_length=254, validators=[validate_email_is_ascii]
+    )
     address = serializers.CharField(required=False, max_length=255)
     contact_date = serializers.DateField(required=False)
     status = serializers.ChoiceField(required=False, choices=Application.Status.choices)

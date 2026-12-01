@@ -165,3 +165,13 @@ def test_mail03_sync_twice_gives_same_result():
     services._sync_contact_notice(application)
 
     assert list(ContactNotice.objects.values()) == before
+
+
+def test_app09_contact_date_limit_counts_from_today():
+    # 오늘은 2026-03-10이다.
+    course = make_course()
+
+    apply(course, contact_date=date(2026, 6, 8))
+
+    errors = errors_of(course, email="late@example.com", contact_date=date(2026, 6, 9))
+    assert errors == {"contact_date": ["연락 가능 날짜는 접수일부터 90일 이내로 선택해 주세요."]}

@@ -19,19 +19,22 @@
 | APP-04 | 상태 변경은 이력을 남긴다. 같은 상태가 실린 수정은 이력을 만들지 않는다 | `test_update_application` |
 | APP-05 | 동시에 상태를 바꿔도 이력의 이전 상태가 실제와 맞는다 | `test_update_application` |
 | APP-06 | 공개 신청 API는 요청 수 제한을 넘으면 접수하지 않는다 | `test_application_api` |
+| APP-07 | 이메일은 영문 주소만 받는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
+| APP-08 | 이름에 줄바꿈, 제어 문자, 인터넷 주소를 받지 않는다. 접수와 수정이 같다 | `test_application_api`, `test_manage_api` |
+| APP-09 | 연락 가능 날짜는 접수일부터 90일까지 받는다. 수정할 때도 접수일부터 센다 | `test_create_application`, `test_update_application`, `test_application_api` |
 | MAIL-01 | 자동 안내는 신청과 날짜마다 하나다. 같은 안내를 두 번 보내지 않는다(순차, 동시) | `test_contact_notice_model`, `test_send_contact_notice` |
 | MAIL-02 | 접수는 신청과 안내 예약을 한 트랜잭션으로 저장하고, 큐나 메일 서버에 기대지 않는다 | `test_create_application` |
 | MAIL-03 | 예약은 신청의 지금 상태를 따른다. 완료는 취소, 날짜 변경은 이동, 완료에서 되돌리면 되살리되 당일에 되돌린 신청은 예약하지 않는다. 날짜마다 한 번이다. 대기 중인 수동 요청은 바뀐 날짜로 따라간다 | `test_create_application`, `test_notice_sync` |
 | MAIL-04 | 발송 직전에 기록과 신청을 다시 확인한다 | `test_send_contact_notice` |
-| MAIL-05 | 자동 안내는 기준 날짜 당일 08시부터 보내고 날짜가 지나면 보내지 않는다. 수동 요청은 바로 보낸다. 자동은 세 번, 수동은 한 번 시도하고 실패로 표시한다 | `test_due_notices`, `test_send_contact_notice`, `test_tasks` |
+| MAIL-05 | 자동 안내는 기준 날짜 당일 08시부터 보내고 날짜가 지나면 보내지 않는다. 수동 요청은 바로 보낸다. 자동은 세 번, 수동은 한 번 시도하고 실패로 표시한다. 실패한 시도 뒤 5분 안에는 다시 시도하지 않고, 쌓인 정기 작업은 버린다 | `test_due_notices`, `test_send_contact_notice`, `test_tasks`, `test_schedule` |
 | MAIL-06 | 안내의 상태가 한 값으로 드러난다. 대기 기록이 날짜를 넘겼든 기록이 아예 없든 미발송이고, 목록의 필터는 그 값과 정확히 같다. 실패는 받는 주소의 문제와 그 밖을 나눈다 | `test_notice_state`, `test_manage_api`, `test_pages` |
 | MAIL-07 | 수동 발송은 누른 사람을 기록하고, 보내는 중이거나 하루 한도를 넘으면 거부하며, 이미 보낸 신청은 확인을 거친다. 여러 건 발송은 미발송과 실패만 받는다. 수동 요청은 그 날짜의 자동 예약을 취소하고, 그 날짜는 다시 자동으로 예약하지 않는다 | `test_manual_notice`, `test_manage_api` |
 | DATA-01 | 삭제는 신청과 그 상태 이력, 안내 기록을 실제로 지운다. 지운 신청은 조회, 수정, 안내 발송에서 없는 데이터이고, 같은 이메일로 다시 신청할 수 있다 | `test_delete_application`, `test_selectors`, `test_manual_notice`, `test_manage_api`, `test_pages` |
-| DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, `test_send_contact_notice` |
+| DATA-02 | 로그와 오류 기록에 신청자의 이름, 이메일, 주소가 없다. 잡히지 않은 오류의 로그도 같다 | `test_delete_application`, `test_manual_notice`, `test_log_privacy`, `test_send_contact_notice`, `test_unhandled_errors`, `test_compose` |
 | EXPORT-01 | 내보내기는 지금 페이지가 아니라 필터 결과 전체를 담는다 | `test_csv`, `test_export_service` |
 | EXPORT-02 | 사용자 입력이 수식으로 실행되지 않는다 | `test_rows`, `test_csv`, `test_export_service` |
 | EXPORT-03 | 진행 중인 Sheets 내보내기는 하나다. 멈춘 채 남은 기록은 다음 요청이 실패로 바꾼다 | `test_export_job_model`, `test_export_service`, `test_api` |
-| EXPORT-04 | Sheets는 2,000행을 넘으면 쓰지 않는다. Google을 부르기 전에 확인한다 | `test_export_service`, `test_api` |
+| EXPORT-04 | Sheets는 2,000행을 넘으면 쓰지 않는다. Google을 부르기 전에, 쓸 행을 읽은 그 결과로 확인한다 | `test_export_service`, `test_api` |
 | EXPORT-05 | Sheets 설정이 없으면 요청을 거절하고, 나머지 기능은 동작한다 | `test_export_service`, `test_api`, `test_panel` |
 | OPS-01 | 정기 작업의 실행이 기록되고, 마지막 성공 기록이 오래되면 이상으로 본다. 기록에 개인정보가 없다 | 통합 |
 | OPS-02 | 스케줄에 적힌 작업 이름마다 등록된 작업이 있다 | `test_schedule` |
@@ -111,3 +114,9 @@
 | 2026-11-30 | `998d425` | 실제 Google Sheets 쓰기 | 확인하지 못함. 서비스 계정 키와 시험용 시트가 없다. 인증과 연결을 직접 구성한 경로는 가짜 세션으로만 테스트했다 |
 | 2026-11-30 | `998d425` | 실제 휴대 기기, 화면 낭독기, Safari와 Firefox의 확인 대화상자, 좁은 화면의 관리자 목록 | 확인하지 못함 |
 | 2026-11-30 | `652f8f2` + 합치기 확인 | 열려 있는 풀 리퀘스트가 없는 번호와 이미 합쳐진 7번에 `python3 scripts/merge_pr.py` | 실제로 실행해 확인. 둘 다 합치지 않고 이유를 알린다 |
+| 2026-12-01 | `266b797` | `make check` | 자동 테스트로 확인. 686개 통과 |
+| 2026-12-01 | `266b797` | `make up` 뒤 공개 접수 API에 한글 도메인의 이메일, 인터넷 주소가 든 이름 | 실제로 실행해 확인. 둘 다 400이고 해당 입력란에 문구가 온다. 응답에 `X-Request-ID`가 있다. 신청 폼의 날짜 입력란에 `max`가 있다 |
+| 2026-12-01 | `266b797` | DB 컨테이너에서 제약에 걸리는 UPDATE를 실행한 뒤 `docker compose logs db` | 실제로 실행해 확인. `ERROR` 한 줄(제약의 이름)만 남고 실패한 행(`DETAIL`)과 문장(`STATEMENT`)이 없다 |
+| 2026-12-01 | `266b797` | 웹 컨테이너에서 같은 제약 위반을 일으켜 요청 오류 로거로 기록 | 실제로 실행해 확인. 예외의 이름, 제약의 이름, 파일과 줄만 찍히고 행의 값이 없다 |
+| 2026-12-01 | `266b797` | 환경변수 없이 `docker compose config` | 실제로 실행해 확인. 이 컴퓨터에 여는 포트가 54329, 8000, 8025다 |
+| 2026-12-01 | `266b797` | 워커(Celery)의 로그 형식 | 확인하지 못함. Celery가 로그 설정을 자기 형식으로 바꾼다. 작업 둘은 예외를 밖으로 내보내지 않아 문구가 찍힐 길이 없지만, 작업 밖에서 난 오류의 로그는 보지 않았다 |

@@ -8,6 +8,7 @@
 from rest_framework import serializers
 
 from applications.models import Application
+from applications.validators import validate_email_is_ascii, validate_person_name
 
 
 def _max_length(field_name: str) -> int:
@@ -27,6 +28,7 @@ class ApplicationCreateSerializer(serializers.Serializer):
     )
     name = serializers.CharField(
         max_length=_max_length("name"),
+        validators=[validate_person_name],
         help_text="이름",
         error_messages=_messages(
             "이름을 입력해 주세요.", max_length="이름은 {max_length}자까지 쓸 수 있습니다."
@@ -34,6 +36,7 @@ class ApplicationCreateSerializer(serializers.Serializer):
     )
     email = serializers.EmailField(
         max_length=_max_length("email"),
+        validators=[validate_email_is_ascii],
         help_text="이메일. 같은 교육에 같은 이메일로는 한 번만 신청할 수 있다",
         error_messages=_messages(
             "이메일을 입력해 주세요.",

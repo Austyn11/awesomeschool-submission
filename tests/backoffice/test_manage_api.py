@@ -778,3 +778,20 @@ def test_write_api_with_csrf_token_passes(staff, write):
     )
 
     assert response.status_code in (200, 202, 204)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("email", "hong@한글.kr", "영문 이메일 주소를 입력해 주세요."),
+        ("name", "홍길동\n당첨 안내", "이름에 줄바꿈은 쓸 수 없습니다."),
+        ("name", "당첨 http://evil.example", "이름에 인터넷 주소는 쓸 수 없습니다."),
+    ],
+)
+def test_app07_app08_patch_applies_the_same_input_rules(staff_client, field, value, message):
+    application = make_application()
+
+    response = patch(staff_client, application.pk, {field: value})
+
+    assert response.status_code == 400
+    assert response.json() == {"errors": {field: [message]}}

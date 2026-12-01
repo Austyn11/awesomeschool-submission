@@ -10,6 +10,9 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from exports.api import ApplicationCsvExportView
 
+# 잡히지 않은 오류의 응답. 오류의 내용 대신 요청 번호를 준다.
+handler500 = "common.views.server_error"
+
 urlpatterns = [
     # 화면
     path("", include("portal.urls")),

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{# 잡히지 않은 오류의 화면. 오류의 내용은 보여 주지 않고 문의 번호만 준다. #}
+{# 그 번호로 서버의 로그를 찾는다. 로그에는 신청자의 이름, 이메일, 주소를 쓰지 않는다. #}
+{% block title %}일시적인 오류{% endblock %}
+{% block content %}
+<main class="not-found">
+  <h1 class="not-found__title">일시적인 오류가 발생했습니다</h1>
+  <p class="muted">잠시 뒤 다시 시도해 주세요. 계속되면 아래 문의 번호를 알려 주세요.</p>
+  <p>문의 번호 <code>{{ request_id }}</code></p>
+  <p><a class="button button--primary" href="/">교육 목록으로</a></p>
+</main>
+{% endblock %}

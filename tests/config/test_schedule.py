@@ -51,3 +51,9 @@ def test_schedule_runs_notice_dispatch_every_ten_minutes():
     for entry in schedule.values():
         assert entry["schedule"] == crontab(minute="*/10")
     assert app.conf.timezone == "Asia/Seoul"
+
+
+def test_mail05_piled_up_dispatch_runs_expire_after_one_period():
+    # 워커가 멈춘 동안 쌓인 넘기기 작업은 버린다. 최신 하나가 같은 일을 한다.
+    entry = app.conf.beat_schedule["dispatch-contact-notices"]
+    assert entry["options"] == {"expires": 600}

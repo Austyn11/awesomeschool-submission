@@ -2,7 +2,7 @@
 
 # 사람, AI, CI가 같은 명령을 쓴다.
 
-# .env가 있으면 그 값을 명령에 넘긴다(예: 5432를 다른 PostgreSQL이 쓰고 있을 때의 POSTGRES_PORT).
+# .env가 있으면 그 값을 명령에 넘긴다(예: 포트가 겹칠 때의 POSTGRES_PORT, WEB_PORT).
 -include .env
 export
 

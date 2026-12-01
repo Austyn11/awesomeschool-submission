@@ -74,3 +74,15 @@ def test_mail05_past_pending_notice_keeps_its_status(notices):
     due(kst(2026, 3, 10, 12, 0))
     notices["auto_yesterday"].refresh_from_db()
     assert notices["auto_yesterday"].status == ContactNotice.Status.PENDING
+
+
+def test_mail05_notice_attempted_recently_is_not_due_again(notices):
+    # 실패한 시도 뒤에는 간격(5분)을 둔다. 밀린 작업이 한꺼번에 돌아도 시도가 연달아
+    # 세어지지 않는다.
+    attempted = kst(2026, 3, 10, 9, 0, 0)
+    ContactNotice.objects.filter(pk=notices["auto_today"].pk).update(
+        attempts=1, last_attempted_at=attempted
+    )
+
+    assert notices["auto_today"] not in due(kst(2026, 3, 10, 9, 4, 59))
+    assert notices["auto_today"] in due(kst(2026, 3, 10, 9, 5, 0))
