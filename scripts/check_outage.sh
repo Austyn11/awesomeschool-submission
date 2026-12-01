@@ -288,29 +288,41 @@ mail)
 
   log "시나리오 7: 메일 서버를 재시도가 끝날 때까지 내린다"
   dc stop mailpit >/dev/null 2>&1
-  failed_app=$(new_app s7)
-  result="$(helper manual-view "$failed_app")"
+  # 수동 안내는 한 번만 시도한다. 담당자가 결과를 보고 다시 누르기 때문이다.
+  manual_app=$(new_app s7m)
+  result="$(helper manual-view "$manual_app")"
   check 7 "메일 서버 없이 수동 발송 요청이 202다" [ "$(json "$result" "['status']")" = 202 ]
+  check 7 "수동 안내는 한 번 시도하고 바로 실패로 굳는다" wait_until 60 eval 'notice_is "$manual_app" manual attempts 1 && notice_is "$manual_app" manual status failed'
+  check 7 "수동 안내가 실패한 신청의 안내 메일 값은 실패다" notice_state_is "$manual_app" failed
+  # 세 번까지 다시 시도하는 것은 자동 안내다. 연락 가능 날짜가 오늘인 자동 예약을 둔다.
+  [ "$WITH_AUTO" = 1 ] && failed_app=$(new_app s7 0)
 
   sleep_past_tick
   log "시나리오 8: 날짜를 넘긴 대기 예약"
   check 8 "정기 실행이 지나도 시도하지 않았고 기록은 대기 그대로다" eval 'notice_is "$past_app" auto attempts 0 && notice_is "$past_app" auto status pending'
   check 8 "화면의 안내 메일 값은 실패로 계산된다" notice_state_is "$past_app" failed
 
-  log "시나리오 7: 세 번의 시도가 끝나기를 기다린다(최대 30분)"
-  check 7 "세 번 시도한 뒤 기록이 실패로 굳는다" wait_until 1800 eval 'notice_is "$failed_app" manual attempts 3 && notice_is "$failed_app" manual status failed'
-  check 7 "화면의 안내 메일 값은 실패다" notice_state_is "$failed_app" failed
+  if [ "$WITH_AUTO" = 1 ]; then
+    check 7 "자동 안내의 첫 시도가 실패로 기록되고 상태는 대기다" wait_until 120 eval 'notice_is "$failed_app" auto attempts 1 && notice_is "$failed_app" auto status pending'
+    log "시나리오 7: 세 번의 시도가 끝나기를 기다린다(최대 25분)"
+    check 7 "자동 안내는 세 번 시도한 뒤 실패로 굳는다" wait_until 1500 eval 'notice_is "$failed_app" auto attempts 3 && notice_is "$failed_app" auto status failed'
+    check 7 "화면의 안내 메일 값은 실패다" notice_state_is "$failed_app" failed
 
-  log "시나리오 6: 한 번 실패한 뒤 메일 서버를 올린다"
-  retry_app=$(new_app s6)
-  helper manual-view "$retry_app" >/dev/null
-  check 6 "첫 시도가 실패로 기록되고 상태는 대기다" wait_until 60 eval 'notice_is "$retry_app" manual attempts 1 && notice_is "$retry_app" manual status pending'
-  record INFO 6 "기록된 오류 종류: $(notice "$retry_app" manual error)"
-  dc start mailpit >/dev/null 2>&1
-  check 6 "간격이 지난 뒤의 정기 실행이 다시 시도해 한 통을 보낸다" wait_until 1020 mails_are s6 1
-  check 6 "시도 횟수는 2다" notice_is "$retry_app" manual attempts 2
-  sleep_past_tick
-  check 7 "메일 서버가 돌아와도 실패로 굳은 기록은 자동으로 다시 보내지 않는다" eval 'mails_are s7 0 && notice_is "$failed_app" manual attempts 3'
+    log "시나리오 6: 한 번 실패한 뒤 메일 서버를 올린다"
+    retry_app=$(new_app s6 0)
+    check 6 "다음 정기 실행의 첫 시도가 실패로 기록되고 상태는 대기다" wait_until "$WAIT_FOR_TICK" eval 'notice_is "$retry_app" auto attempts 1 && notice_is "$retry_app" auto status pending'
+    record INFO 6 "기록된 오류 종류: $(notice "$retry_app" auto error)"
+    dc start mailpit >/dev/null 2>&1
+    check 6 "간격이 지난 뒤의 정기 실행이 다시 시도해 한 통을 보낸다" wait_until 1020 mails_are s6 1
+    check 6 "시도 횟수는 2이고 발송 완료다" eval 'notice_is "$retry_app" auto attempts 2 && notice_is "$retry_app" auto status sent'
+    check 7 "메일 서버가 돌아온 뒤의 정기 실행도 실패로 굳은 자동 안내는 다시 보내지 않는다" eval 'mails_are s7 0 && notice_is "$failed_app" auto attempts 3'
+  else
+    record INFO 6 "보지 않았다. 자동 안내의 재시도는 08시~22시에만 볼 수 있다"
+    record INFO 7 "자동 안내의 세 번 시도는 보지 않았다(08시~22시에만 본다)"
+    dc start mailpit >/dev/null 2>&1
+    sleep_past_tick
+  fi
+  check 7 "실패로 굳은 수동 안내도 다시 보내지 않는다" eval 'mails_are s7m 0 && notice_is "$manual_app" manual attempts 1'
   check 8 "날짜를 넘긴 예약의 메일은 나가지 않았다" mails_are s8 0
 
   log "시나리오 9: 전부 내렸다가 올린다"
