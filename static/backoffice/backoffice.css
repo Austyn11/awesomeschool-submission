@@ -280,3 +280,50 @@
 .bo-dialog::backdrop {
   background: rgb(0 0 0 / 0.4);
 }
+
+/* 머리글의 정렬 단추. 칸의 이름 옆에 ▲▼를 나란히 둔다. 지금의 정렬은 색과 aria-current로 알린다. */
+.bo-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 두 단추를 위아래로 겹쳐 칸의 폭을 덜 쓴다. */
+.bo-sort__buttons {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.bo-sort__button {
+  display: block;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: var(--color-muted);
+  font-size: 0.5625rem;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.bo-sort__button:hover,
+.bo-sort__button:focus-visible {
+  color: var(--color-text);
+  background: var(--color-border);
+}
+
+.bo-sort__button.is-active {
+  color: var(--color-accent);
+}
+
+/* 줄의 어디를 눌러도 상세로 간다. 누를 수 있다는 것을 손 모양과 배경으로 알린다. */
+.bo-table tbody tr[data-row-link] {
+  cursor: pointer;
+}
+
+.bo-table tbody tr[data-row-link]:hover {
+  background: var(--color-background);
+}
+
+.bo-table tbody tr[data-row-link] select {
+  cursor: auto;
+}

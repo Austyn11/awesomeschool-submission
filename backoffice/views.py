@@ -35,12 +35,17 @@ FILTER_NAMES = (
     "q",
     "ordering",
 )
-ORDERING_LABELS = {
-    "-created_at": "최근 접수 순",
-    "created_at": "오래된 접수 순",
-    "contact_date": "연락 가능 날짜 빠른 순",
-    "-contact_date": "연락 가능 날짜 늦은 순",
-}
+# 표의 칸. (정렬의 기준, 머리글) 순서대로다. 칸마다 오름차순과 내림차순의 단추를 둔다.
+COLUMNS = (
+    ("id", "번호"),
+    ("course", "교육"),
+    ("name", "이름"),
+    ("email", "이메일"),
+    ("contact_date", "연락 가능 날짜"),
+    ("status", "상태"),
+    ("mail", "안내 메일"),
+    ("created_at", "접수 시각"),
+)
 
 
 def _notice_display(application: Application) -> dict:
@@ -64,6 +69,25 @@ def _url_with(request, **changes) -> str:
             query[name] = value
     encoded = query.urlencode()
     return f"{request.path}?{encoded}" if encoded else request.path
+
+
+def _columns(request, ordering: str) -> list[dict]:
+    """표의 머리글. 칸마다 두 정렬의 주소와, 지금 그 칸으로 정렬 중이면 방향을 준다.
+
+    정렬을 바꾸면 첫 페이지로 간다. 순서가 바뀌면 지금 페이지의 뜻이 없다.
+    """
+    columns = []
+    for field, label in COLUMNS:
+        current = {field: "ascending", f"-{field}": "descending"}.get(ordering, "")
+        columns.append(
+            {
+                "label": label,
+                "current": current,
+                "ascending_url": _url_with(request, ordering=field, page=None),
+                "descending_url": _url_with(request, ordering=f"-{field}", page=None),
+            }
+        )
+    return columns
 
 
 class ApplicationListPageView(StaffRequiredMixin, View):
@@ -96,6 +120,7 @@ class ApplicationListPageView(StaffRequiredMixin, View):
             "next_url": (
                 _url_with(request, page=page.next_page_number()) if page.has_next() else None
             ),
+            "columns": _columns(request, ordering),
             # 상세에서 돌아올 주소. 필터와 페이지를 그대로 가지고 간다.
             "current_url": request.get_full_path(),
             "status_choices": Application.Status.choices,
@@ -122,10 +147,6 @@ class ApplicationListPageView(StaffRequiredMixin, View):
                         (value, selectors.NOTICE_STATE_LABELS[value])
                         for value in selectors.MAIL_FILTERS
                     ],
-                    "ordering_choices": [
-                        (value, ORDERING_LABELS[value]) for value in selectors.ORDERING_CHOICES
-                    ],
-                    "ordering": ordering,
                 }
             )
             response = render(request, "backoffice/application_list.html", context, status=status)

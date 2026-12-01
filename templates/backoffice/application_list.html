@@ -4,8 +4,8 @@
 {% block page %}
 <h1>신청 목록</h1>
 
-{# 검색과 필터는 쿼리 문자열로 처리하는 일반 페이지 이동이다. 정렬만은 고르는 즉시 #}
-{# application-list.js가 목록 조각을 다시 받아 바꾼다. 스크립트가 없으면 "조회"로 보낸다. #}
+{# 검색과 필터는 쿼리 문자열로 처리하는 일반 페이지 이동이다. 정렬은 표의 머리글에서 하고, #}
+{# application-list.js가 목록 조각만 다시 받아 바꾼다. 스크립트가 없으면 링크로 이동한다. #}
 <form method="get" action="{% url 'backoffice:application-list' %}" class="bo-panel bo-filters">
   <div>
     <label for="filter-q">검색</label>
@@ -52,15 +52,10 @@
     </select>
     {% for message in errors.mail %}<p class="field-error">{{ message }}</p>{% endfor %}
   </div>
-  <div>
-    <label for="filter-ordering">정렬</label>
-    <select id="filter-ordering" name="ordering" data-ordering-select>
-      {% for value, label in ordering_choices %}
-      <option value="{{ value }}" {% if value == ordering %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    {% for message in errors.ordering %}<p class="field-error">{{ message }}</p>{% endfor %}
-  </div>
+  {# 정렬은 표의 머리글에서 한다. "조회"를 눌러도 지금의 정렬이 유지되게 값을 함께 보낸다. #}
+  <input type="hidden" name="ordering" value="{{ filters.ordering }}" data-ordering-field>
+  {# 주소를 손으로 고쳐 정렬의 값이 틀린 경우다. 입력란이 없으니 여기에 알린다. #}
+  {% for message in errors.ordering %}<p class="field-error">{{ message }}</p>{% endfor %}
   <div class="bo-filters__actions">
     <button type="submit" class="button button--primary">조회</button>
     <a class="button" href="{% url 'backoffice:application-list' %}">초기화</a>

@@ -204,9 +204,10 @@ def test_list_page_keeps_filters_in_page_links(staff_client):
     assert next_pages
     for href in next_pages:
         assert query_of(href) == {**filters, "page": "2"}
-    # 정렬은 위의 선택 상자 하나로 한다. 표의 머리글에는 정렬 링크가 없다.
-    assert not [href for href in hrefs if query_of(href).get("ordering") == "-contact_date"]
-    assert "<a" not in re.search(r"<thead>.*?</thead>", html(response), re.S).group(0)
+    # 머리글의 정렬 링크도 필터를 유지하고 첫 페이지로 간다.
+    sorts = [href for href in hrefs if query_of(href).get("ordering") == "-name"]
+    assert len(sorts) == 1
+    assert query_of(sorts[0]) == {**filters, "ordering": "-name"}
     # 상세로 가는 링크가 돌아올 목록의 주소를 가지고 간다.
     details = [href for href in hrefs if href.startswith("/manage/applications/")]
     assert len(details) == 20
@@ -304,7 +305,7 @@ def test_list_page_with_bad_filter_shows_error_not_500(staff_client):
     for headers in ({}, PARTIAL):
         response = staff_client.get(
             LIST_URL,
-            {"ordering": "name", "mail": "due_today", "contact_date_from": "어제"},
+            {"ordering": "address", "mail": "due_today", "contact_date_from": "어제"},
             headers=headers,
         )
         assert response.status_code == 400
@@ -576,23 +577,40 @@ def test_list_page_course_filter_lists_courses_in_portal_order(staff_client):
     assert [course.slug for course in response.context["courses"]] == ["near", "far", "closed"]
 
 
-def test_list_page_sorting_select_can_refresh_only_the_list(staff_client):
-    # 정렬을 바꾸면 스크립트가 목록 조각만 다시 받는다. 선택 상자에 표시가 있고, 스크립트가
-    # 없으면 "조회" 버튼으로 같은 값을 보낸다.
+def test_list_page_every_column_has_ascending_and_descending_buttons(staff_client):
+    # 정렬은 표의 머리글에서 한다. 칸마다 ▲와 ▼가 있고, 위의 필터에는 정렬 상자가 없다.
     make_application()
 
-    page = html(staff_client.get(LIST_URL, {"ordering": "contact_date"}))
+    response = staff_client.get(LIST_URL, {"ordering": "-name", "status": "received"})
 
-    assert re.search(r'<select id="filter-ordering" name="ordering" data-ordering-select>', page)
+    page = html(response)
+    head = re.search(r"<thead>.*?</thead>", page, re.S).group(0)
+    labels = ["번호", "교육", "이름", "이메일", "연락 가능 날짜", "상태", "안내 메일", "접수 시각"]
+    assert [column["label"] for column in response.context["columns"]] == labels
+    assert head.count("data-sort") == 16
+    for label in labels:
+        assert f'aria-label="{label} 오름차순으로 정렬"' in head
+        assert f'aria-label="{label} 내림차순으로 정렬"' in head
+    # 지금의 정렬은 그 칸에만 표시된다.
+    assert head.count("aria-sort=") == 1
+    assert 'aria-sort="descending"' in head
+    assert head.count('aria-current="true"') == 1
+    assert "filter-ordering" not in page
+    # "조회"를 눌러도 정렬이 유지되게 필터 폼이 지금의 값을 함께 보낸다.
     assert re.search(
-        r'<option value="contact_date"\s+selected>연락 가능 날짜 빠른 순</option>', page
+        r'<input type="hidden" name="ordering" value="-name" data-ordering-field>', page
     )
 
-    partial = staff_client.get(
-        LIST_URL, {"ordering": "-contact_date"}, headers={"X-Partial": "list"}
-    )
+
+def test_list_page_sort_request_can_return_only_the_list(staff_client):
+    # 머리글의 링크를 스크립트가 가로채 목록 조각만 다시 받는다.
+    make_application()
+
+    partial = staff_client.get(LIST_URL, {"ordering": "-mail"}, headers={"X-Partial": "list"})
+
     assert partial.status_code == 200
     assert "data-list-fragment" in html(partial)
+    assert "data-sort" in html(partial)
     assert "<form" not in html(partial)
 
 
@@ -627,3 +645,16 @@ def test_detail_page_asks_before_sending_a_notice(staff_client):
     assert "안내 메일을 수동으로 발송할까요?" in dialog
     assert "data-send-confirm" in dialog
     assert "data-dialog-cancel" in dialog
+
+
+def test_list_page_rows_can_be_opened_by_clicking_anywhere(staff_client):
+    # 줄에 표시를 두고 스크립트가 그 줄의 번호 링크로 보낸다. 링크는 그대로 있어 스크립트가
+    # 없어도, 키보드로도 들어갈 수 있다.
+    application = make_application()
+
+    page = html(staff_client.get(LIST_URL))
+
+    row = re.search(r"<tr data-row-link>.*?</tr>", page, re.S).group(0)
+    assert re.search(
+        rf'<a href="/manage/applications/{application.pk}/\?next=[^"]*" data-row-target>', row
+    )

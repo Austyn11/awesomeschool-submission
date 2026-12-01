@@ -11,21 +11,28 @@
     <table class="bo-table">
       <thead>
         <tr>
-          <th scope="col">번호</th>
-          <th scope="col">교육</th>
-          <th scope="col">이름</th>
-          <th scope="col">이메일</th>
-          <th scope="col">연락 가능 날짜</th>
-          <th scope="col">상태</th>
-          <th scope="col">안내 메일</th>
-          <th scope="col">접수 시각</th>
+          {# 칸마다 오름차순(▲)과 내림차순(▼)의 단추를 둔다. 링크라서 스크립트가 없어도 되고, #}
+          {# 스크립트가 있으면 application-list.js가 페이지를 다시 열지 않고 목록만 바꾼다. #}
+          {% for column in columns %}
+          <th scope="col"{% if column.current %} aria-sort="{{ column.current }}"{% endif %}>
+            <span class="bo-sort">
+              <span>{{ column.label }}</span>
+              <span class="bo-sort__buttons">
+                <a class="bo-sort__button{% if column.current == 'ascending' %} is-active{% endif %}" href="{{ column.ascending_url }}" data-sort aria-label="{{ column.label }} 오름차순으로 정렬"{% if column.current == 'ascending' %} aria-current="true"{% endif %}>▲</a>
+                <a class="bo-sort__button{% if column.current == 'descending' %} is-active{% endif %}" href="{{ column.descending_url }}" data-sort aria-label="{{ column.label }} 내림차순으로 정렬"{% if column.current == 'descending' %} aria-current="true"{% endif %}>▼</a>
+              </span>
+            </span>
+          </th>
+          {% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for row in rows %}
         {% with application=row.application %}
-        <tr>
-          <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}">{{ application.pk }}</a></td>
+        {# 줄의 어디를 눌러도 상세로 간다(application-list.js). 번호의 링크는 그대로 둔다. #}
+        {# 키보드와 화면 낭독기는 그 링크로 들어가고, 스크립트가 없어도 된다. #}
+        <tr data-row-link>
+          <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}" data-row-target>{{ application.pk }}</a></td>
           <td class="bo-table__wrap">{{ application.course.title }}</td>
           <td>{{ application.name }}</td>
           <td>{{ application.email }}</td>

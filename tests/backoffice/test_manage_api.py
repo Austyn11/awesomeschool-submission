@@ -163,7 +163,7 @@ def test_list_api_filters_by_every_parameter(staff_client, four_applications):
 @pytest.mark.parametrize(
     "parameter, value",
     [
-        ("ordering", "name"),
+        ("ordering", "address"),
         ("mail", "due_today"),
         ("status", "canceled"),
         ("contact_date_from", "어제"),

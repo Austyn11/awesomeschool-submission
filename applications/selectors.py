@@ -14,6 +14,8 @@ from django.db.models import (
     Case,
     Exists,
     ExpressionWrapper,
+    F,
+    IntegerField,
     OuterRef,
     Q,
     QuerySet,
@@ -21,7 +23,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Collate
 from django.utils import timezone
 
 from common.errors import ValidationFailed
@@ -37,8 +39,21 @@ NOTICE_STATE_LABELS = {
 }
 # 목록의 mail 조건으로 고를 수 있는 값. 칸에 보이는 값 전부다.
 MAIL_FILTERS = tuple(NOTICE_STATE_LABELS)
-# 허용하는 정렬. 첫 값이 기본이다.
-ORDERING_CHOICES = ("-created_at", "created_at", "contact_date", "-contact_date")
+# 정렬의 기준. 목록의 칸마다 하나다. 값은 주소의 ordering에 쓰는 이름이고, 앞에 "-"를
+# 붙이면 내림차순이다.
+ORDERING_FIELDS = ("id", "course", "name", "email", "contact_date", "status", "mail", "created_at")
+# 허용하는 정렬. 첫 값이 기본(최근 접수 순)이다.
+ORDERING_CHOICES = (
+    "-created_at",
+    "created_at",
+    *(f"{sign}{field}" for field in ORDERING_FIELDS if field != "created_at" for sign in ("", "-")),
+)
+# 글자의 순서. DB의 기본 정렬 규칙에 기대지 않는다. 한글은 가나다순, 영문은 대소문자를
+# 가리지 않는 순서가 된다.
+TEXT_COLLATION = "ko-x-icu"
+# 상태와 안내 메일은 글자순이 아니라 뜻의 순서로 늘어놓는다.
+STATUS_ORDER = ("received", "reviewing", "completed")
+NOTICE_STATE_ORDER = tuple(NOTICE_STATE_LABELS)
 
 # 미처리(docs/spec.md 5절 "미처리"). 저장하는 상태가 아니라 조회할 때 계산하는 값이다.
 CLOSED = "closed"
@@ -162,6 +177,40 @@ def _parse_date(value: Any) -> date | None:
         return None
 
 
+def _rank(field: str, values: tuple[str, ...], default: int) -> Case:
+    """값의 순서를 숫자로 바꾼다. values에 없는 값은 default다."""
+    whens = [When(**{field: value}, then=Value(index)) for index, value in enumerate(values)]
+    return Case(*whens, default=Value(default), output_field=IntegerField())
+
+
+def _ordered(queryset: QuerySet[Application], ordering: str) -> QuerySet[Application]:
+    """허용된 정렬 하나를 적용한다. with_notice_state와 with_closed_state가 붙은 쿼리셋을 받는다.
+
+    값이 같을 때는 번호로 순서를 정한다. 페이지 사이에 행이 겹치거나 빠지지 않는다.
+    """
+    descending = ordering.startswith("-")
+    field = ordering.lstrip("-")
+    if field in ("name", "email"):
+        key = Collate(F(field), TEXT_COLLATION)
+    elif field == "course":
+        key = Collate(F("course__title"), TEXT_COLLATION)
+    elif field == "status":
+        # 화면에 보이는 상태의 순서다. 미처리는 저장된 상태와 무관하게 맨 뒤다.
+        key = Case(
+            When(is_closed=True, then=Value(len(STATUS_ORDER))),
+            default=_rank("status", STATUS_ORDER, default=len(STATUS_ORDER)),
+            output_field=IntegerField(),
+        )
+    elif field == "mail":
+        key = _rank("notice_state_value", NOTICE_STATE_ORDER, default=len(NOTICE_STATE_ORDER))
+    else:
+        key = F(field)
+    tie_breaker = F("id")
+    if descending:
+        return queryset.order_by(key.desc(), tie_breaker.desc())
+    return queryset.order_by(key.asc(), tie_breaker.asc())
+
+
 def list_applications(
     filters: Mapping[str, Any] | None = None, *, today: date | None = None
 ) -> QuerySet[Application]:
@@ -224,9 +273,7 @@ def list_applications(
 
     ordering = _given(filters, "ordering") or ORDERING_CHOICES[0]
     if ordering in ORDERING_CHOICES:
-        # 값이 같을 때는 번호로 순서를 정한다. 페이지 사이에 행이 겹치거나 빠지지 않는다.
-        tie_breaker = "-id" if ordering.startswith("-") else "id"
-        queryset = queryset.order_by(ordering, tie_breaker)
+        queryset = _ordered(queryset, ordering)
     else:
         errors["ordering"] = [MSG_BAD_ORDERING]
 
