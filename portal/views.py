@@ -8,7 +8,8 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.core.paginator import Paginator
+from django.core.paginator import InvalidPage, Paginator
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
@@ -40,8 +41,11 @@ class CourseListPageView(View):
         queryset = Course.objects.published().in_list_order(today)
         if show == SHOW_OPEN:
             queryset = queryset.open_on(today)
-        # 범위를 벗어난 페이지는 마지막으로 유효한 페이지로 맞춘다.
-        page = Paginator(queryset, COURSES_PER_PAGE).get_page(request.GET.get("page"))
+        # 없는 쪽은 404다. 공개 API와 같다. 다른 쪽으로 바꿔 보여 주지 않는다.
+        try:
+            page = Paginator(queryset, COURSES_PER_PAGE).page(request.GET.get("page") or 1)
+        except InvalidPage:
+            raise Http404 from None
         courses = [(course, course.is_open_on(today)) for course in page.object_list]
         context = {
             "courses": courses,

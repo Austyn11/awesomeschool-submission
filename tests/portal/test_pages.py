@@ -264,14 +264,41 @@ def test_course03_list_page_pager_keeps_the_chosen_view(client):
     assert re.search(r'href="/\?show=open&amp;page=2"', page)
 
 
-def test_course03_list_page_out_of_range_page_shows_last_page(client):
+@pytest.mark.parametrize("page", ["99", "3", "0", "-1", "abc", "last"])
+def test_course03_list_page_missing_page_is_404(client, page):
+    # 공개 API와 같다. 없는 쪽을 다른 쪽으로 바꿔 보여 주지 않는다.
     for number in range(1, 8):
         make_course(slug=f"course-{number}")
 
-    response = client.get("/", {"page": 99})
+    response = client.get("/", {"page": page})
 
-    assert response.status_code == 200
-    assert [course.slug for course, _ in response.context["courses"]] == ["course-7"]
+    assert response.status_code == 404
+    assert "찾을 수 없습니다" in html(response)
+
+
+def test_course03_list_page_without_or_with_blank_page_is_first_page(client):
+    for number in range(1, 8):
+        make_course(slug=f"course-{number}")
+
+    for params in ({}, {"page": ""}, {"page": "1"}):
+        response = client.get("/", params)
+        assert response.status_code == 200, params
+        assert len(response.context["courses"]) == 6, params
+
+
+def test_course03_list_page_filtered_view_missing_page_is_404(client):
+    # 모집 중인 교육만 보면 한 쪽인데 주소에 둘째 쪽이 남아 있는 경우다.
+    for number in range(1, 8):
+        make_course(slug=f"course-{number}")
+    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+
+    assert client.get("/", {"page": 2}).status_code == 200
+    assert client.get("/", {"show": "open", "page": 3}).status_code == 404
+
+
+def test_course03_list_page_with_no_courses_is_empty_first_page(client):
+    assert client.get("/").status_code == 200
+    assert client.get("/", {"show": "open"}).status_code == 200
 
 
 def test_course03_list_page_has_no_pager_when_everything_fits(client):
