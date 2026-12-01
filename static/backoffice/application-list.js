@@ -14,6 +14,10 @@
     messageBox.hidden = false;
   }
 
+  function hideMessage() {
+    messageBox.hidden = true;
+  }
+
   // 400이면 그 입력란의 문구를, 아니면 응답의 문구를 고른다.
   function errorText(result, field) {
     var messages = window.api.fieldErrors(result.data)[field];
@@ -102,8 +106,56 @@
   });
 
   // 조각을 교체해도 이어지도록 목록 영역에 한 번만 건다.
+  // 상태 선택 상자는 고르는 즉시 저장한다. 다만 Windows와 Linux의 브라우저는 닫힌 선택
+  // 상자에서 화살표나 글자 키를 누를 때마다 값을 바꾸므로, 키보드로 지나가는 값이 모두
+  // 저장되고 이력에 남는다. 키를 누른 직후에 바뀐 값은 저장을 미루고, Enter를 누르거나
+  // 초점이 떠날 때 저장한다. Esc는 원래 값으로 되돌린다.
+  var KEYBOARD_CHANGE_MS = 150;
+  var lastKeyAt = 0;
+
+  function settleStatus(select) {
+    if (!select.dataset.pending) return;
+    delete select.dataset.pending;
+    if (select.value !== select.dataset.current) changeStatus(select);
+  }
+
+  region.addEventListener("keydown", function (event) {
+    var select = event.target;
+    if (!select.matches || !select.matches("[data-status-select]")) return;
+    if (event.key === "Enter") {
+      if (select.dataset.pending) {
+        event.preventDefault();
+        settleStatus(select);
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      if (select.dataset.pending) {
+        delete select.dataset.pending;
+        select.value = select.dataset.current;
+        hideMessage();
+      }
+      return;
+    }
+    lastKeyAt = Date.now();
+  });
+
+  region.addEventListener("focusout", function (event) {
+    if (event.target.matches && event.target.matches("[data-status-select]")) {
+      settleStatus(event.target);
+    }
+  });
+
   region.addEventListener("change", function (event) {
-    if (event.target.matches("[data-status-select]")) changeStatus(event.target);
+    var select = event.target;
+    if (!select.matches("[data-status-select]")) return;
+    if (Date.now() - lastKeyAt < KEYBOARD_CHANGE_MS) {
+      select.dataset.pending = "1";
+      showMessage("Enter를 누르거나 다른 곳으로 옮기면 상태를 저장합니다. Esc는 되돌립니다.", "info");
+      return;
+    }
+    delete select.dataset.pending;
+    changeStatus(select);
   });
 
   region.addEventListener("click", function (event) {
