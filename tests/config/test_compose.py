@@ -89,3 +89,14 @@ def test_copied_example_env_still_sends_to_mailpit():
     assert "\nEMAIL_HOST=\n" in example
     assert "\nEMAIL_PORT=\n" in example
     assert "\nEMAIL_HOST_PASSWORD=\n" in example
+
+
+def test_static_files_are_revalidated_instead_of_cached_for_an_hour():
+    # 정적 파일은 이름에 해시가 없다. 한 시간 캐시하면 다시 띄운 뒤에도 브라우저가 예전
+    # 스크립트를 쓴다. 매번 바뀌었는지 묻게 하고(바뀌지 않았으면 304), 보안 헤더가 빠지지
+    # 않도록 add_header가 아니라 expires로 건다.
+    nginx = (settings.BASE_DIR / "docker/nginx/default.conf").read_text()
+    static = nginx[nginx.index("location /static/") :]
+    static = static[: static.index("}")]
+    assert "expires -1;" in static
+    assert "add_header" not in static

@@ -297,7 +297,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 - (끝냄) 오류 응답을 문서에 적는 시리얼라이저를 `common/serializers.py`로 모았다.
 - 관리 API의 문서에서 문자열로 적어 둔 네 입력란(`from_status`, `to_status`, 안내 기록의 `status`와 `failure_tone`)을 열거형으로 되돌린다. 이름은 `ENUM_NAME_OVERRIDES`에 적는다.
-- 정적 파일이 이름에 해시 없이 한 시간 캐시된다. 고친 CSS가 이미 열어 본 브라우저에 최대 한 시간 늦게 닿는다. `ManifestStaticFilesStorage`를 쓸지 정한다.
+- 정적 파일은 이름에 해시가 없다. 한 시간 캐시하던 것을 매번 바뀌었는지 묻는 것으로 바꿨다(다시 배포한 뒤 예전 스크립트가 쓰이던 문제). 운영에서는 `ManifestStaticFilesStorage`로 이름에 해시를 붙이고 길게 캐시하는 쪽이 낫다.
 - (끝냄) 쓰이지 않던 `ExportJob.Status.QUEUED`와 `GET /api/v1/exports/<번호>/`를 지웠다. 큐 방식을 버릴 때 남은 것이었다.
 - 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트로 확인했다(`docs/verification.md` 2026-12-01).
 
