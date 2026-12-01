@@ -342,8 +342,22 @@ SAMPLES = [
         [("auto", "canceled", -1, ""), ("manual", "pending", -1, "")],
         6,
     ),
+    # 다시 신청: 위의 sample17(종료된 신청)과 같은 사람이 같은 교육에 다시 신청했다.
+    # 진행 중인 신청은 교육과 이메일마다 하나이고, 끝난 신청 뒤에는 다시 신청할 수 있다.
+    (
+        "sample17@example.com",
+        "이로운",
+        "경상남도 창원시 샘플로 17",
+        AI,
+        6,
+        "received",
+        [("auto", "pending", 6, "")],
+        0,
+    ),
 ]
-SAMPLE_EMAILS = [sample[0] for sample in SAMPLES]
+SAMPLE_COUNT = len(SAMPLES)
+# 다시 신청한 예가 있어 같은 이메일이 두 번 나온다. 한 번씩만 적는다.
+SAMPLE_EMAILS = list(dict.fromkeys(sample[0] for sample in SAMPLES))
 
 # 상태마다 거쳐 온 이력. 상세 화면의 이력 칸에 보인다.
 STATUS_HISTORY = {

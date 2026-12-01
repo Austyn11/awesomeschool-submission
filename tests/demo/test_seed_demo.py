@@ -12,7 +12,7 @@ from applications.models import Application, ApplicationStatusLog, ContactNotice
 from applications.selectors import contact_notices_due_for_sending, list_applications
 from applications.services import update_application
 from courses.models import Course, CurriculumItem
-from demo.management.commands.seed_demo import SAMPLE_EMAILS, STAFF_EMAILS
+from demo.management.commands.seed_demo import SAMPLE_COUNT, SAMPLE_EMAILS, STAFF_EMAILS
 from tests.factories import kst, make_application
 
 pytestmark = pytest.mark.django_db
@@ -49,7 +49,7 @@ def test_seed_creates_courses_curriculum_staff_and_applications():
     assert User.objects.filter(email__in=STAFF_EMAILS, is_active=True).count() == 2
     assert len(STAFF_EMAILS) == 2
     assert 18 <= samples().count() <= 24
-    assert samples().count() == len(SAMPLE_EMAILS) == Application.objects.count()
+    assert samples().count() == SAMPLE_COUNT == Application.objects.count()
 
 
 def test_seed_attaches_png_image_to_every_course(media_root):
@@ -205,7 +205,7 @@ def test_reset_recreates_only_sample_applications(run_day):
 
     new_ids = set(samples().values_list("id", flat=True))
     assert new_ids and not (new_ids & old_ids)
-    assert samples().count() == len(SAMPLE_EMAILS)
+    assert samples().count() == SAMPLE_COUNT
     assert not ContactNotice.objects.filter(application_id__in=old_ids).exists()
     assert samples().filter(contact_date=date(2026, 3, 15)).exists()
     # 샘플이 아닌 신청, 교육, 계정은 그대로다.
@@ -219,9 +219,28 @@ def test_reset_recreates_only_sample_applications(run_day):
 
 def test_reset_on_empty_database_just_seeds():
     seed("--reset")
-    assert samples().count() == len(SAMPLE_EMAILS)
+    assert samples().count() == SAMPLE_COUNT
 
 
 def test_sample_emails_are_fixed_and_unique():
     assert len(set(SAMPLE_EMAILS)) == len(SAMPLE_EMAILS)
     assert all(email == email.lower() and email.endswith("@example.com") for email in SAMPLE_EMAILS)
+
+
+def test_app10_seed_shows_closed_applications_and_a_reapplication():
+    seed()
+
+    closed = list(list_applications({"status": "closed"}))
+    assert closed
+    # 같은 사람이 종료된 뒤 같은 교육에 다시 신청한 예가 있다. 하나는 종료, 하나는 진행 중이다.
+    again = [
+        row
+        for row in closed
+        if Application.objects.filter(course=row.course, email=row.email).count() == 2
+    ]
+    assert len(again) == 1
+    pair = list_applications({"q": again[0].email, "course": again[0].course.slug})
+    assert sorted(row.is_closed for row in pair) == [False, True]
+    # 진행 중인 신청은 교육과 이메일마다 하나다.
+    active = [(row.course_id, row.email) for row in list_applications() if row.is_active_on(TODAY)]
+    assert len(active) == len(set(active))
