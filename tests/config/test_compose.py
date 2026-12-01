@@ -21,3 +21,37 @@ def test_default_database_port_matches_compose():
 def test_data02_database_does_not_log_failing_rows_or_statements():
     assert "log_error_verbosity=terse" in COMPOSE
     assert "log_min_error_statement=panic" in COMPOSE
+
+
+def _service(name: str) -> str:
+    """compose.yaml에서 서비스 하나의 글자. 들여쓰기 두 칸의 이름에서 다음 이름 앞까지다."""
+    start = COMPOSE.index(f"\n  {name}:\n")
+    rest = COMPOSE[start + 1 :]
+    lines = rest.splitlines()
+    block = [lines[0]]
+    for line in lines[1:]:
+        if line and not line.startswith("    ") and not line.startswith("  #"):
+            break
+        block.append(line)
+    return "\n".join(block)
+
+
+def test_google_key_is_given_to_the_web_server_only():
+    # Sheets 내보내기는 웹 서버가 요청 안에서 실행한다. 다른 컨테이너는 키를 볼 일이 없다.
+    shared = COMPOSE[COMPOSE.index("x-app:") : COMPOSE.index("\nservices:")]
+    assert "GOOGLE_" not in shared
+    assert "secrets" not in shared
+
+    web = _service("web")
+    assert "GOOGLE_SHEETS_SPREADSHEET_ID" in web
+    assert "GOOGLE_SERVICE_ACCOUNT_FILE" in web
+    assert "./secrets:/app/secrets:ro" in web
+    for name in ("init", "worker", "scheduler"):
+        block = _service(name)
+        assert "GOOGLE_" not in block, name
+        assert "secrets" not in block, name
+
+
+def test_mailpit_image_is_pinned():
+    assert "axllent/mailpit:v1.34.0" in COMPOSE
+    assert ":latest" not in COMPOSE

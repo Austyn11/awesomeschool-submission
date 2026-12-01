@@ -217,7 +217,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 9 | 조회 | `list_applications`, `get_application`, `notice_state`, `contact_notices_due_for_sending` | MAIL-05, MAIL-06(상태별 표 하나로 값과 필터를 함께 확인) |
 | 10 | 수동 발송 요청 | `request_manual_notice`, `request_manual_notices` | MAIL-07 |
 | 11 | 내보내기 작업 모델 | `ExportJob`과 부분 고유 제약 | EXPORT-03의 DB 제약 |
-| 12 | 주소와 자리 | `config/urls.py`, 갈래가 채울 주소 파일과 뷰 클래스의 이름, `config/celery.py`의 스케줄, 발송 작업의 자리 | 주소마다 연결된 뷰 클래스, OPS-02(스케줄의 이름마다 등록된 작업. 아직 없는 이름은 갈래의 `pending_tasks.txt`에 있다) |
+| 12 | 주소와 자리 | `config/urls.py`, 갈래가 채울 주소 파일과 뷰 클래스의 이름, `config/celery.py`의 스케줄, 발송 작업의 자리 | 주소마다 연결된 뷰 클래스, OPS-02(스케줄의 이름마다 등록된 작업) |
 | 13 | 구조 테스트 | 층의 순서(import 계약과 외래 키), 신청의 직접 조회 금지, 서비스가 큐와 메일을 건드리지 않음, 담당 경로가 겹치지 않음, 로그에 개인정보가 없음 | `tests/harness/`, DATA-02 |
 | 14 | 실행 환경 | `Dockerfile`, `compose.yaml`, `docker/`, 기본 템플릿과 공용 CSS·JavaScript(`static/shared/api.js`는 CSRF 토큰을 붙여 API를 부른다) | `make up` 뒤 `/healthz` 200, 워커에 작업 등록, Redis를 내린 채 접수와 예약 |
 | 15 | CI | `.github/workflows/ci.yml`(`make check`, 갈래 브랜치의 담당 경로 검사) | 풀 리퀘스트에서 통과 |
@@ -256,7 +256,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **부르는 것**: `contact_notices_due_for_sending`, `ContactNotice`의 메서드.
 - **규칙**: spec 8절의 "발송", "재시도와 실패", "날짜가 지난 안내", 9절.
 - **테스트**: 같은 기록을 두 번 실행해도 한 통(MAIL-01, 순차와 동시), 발송 직전의 확인 세 가지(MAIL-04), 08시 전후와 날짜가 지난 기록(MAIL-05), 세 번 실패 뒤 실패 표시와 수동의 한 번, 예외의 이름만 저장, 큐에 있는 동안 신청이 지워진 번호는 오류 없이 끝남, 메일 서버의 타임아웃.
-- 끝나면 `tests/notifications/pending_tasks.txt`에서 구현한 작업의 이름을 지운다.
+- 구현하기 전의 작업 이름을 적어 두던 `tests/notifications/pending_tasks.txt`는 작업이 모두 구현된 뒤 지웠다.
 
 ### D. 내보내기
 
@@ -298,10 +298,10 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 갈래를 합치면서 통합으로 넘긴 것:
 
-- 오류 응답을 문서에 적는 시리얼라이저가 `courses/serializers.py`, `applications/api/`, `exports/serializers.py`에 따로 있다. `common`으로 모은다.
+- (끝냄) 오류 응답을 문서에 적는 시리얼라이저를 `common/serializers.py`로 모았다.
 - 관리 API의 문서에서 문자열로 적어 둔 네 입력란(`from_status`, `to_status`, 안내 기록의 `status`와 `failure_tone`)을 열거형으로 되돌린다. 이름은 `ENUM_NAME_OVERRIDES`에 적는다.
 - 정적 파일이 이름에 해시 없이 한 시간 캐시된다. 고친 CSS가 이미 열어 본 브라우저에 최대 한 시간 늦게 닿는다. `ManifestStaticFilesStorage`를 쓸지 정한다.
-- `ExportJob.Status.QUEUED`가 쓰이지 않는다. 지우려면 마이그레이션이 필요하다.
+- (끝냄) 쓰이지 않던 `ExportJob.Status.QUEUED`와 `GET /api/v1/exports/<번호>/`를 지웠다. 큐 방식을 버릴 때 남은 것이었다.
 - 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트가 있어야 확인할 수 있다. 없으면 README에 확인하지 못했다고 적는다.
 
 독립 검토의 지적 가운데 고치지 않기로 한 것(README의 "알려진 한계"에 함께 적는다):
@@ -312,7 +312,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - 안내가 실패해도 담당자에게 알림이 가지 않는다. 화면에서 본다.
 - 접수에 실패한 사람이 누구인지 로그로 알 수 없다. 신청자가 오류 화면의 문의 번호를 알려 주면 그 번호로 로그를 찾는다.
 - 스크립트가 꺼진 브라우저에서는 신청할 수 없다(405). 화면 전용의 변경 경로를 두지 않는다는 원칙의 결과다.
-- Sheets의 다시 시도는 2초 뒤 한 번이다. 간격을 늘려 가며 여러 번 하지 않는다. 요청 안에서 실행하므로 전체 마감(25초) 안에서만 한다.
+- Sheets의 다시 시도는 1초 뒤 한 번이다. 간격을 늘려 가며 여러 번 하지 않는다. 요청 안에서 실행하므로 전체 마감(25초) 안에서만 한다.
 - 목록의 조각 요청을 빠르게 연달아 보내면 늦게 온 응답이 화면에 남을 수 있다. 담당자가 다시 조회하면 맞춰진다.
 
 ## 7. 하네스

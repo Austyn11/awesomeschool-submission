@@ -22,3 +22,14 @@ def test_api_docs_check_catches_view_without_schema():
     # 검사가 실제로 잡는지 본다. 테스트용 주소에는 요청과 응답을 적지 않은 뷰가 있다.
     with pytest.raises(CommandError):
         generate("--urlconf", "tests.common.urls")
+
+
+def test_api_docs_have_title_version_and_description(client):
+    # 문서는 로그인 없이 열린다. 평가자가 바로 볼 수 있다.
+    response = client.get("/api/schema/", {"format": "json"})
+
+    assert response.status_code == 200
+    info = response.json()["info"]
+    assert info["title"] == "교육 신청 관리 API"
+    assert info["version"] == "1.0.0"
+    assert "담당자" in info["description"]

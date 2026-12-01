@@ -12,15 +12,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from applications.selectors import list_applications
+from common.serializers import ErrorSerializer, FieldErrorsSerializer
 
 from .csv import stream_csv
-from .serializers import (
-    ExportErrorSerializer,
-    ExportFieldErrorsSerializer,
-    ExportJobSerializer,
-    ExportRequestSerializer,
-)
-from .services import export_to_sheets, get_export_job
+from .serializers import ExportConflictSerializer, ExportJobSerializer, ExportRequestSerializer
+from .services import export_to_sheets
 
 # 목록 화면과 같은 조회 조건(docs/spec.md 7절 "목록 조회 파라미터"). page는 쓰지 않는다.
 LIST_PARAMETERS = [
@@ -42,8 +38,8 @@ class ApplicationCsvExportView(APIView):
         parameters=LIST_PARAMETERS,
         responses={
             (200, "text/csv"): OpenApiTypes.STR,
-            400: ExportFieldErrorsSerializer,
-            403: ExportErrorSerializer,
+            400: FieldErrorsSerializer,
+            403: ErrorSerializer,
         },
     )
     def get(self, request):
@@ -70,9 +66,9 @@ class ExportJobCreateAPIView(APIView):
         request=ExportRequestSerializer,
         responses={
             201: ExportJobSerializer,
-            400: ExportFieldErrorsSerializer,
-            403: ExportErrorSerializer,
-            409: ExportErrorSerializer,
+            400: FieldErrorsSerializer,
+            403: ErrorSerializer,
+            409: ExportConflictSerializer,
         },
     )
     def post(self, request):
@@ -81,18 +77,3 @@ class ExportJobCreateAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         job = export_to_sheets(actor=request.user, filters=serializer.validated_data)
         return Response(ExportJobSerializer(job).data, status=status.HTTP_201_CREATED)
-
-
-class ExportJobDetailAPIView(APIView):
-    """GET Sheets 내보내기 작업의 상태"""
-
-    @extend_schema(
-        summary="Sheets 내보내기 기록 한 건을 조회한다",
-        responses={
-            200: ExportJobSerializer,
-            403: ExportErrorSerializer,
-            404: ExportErrorSerializer,
-        },
-    )
-    def get(self, request, pk: int):
-        return Response(ExportJobSerializer(get_export_job(pk)).data)

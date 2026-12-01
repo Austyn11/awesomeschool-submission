@@ -91,7 +91,7 @@ def client_with(http):
     return sheets.SheetsClient("/key.json", connect=lambda path, deadline: http)
 
 
-ROWS = [["신청 번호", "이름"], ["1", "홍길동"], ["2", "'=1+1"]]
+ROWS = [["신청 번호", "이름"], ["1", "홍길동"], ["2", "=1+1"]]
 
 
 def test_replace_request_clears_and_writes_in_one_request():
@@ -126,7 +126,9 @@ def test_replace_request_writes_values_as_strings():
     assert len(cells) == 6
     assert all(list(cell) == ["userEnteredValue"] for cell in cells)
     assert all(list(cell["userEnteredValue"]) == ["stringValue"] for cell in cells)
-    assert cells[5]["userEnteredValue"]["stringValue"] == "'=1+1"
+    # 수식처럼 생긴 값도 문자열 값이다. formulaValue로 쓰지 않으므로 실행되지 않는다.
+    assert cells[5]["userEnteredValue"] == {"stringValue": "=1+1"}
+    assert "formulaValue" not in str(body)
 
 
 @pytest.mark.parametrize(

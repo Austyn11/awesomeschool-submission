@@ -27,22 +27,6 @@ NOTICE_STATUS_VALUES = ", ".join(ContactNotice.Status.values)
 FAILURE_TONE_VALUES = ", ".join(FAILURE_TONE_LABELS)
 
 
-# 오류 응답의 모양은 둘뿐이다(docs/spec.md 7절). 문서에 적는 데 쓴다.
-
-
-class ValidationErrorSerializer(serializers.Serializer):
-    """400. 입력란 이름별 문구 목록. 입력란에 속하지 않는 오류의 이름은 non_field_errors다."""
-
-    errors = serializers.DictField(child=serializers.ListField(child=serializers.CharField()))
-
-
-class ErrorSerializer(serializers.Serializer):
-    """403, 404, 409. 오류 코드와 문구."""
-
-    code = serializers.CharField()
-    message = serializers.CharField()
-
-
 # 출력
 
 

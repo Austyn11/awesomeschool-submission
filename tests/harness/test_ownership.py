@@ -25,7 +25,7 @@ PLACEHOLDERS = {
     "notifications/mail.py": "c",
     "applications/mailing.py": "c",
     "applications/tasks.py": "c",
-    "tests/notifications/pending_tasks.txt": "c",
+    "tests/notifications/test_tasks.py": "c",
     "exports/services.py": "d",
     "exports/sheets.py": "d",
     "exports/csv.py": "d",

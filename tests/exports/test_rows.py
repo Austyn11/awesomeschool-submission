@@ -11,13 +11,17 @@ def rows_of(**filters):
     return list(services.export_rows(selectors.list_applications(filters)))
 
 
+def guarded_rows_of(**filters):
+    return [services.guard_row(row) for row in rows_of(**filters)]
+
+
 @pytest.mark.parametrize("prefix", ["=", "+", "-", "@", "\t", "\n", "\r"])
 def test_export02_values_starting_with_formula_characters_are_guarded(prefix):
     name = f"{prefix}HYPERLINK(1)"
     address = f"{prefix}cmd|' /C calc'!A0"
     make_application(name=name, address=address)
 
-    (row,) = rows_of()
+    (row,) = guarded_rows_of()
 
     assert row[2] == "'" + name
     assert row[4] == "'" + address
@@ -26,7 +30,7 @@ def test_export02_values_starting_with_formula_characters_are_guarded(prefix):
 def test_export02_course_title_and_email_are_guarded_too():
     make_application(course=make_course(title="=SUM(A1)"), email="+a@example.com")
 
-    (row,) = rows_of()
+    (row,) = guarded_rows_of()
 
     assert row[1] == "'=SUM(A1)"
     assert row[3] == "'+a@example.com"
@@ -35,7 +39,7 @@ def test_export02_course_title_and_email_are_guarded_too():
 def test_export02_plain_values_are_unchanged():
     make_application(name="홍길동", address="서울시 a=b, 1-2 @home", email="hong@example.com")
 
-    (row,) = rows_of()
+    (row,) = guarded_rows_of()
 
     assert row[2] == "홍길동"
     assert row[3] == "hong@example.com"
@@ -98,3 +102,12 @@ def test_rows_use_seoul_time_for_created_at(frozen_today):
     (row,) = rows_of()
 
     assert row[8] == "2026-03-11 00:30"
+
+
+def test_export02_rows_themselves_are_not_guarded():
+    # 수식 방지는 출력 형식의 일이다. CSV는 작은따옴표를 붙이고 Sheets는 문자열 값으로 쓴다.
+    make_application(name="=1+1")
+
+    (row,) = rows_of()
+
+    assert row[2] == "=1+1"

@@ -10,6 +10,8 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.serializers import ErrorSerializer, FieldErrorsSerializer
+
 from .. import selectors, services, tasks
 from ..models import Application
 from .serializers_manage import (
@@ -19,10 +21,8 @@ from .serializers_manage import (
     ApplicationUpdateSerializer,
     BulkNoticeRequestSerializer,
     BulkNoticeResultSerializer,
-    ErrorSerializer,
     NoticeRequestSerializer,
     NoticeStateSerializer,
-    ValidationErrorSerializer,
 )
 
 TAG = "신청 관리"
@@ -73,7 +73,7 @@ class ApplicationListAPIView(APIView):
         parameters=LIST_PARAMETERS,
         responses={
             200: ApplicationPageSerializer,
-            400: ValidationErrorSerializer,
+            400: FieldErrorsSerializer,
             403: ErrorSerializer,
             404: ErrorSerializer,
         },
@@ -105,7 +105,7 @@ class ApplicationDetailAPIView(APIView):
         request=ApplicationUpdateSerializer,
         responses={
             200: ApplicationDetailSerializer,
-            400: ValidationErrorSerializer,
+            400: FieldErrorsSerializer,
             403: ErrorSerializer,
             404: ErrorSerializer,
         },
@@ -142,7 +142,7 @@ class ApplicationNoticeAPIView(APIView):
         request=NoticeRequestSerializer,
         responses={
             202: NoticeStateSerializer,
-            400: ValidationErrorSerializer,
+            400: FieldErrorsSerializer,
             403: ErrorSerializer,
             404: ErrorSerializer,
             409: ErrorSerializer,
@@ -174,7 +174,7 @@ class ApplicationBulkNoticeAPIView(APIView):
         request=BulkNoticeRequestSerializer,
         responses={
             202: BulkNoticeResultSerializer,
-            400: ValidationErrorSerializer,
+            400: FieldErrorsSerializer,
             403: ErrorSerializer,
         },
     )

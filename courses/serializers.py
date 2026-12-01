@@ -39,10 +39,3 @@ class CourseDetailSerializer(CourseListSerializer):
     class Meta(CourseListSerializer.Meta):
         fields = [*CourseListSerializer.Meta.fields, "description", "curriculum"]
         read_only_fields = fields
-
-
-class PublicErrorSerializer(serializers.Serializer):
-    """400이 아닌 오류의 본문(docs/spec.md 7절). API 문서에 쓴다."""
-
-    code = serializers.CharField(help_text="오류 코드. 예: not_found, forbidden, throttled")
-    message = serializers.CharField(help_text="사람이 읽는 문구")

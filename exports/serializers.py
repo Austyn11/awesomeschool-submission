@@ -3,6 +3,8 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from common.serializers import ErrorSerializer
+
 from .models import ExportJob
 from .services import failure_message
 
@@ -54,24 +56,9 @@ class ExportJobSerializer(serializers.ModelSerializer):
         return failure_message(job.error_kind)
 
 
-# 아래 둘은 API 문서에 오류 응답의 모양을 적는 데만 쓴다(docs/spec.md 7절 "오류 응답").
-# 이름에 Export를 붙였다. 다른 앱이 같은 이름의 시리얼라이저를 두어도 문서에서 겹치지 않는다.
+class ExportConflictSerializer(ErrorSerializer):
+    """409의 본문. 공통의 모양에 진행 중인 기록의 번호가 붙는다. API 문서에 쓴다."""
 
-
-class ExportFieldErrorsSerializer(serializers.Serializer):
-    """400의 본문."""
-
-    errors = serializers.DictField(
-        child=serializers.ListField(child=serializers.CharField()),
-        help_text="입력란 이름별 문구 목록. 입력란에 속하지 않는 오류의 이름은 non_field_errors다.",
-    )
-
-
-class ExportErrorSerializer(serializers.Serializer):
-    """403, 404, 409의 본문."""
-
-    code = serializers.CharField(help_text="오류 코드")
-    message = serializers.CharField(help_text="화면에 보여 줄 문구")
     job_id = serializers.IntegerField(
         required=False, help_text="진행 중인 내보내기 기록의 번호. export_in_progress일 때만 있다."
     )

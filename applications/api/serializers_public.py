@@ -74,12 +74,3 @@ class ApplicationCreatedSerializer(serializers.Serializer):
 
     course = serializers.CharField(help_text="신청한 교육의 슬러그")
     contact_date = serializers.DateField(help_text="접수된 연락 가능 날짜")
-
-
-class PublicFieldErrorsSerializer(serializers.Serializer):
-    """400의 본문(docs/spec.md 7절). API 문서에 쓴다."""
-
-    errors = serializers.DictField(
-        child=serializers.ListField(child=serializers.CharField()),
-        help_text="입력란 이름별 문구 목록. 입력란에 속하지 않는 오류의 이름은 non_field_errors",
-    )

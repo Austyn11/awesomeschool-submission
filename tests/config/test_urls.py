@@ -5,7 +5,7 @@
 """
 
 import pytest
-from django.urls import resolve, reverse
+from django.urls import Resolver404, resolve, reverse
 
 # (주소, 뷰 클래스가 있는 모듈, 클래스 이름, 주소의 이름, reverse의 인자)
 ROUTES = [
@@ -78,13 +78,6 @@ ROUTES = [
         {},
     ),
     ("/api/v1/exports/", "exports.api", "ExportJobCreateAPIView", "api-export-create", {}),
-    (
-        "/api/v1/exports/7/",
-        "exports.api",
-        "ExportJobDetailAPIView",
-        "api-export-detail",
-        {"pk": 7},
-    ),
     ("/api/schema/", "drf_spectacular.views", "SpectacularAPIView", "api-schema", {}),
     ("/api/docs/", "drf_spectacular.views", "SpectacularSwaggerView", "api-docs", {}),
 ]
@@ -111,8 +104,14 @@ def test_export_csv_is_not_captured_by_manage_application_urls():
 
 
 def test_manage_api_placeholders_reject_anonymous_requests(client):
-    for address in ("/api/v1/manage/applications/", "/api/v1/exports/7/"):
-        assert client.get(address).status_code == 403
+    assert client.get("/api/v1/manage/applications/").status_code == 403
+    assert client.post("/api/v1/exports/").status_code == 403
+
+
+def test_export_job_has_no_lookup_address():
+    # 내보내기는 요청 안에서 끝나고 결과를 그 응답으로 돌려준다. 따로 물어볼 주소가 없다.
+    with pytest.raises(Resolver404):
+        resolve("/api/v1/exports/7/")
 
 
 @pytest.mark.django_db

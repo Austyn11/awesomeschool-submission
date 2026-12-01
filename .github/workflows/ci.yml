@@ -63,3 +63,14 @@ jobs:
 
       - name: 전체 검사(make check)
         run: make check
+
+      # 운영 이미지는 개발 도구 없이 설치한다(uv sync --no-dev). 개발 환경에만 있는 의존성에
+      # 기대는 코드는 위의 검사를 통과하고 이미지에서만 실패한다. 이미지를 만들어 그 안에서
+      # 설정을 읽고, 앱과 작업을 불러와 본다.
+      - name: 운영 이미지 빌드
+        run: docker build -t awesomeschool-app:ci .
+
+      - name: 운영 이미지에서 설정과 작업 불러오기
+        run: |
+          docker run --rm awesomeschool-app:ci python manage.py check
+          docker run --rm awesomeschool-app:ci python -c "import config.wsgi, config.celery; config.celery.app.loader.import_default_modules(); print(sorted(n for n in config.celery.app.tasks if n.startswith('applications.')))"
