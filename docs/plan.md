@@ -289,7 +289,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 | 순서 | 작업 | 확인 |
 |---|---|---|
 | 1~3 | (만들지 않는다) 실행 기록, 이상 표시, 점검 명령. `docs/spec.md` 2절과 9절에 이유와 지금 알 수 있는 길을 적었다. 규칙 OPS-01은 검증 표에서 뺐다 | |
-| 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 새 폴더에서 README대로 실행해 확인하고 기록했다(2026-12-01). 실제 Sheets는 확인하지 못했다 |
+| 4 | 전체 실행 확인: DB를 비우고 `docker compose up`. 포털에서 신청, 관리자 화면에서 수정·삭제, 안내가 Mailpit에 도착, CSV, 실제 Sheets | 새 폴더에서 README대로 실행해 확인하고 기록했다(2026-12-01). 실제 Sheets는 시험용 스프레드시트로 따로 확인하고 기록했다 |
 | 5 | 장애 확인: Redis를 내린 채 접수, 워커를 내렸다 올린 뒤 그날의 안내, 같은 발송 작업의 동시 실행 | 자동 테스트로만 확인했다. 컨테이너에서 Redis나 워커를 내려 보지는 않았다. README의 "확인하지 못한 것"에 적었다 |
 | 6 | 독립 검토: 구현하지 않은 검토자가 `main` 전체를 `docs/spec.md`와 대조 | 전체를 합친 뒤 관점 셋으로 한 번 했고, 나온 결함을 풀 리퀘스트 14~17번, 19번으로 고쳤다. 제출 문서 셋은 따로 코드와 대조했다(18번) |
 | 7 | 제출 전 점검(8절) | |
@@ -300,7 +300,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - 관리 API의 문서에서 문자열로 적어 둔 네 입력란(`from_status`, `to_status`, 안내 기록의 `status`와 `failure_tone`)을 열거형으로 되돌린다. 이름은 `ENUM_NAME_OVERRIDES`에 적는다.
 - 정적 파일이 이름에 해시 없이 한 시간 캐시된다. 고친 CSS가 이미 열어 본 브라우저에 최대 한 시간 늦게 닿는다. `ManifestStaticFilesStorage`를 쓸지 정한다.
 - (끝냄) 쓰이지 않던 `ExportJob.Status.QUEUED`와 `GET /api/v1/exports/<번호>/`를 지웠다. 큐 방식을 버릴 때 남은 것이었다.
-- 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트가 있어야 확인할 수 있다. 없으면 README에 확인하지 못했다고 적는다.
+- 실제 Google Sheets 쓰기는 서비스 계정 키와 시험용 시트로 확인했다(`docs/verification.md` 2026-12-01).
 
 독립 검토의 지적 가운데 고치지 않기로 한 것(README의 "알려진 한계"에 함께 적는다):
 
