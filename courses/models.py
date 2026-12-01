@@ -2,10 +2,19 @@ from datetime import date
 
 from django.db import models
 
+# 교육 목록 한 페이지의 수. 포털의 화면과 공개 API가 같은 수로 나눈다.
+COURSES_PER_PAGE = 6
+
 
 class CourseQuerySet(models.QuerySet):
     def published(self):
         return self.filter(is_published=True)
+
+    def open_on(self, day: date):
+        """그 날짜에 모집 중인 교육. Course.is_open_on과 같은 식을 쿼리로 쓴다."""
+        return self.filter(
+            models.Q(application_deadline__isnull=True) | models.Q(application_deadline__gte=day)
+        )
 
 
 class Course(models.Model):

@@ -33,6 +33,15 @@ class CourseListSerializer(serializers.ModelSerializer):
         return course.is_open_on(timezone.localdate())
 
 
+class CoursePageSerializer(serializers.Serializer):
+    """목록의 응답. DRF의 PageNumberPagination이 내는 모양이다. 문서에 적는 데 쓴다."""
+
+    count = serializers.IntegerField(help_text="공개된 교육의 전체 수")
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = CourseListSerializer(many=True)
+
+
 class CourseDetailSerializer(CourseListSerializer):
     curriculum = CurriculumItemSerializer(source="curriculum_items", many=True, read_only=True)
 

@@ -55,3 +55,17 @@ def test_curriculum_items_are_ordered_and_deleted_with_course():
 
     course.delete()
     assert CurriculumItem.objects.count() == 0
+
+
+def test_course02_open_on_returns_courses_open_on_that_day():
+    # 마감일 당일까지 모집 중이다. 마감일이 없으면 언제나 모집 중이다.
+    make_course(slug="no-deadline")
+    make_course(slug="last-day", application_deadline=date(2026, 3, 10))
+    make_course(slug="closed", application_deadline=date(2026, 3, 9))
+
+    found = Course.objects.open_on(date(2026, 3, 10))
+
+    assert [course.slug for course in found] == ["no-deadline", "last-day"]
+    # 한 행에 답하는 is_open_on과 같은 답이다.
+    for course in Course.objects.all():
+        assert course.is_open_on(date(2026, 3, 10)) == (course in found)

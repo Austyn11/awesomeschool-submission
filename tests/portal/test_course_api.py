@@ -23,7 +23,7 @@ def test_course01_list_api_shows_only_published(client):
     response = client.get(LIST_URL)
 
     assert response.status_code == 200
-    assert [course["slug"] for course in response.json()] == ["open"]
+    assert [course["slug"] for course in response.json()["results"]] == ["open"]
 
 
 def test_course01_detail_api_of_unpublished_is_404(client):
@@ -46,7 +46,7 @@ def test_course_list_api_has_only_public_fields(client):
 
     response = client.get(LIST_URL)
 
-    assert response.json() == [
+    assert response.json()["results"] == [
         {
             "slug": "open",
             "title": "공개 교육",
@@ -98,7 +98,9 @@ def test_course_api_marks_closed_course_as_not_open(client):
     make_course(slug="last-day", application_deadline=date(2026, 3, 10))
     make_course(slug="no-deadline")
 
-    listed = {course["slug"]: course["is_open"] for course in client.get(LIST_URL).json()}
+    listed = {
+        course["slug"]: course["is_open"] for course in client.get(LIST_URL).json()["results"]
+    }
 
     assert listed == {"closed": False, "last-day": True, "no-deadline": True}
     assert client.get(detail_url("closed")).json()["is_open"] is False
@@ -109,3 +111,39 @@ def test_course_api_is_public(client):
 
     assert client.get(LIST_URL).status_code == 200
     assert client.get(detail_url("open")).status_code == 200
+
+
+def test_course03_list_api_is_paginated_six_per_page(client):
+    for number in range(1, 8):
+        make_course(slug=f"course-{number}")
+    make_course(slug="hidden", is_published=False)
+
+    first = client.get(LIST_URL).json()
+    second = client.get(LIST_URL, {"page": 2}).json()
+
+    # 공개된 교육 일곱 개가 여섯 개와 한 개로 나뉜다. 순서는 등록한 순서다.
+    assert first["count"] == 7
+    assert [course["slug"] for course in first["results"]] == [f"course-{n}" for n in range(1, 7)]
+    assert first["previous"] is None
+    assert first["next"].endswith("/api/v1/courses/?page=2")
+    assert [course["slug"] for course in second["results"]] == ["course-7"]
+    assert second["next"] is None
+
+
+@pytest.mark.parametrize("page", ["3", "0", "last", "abc"])
+def test_course03_list_api_missing_page_is_404(client, page):
+    make_course(slug="open")
+
+    response = client.get(LIST_URL, {"page": page})
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+
+
+def test_course03_list_api_ignores_page_size_parameter(client):
+    for number in range(1, 8):
+        make_course(slug=f"course-{number}")
+
+    body = client.get(LIST_URL, {"page_size": 100}).json()
+
+    assert len(body["results"]) == 6
