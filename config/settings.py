@@ -160,6 +160,9 @@ SPECTACULAR_SETTINGS = {
         "(세션 인증, CSRF 보호). 오류의 본문은 두 모양이다. "
         "400은 errors 아래에 입력란별 문구 목록, 그 밖은 code와 message다."
     ),
+    # 문서 화면의 스크립트는 버전을 고정한다. 평가하는 날에 다른 버전이 받아지지 않게 한다.
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14",
+    "SWAGGER_UI_FAVICON_HREF": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/favicon-32x32.png",
     "ENUM_NAME_OVERRIDES": {
         "ApplicationStatusEnum": "applications.models.Application.Status",
         "ExportJobStatusEnum": "exports.models.ExportJob.Status",
@@ -191,7 +194,6 @@ LOGIN_FAILURE_LIMIT = 10
 LOGIN_FAILURE_WINDOW_SECONDS = 600
 
 # 업무 설정
-# 연락 가능 날짜는 접수일부터 이 날수까지 받는다.
 # 연락 가능 날짜는 교육의 모집 마감일에서 이만큼 앞선 날까지 고를 수 있다.
 CONTACT_DATE_DEADLINE_GAP_DAYS = 7
 CONTACT_NOTICE_SEND_HOUR = 8

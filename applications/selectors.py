@@ -75,7 +75,7 @@ def with_notice_state(
     """신청마다 안내의 상태를 주석으로 붙인다.
 
     - notice_state_value: NOTICE_STATE_LABELS의 키 가운데 하나
-    - notice_error_kind: 지금 날짜의 가장 최근 실패 기록의 오류 종류(없으면 빈 문자열)
+    - notice_error_kind: 지금 날짜의 기록 가운데 가장 최근 실패한 시도의 오류 종류(없으면 빈 문자열)
 
     안내의 상태를 정하는 식은 여기 한 곳에만 있다. notice_state()와 목록의 mail 조건이
     이 식을 쓴다. 그래서 필터의 값은 칸에 그 값이 보이는 신청과 정확히 같다.
@@ -98,9 +98,9 @@ def with_notice_state(
     failed = has(status=ContactNotice.Status.FAILED)
     not_completed = ~Q(status=Application.Status.COMPLETED)
 
-    latest_failure = (
-        current.filter(status=ContactNotice.Status.FAILED).order_by("-id").values("error_kind")[:1]
-    )
+    # 실패로 끝난 기록과, 시도가 실패한 채 대기로 남은 기록의 가장 최근 오류다. 한두 번
+    # 실패한 채 날짜를 넘긴 자동 안내도 왜 실패했는지를 보여 준다.
+    latest_failure = current.exclude(error_kind="").order_by("-id").values("error_kind")[:1]
 
     # 위에서부터 먼저 맞는 것이 답이다.
     return queryset.annotate(
@@ -299,7 +299,7 @@ def contact_notices_of(application: Application) -> QuerySet[ContactNotice]:
 
 
 def notice_state(application: Application, today: date | None = None) -> str:
-    """안내의 상태 한 값. 화면의 "안내" 칸은 이 값을 쓴다. 문구는 NOTICE_STATE_LABELS다.
+    """안내의 상태 한 값. 화면의 "안내 메일" 칸은 이 값을 쓴다. 문구는 NOTICE_STATE_LABELS다.
 
     목록이나 get_application으로 얻은 신청은 주석의 값을 그대로 돌려준다. 그렇지 않거나
     날짜를 따로 주면 같은 식으로 한 번 조회한다.

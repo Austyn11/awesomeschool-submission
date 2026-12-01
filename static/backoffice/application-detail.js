@@ -1,4 +1,4 @@
-// 신청 상세의 동작. 저장, 안내 보내기, 삭제는 API를 부른다.
+// 신청 상세의 동작. 저장, 안내 메일 발송, 삭제는 API를 부른다.
 // 성공하면 페이지를 다시 불러온다. 이력과 안내의 값이 서버의 것과 같아야 하기 때문이다.
 // 실패하면 입력값을 그대로 두고 오류를 보여 준다(docs/spec.md 6절).
 (function () {
@@ -93,7 +93,12 @@
     clearErrors();
     var body = changedFields();
     if (!Object.keys(body).length) {
-      showMessage("바뀐 내용이 없습니다.", "");
+      // 메모는 상태를 바꿀 때의 이력에만 남는다. 메모만 적었으면 그 이유를 알린다.
+      var noteOnly = form.elements.note.value.trim() !== "";
+      showMessage(
+        noteOnly ? "메모는 상태를 바꿀 때 함께 저장됩니다. 상태를 바꾼 뒤 저장해 주세요." : "바뀐 내용이 없습니다.",
+        ""
+      );
       return;
     }
     setBusy(true);
@@ -171,6 +176,12 @@
   // 발송 버튼은 바로 보내지 않는다. 확인 창을 열고, 확인을 눌러야 요청한다.
   document.querySelector("[data-notice-send]").addEventListener("click", function () {
     clearErrors();
+    // 저장하지 않은 수정이 있으면 먼저 저장하게 한다. 메일은 저장된 주소로 나가고, 발송 뒤
+    // 화면을 다시 불러오면 고치던 값이 사라진다.
+    if (Object.keys(changedFields()).length) {
+      showMessage("저장하지 않은 수정이 있습니다. 먼저 저장한 뒤 발송해 주세요.", "error");
+      return;
+    }
     sendDialog.showModal();
   });
 

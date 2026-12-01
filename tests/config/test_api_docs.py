@@ -33,3 +33,11 @@ def test_api_docs_have_title_version_and_description(client):
     assert info["title"] == "교육 신청 관리 API"
     assert info["version"] == "1.0.0"
     assert "담당자" in info["description"]
+
+
+def test_api_docs_page_loads_a_pinned_script_version(client):
+    # 버전을 고정하지 않으면 평가하는 날에 다른 스크립트가 받아질 수 있다.
+    page = client.get("/api/docs/").content.decode()
+
+    assert "swagger-ui-dist@5.17.14/swagger-ui-bundle.js" in page
+    assert "@latest" not in page

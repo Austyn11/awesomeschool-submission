@@ -7,6 +7,7 @@
 from datetime import timedelta
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import render
@@ -50,7 +51,7 @@ COLUMNS = (
 
 
 def _notice_display(application: Application) -> dict:
-    """화면의 "안내" 칸. 값과 문구는 조회 함수의 것을 쓴다. 여기서 다시 계산하지 않는다."""
+    """화면의 "안내 메일" 칸. 값과 문구는 조회 함수의 것을 쓴다. 여기서 다시 계산하지 않는다."""
     state = selectors.notice_state(application)
     tone = failure_tone_of(application.notice_error_kind) if state == "failed" else None
     return {
@@ -185,6 +186,7 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             {"notice": notice, "failure_label": FAILURE_TONE_LABELS.get(notice.failure_tone(), "")}
             for notice in selectors.contact_notices_of(application)
         ]
+        tomorrow = timezone.localdate() + timedelta(days=1)
         context = {
             "application": application,
             **_notice_display(application),
@@ -194,7 +196,15 @@ class ApplicationDetailPageView(StaffRequiredMixin, View):
             "closed_label": selectors.CLOSED_LABEL,
             # 날짜 입력란의 min이다. max는 교육의 마지막 연락 가능 날짜다. 화면의 편의이고
             # 검증은 서비스가 한다.
-            "min_contact_date": timezone.localdate() + timedelta(days=1),
+            "min_contact_date": tomorrow,
+            # 모집이 닫혀 고를 날짜가 없는 경우. 입력란을 잠그고 이유를 보여 준다.
+            "date_range_is_empty": application.course.last_contact_date() < tomorrow,
+            "contact_date_gap_days": settings.CONTACT_DATE_DEADLINE_GAP_DAYS,
+            # 큐에 넣지 못해 대기로 남은 수동 요청이 있으면 언제 나가는지를 알려 준다.
+            "manual_notice_is_waiting": any(
+                row["notice"].kind == "manual" and row["notice"].status == "pending"
+                for row in notices
+            ),
             "list_url": _list_url_from(request),
         }
         return render(request, "backoffice/application_detail.html", context)

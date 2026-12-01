@@ -197,7 +197,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 
 **예외**(`common/errors.py`): `ValidationFailed(입력란별 문구)`는 400, `Conflict(코드, 문구, 부가 값)`는 409, 모델의 `DoesNotExist`는 404가 된다. 입력란에 속하지 않는 오류의 이름은 `NON_FIELD`다. 응답의 모양은 spec 7절에 있다. CSRF 검사에 걸린 API 요청은 `common.api.csrf_failure`가 다른 403과 같은 본문으로 답한다(설정의 `CSRF_FAILURE_VIEW`).
 
-**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_MAX_DAYS=90`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
+**설정값**: `LOGIN_FAILURE_LIMIT=10`, `LOGIN_FAILURE_WINDOW_SECONDS=600`(워커마다), `CONTACT_NOTICE_SEND_HOUR=8`, `CONTACT_NOTICE_MAX_ATTEMPTS=3`, `CONTACT_NOTICE_RETRY_MINUTES=5`, `CONTACT_DATE_DEADLINE_GAP_DAYS=7`, `SHEETS_EXPORT_MAX_ROWS=2000`, `EXPORT_STALE_MINUTES=2`, `APPLICATION_THROTTLE_RATE="100/hour"`(워커마다), `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`.
 
 ## 4. 0단계
 
@@ -246,7 +246,7 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: 로그인 화면, 신청 목록(검색, 필터, 정렬, 페이지, 상태 바로 바꾸기), 신청 상세(수정, 이력, 안내 기록, 안내 메일 발송, 확인 창을 거치는 삭제), 담당자 전용 신청 API.
 - **부르는 것**: `list_applications`, `get_application`, `notice_state`, `update_application`, `delete_application`, `request_manual_notice`.
 - **규칙**: spec 3절, 5절, 6절의 관리자 화면과 "변경 뒤 목록의 일관성", 7절, 8절의 "안내의 상태"와 수동 발송.
-- **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 셋(MAIL-07의 API 쪽), 목록 조각의 갱신.
+- **테스트**: 로그인하지 않은 접근(AUTH-01의 API와 화면), 목록의 파라미터와 오류 표, 수정·삭제의 응답과 지운 번호의 404, 수동 발송의 202와 409 둘(MAIL-07의 API 쪽), 목록 조각의 갱신.
 - **D와 만나는 곳**: 내보내기 영역은 D의 템플릿 조각(`templates/exports/_panel.html`)을 끼워 넣는다. 조각의 이름은 0단계가 정한다. B는 조각에 값을 넘기지 않는다. 조각은 템플릿 문맥의 `request`만 쓰고, 설정 여부는 자기 템플릿 태그(`exports/templatetags/`)로 읽는다.
 
 ### C. 메일
@@ -271,9 +271,9 @@ docs/spec.md, docs/plan.md, docs/verification.md, docs/plans/, docs/aws.md, docs
 - **만드는 것**: `seed_demo` 명령과 `--reset`, 샘플 이미지(PNG).
 - **합칠 때**: `docker/init.sh`가 `seed_demo`를 그대로 실행한다. 명령이 없거나 실패하면 초기화가 실패한다(합치면서 "명령이 있을 때만"의 확인을 지웠다).
 - **규칙**: spec 11절.
-- **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내의 여섯 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
+- **테스트**: 두 번 실행해도 중복이 없음, 담당자가 고친 신청과 비밀번호를 되돌리지 않음, 안내 메일의 네 상태가 모두 있음, 날짜가 실행한 날 기준, `--reset`이 샘플 신청만 다시 만듦, 적재 중 메일이 나가지 않음.
 - 샘플 신청은 명령 안의 고정된 이메일 목록으로 구분한다. 모델에 샘플 표시를 두지 않는다. 담당자가 샘플 신청의 이메일을 고치면 그 신청은 더는 샘플이 아니다. 다음 실행이 그 이메일의 샘플을 새로 만들고 `--reset`은 고친 신청을 지우지 않는다.
-- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이고 `--reset`도 교육은 다시 만들지 않는다. 모집 마감일은 처음 만든 날로부터 30일에서 120일 사이다. 신청은 모집 마감 8일 전까지 받으므로, 처음 만든 날로부터 22일이 지나면 닫히는 교육이 생기고 112일이 지나면 모두 닫힌다. 그 뒤에 다시 보려면 DB를 비우고 다시 띄운다.
+- 이미 있는 교육은 고치지 않는다. 마감일은 처음 만든 날 기준이고 `--reset`도 교육은 다시 만들지 않는다. 모집 중인 교육의 모집 마감일은 처음 만든 날로부터 30일에서 120일 사이다(마감된 교육 하나는 전날이 마감일이다). 신청은 모집 마감 8일 전까지 받으므로, 처음 만든 날로부터 22일이 지나면 닫히는 교육이 생기고 112일이 지나면 모두 닫힌다. 그 뒤에 다시 보려면 DB를 비우고 다시 띄운다.
 
 ### F. 문서
 

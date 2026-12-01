@@ -118,7 +118,7 @@ class ContactNotice(models.Model):
         Application, on_delete=models.CASCADE, related_name="contact_notices"
     )
     # 이 안내가 대상으로 하는 연락 가능 날짜. 실행한 날짜가 아니다.
-    # 수동은 요청한 때의 연락 가능 날짜다.
+    # 수동은 요청한 때의 연락 가능 날짜다. 대기 중에 신청의 날짜가 바뀌면 따라 옮긴다.
     target_date = models.DateField("기준 날짜")
     kind = models.CharField("구분", max_length=10, choices=Kind)
     requested_by = models.ForeignKey(

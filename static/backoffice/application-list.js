@@ -118,7 +118,7 @@
     // 줄의 어디를 눌러도 그 신청의 상세로 간다. 줄 안의 링크와 상태 선택 상자는 제 일을
     // 하게 두고, 글자를 끌어서 고르는 중이면 넘어가지 않는다.
     var row = event.target.closest("tr[data-row-link]");
-    if (!row || event.target.closest("a, select, button, input, label")) return;
+    if (!row || event.target.closest("a, select, button, input, label, [data-no-row-link]")) return;
     if (String(window.getSelection())) return;
     var target = row.querySelector("a[data-row-target]");
     if (target) window.location.assign(target.href);

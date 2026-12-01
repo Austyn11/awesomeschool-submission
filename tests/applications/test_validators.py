@@ -3,7 +3,12 @@
 import pytest
 from rest_framework import serializers
 
-from applications.validators import MSG_NAME_CHARACTERS, MSG_NAME_PERIOD, validate_person_name
+from applications.validators import (
+    MSG_NAME_CHARACTERS,
+    MSG_NAME_NO_LETTER,
+    MSG_NAME_PERIOD,
+    validate_person_name,
+)
 
 
 @pytest.mark.parametrize(
@@ -71,3 +76,45 @@ def test_app08_period_must_be_followed_by_a_space_or_end_the_name(name):
         validate_person_name(name)
 
     assert caught.value.detail == [MSG_NAME_PERIOD]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # 기호만 있는 이름
+        "-",
+        "'",
+        ".",
+        "···",
+        "- -",
+        # 글자 없이 붙는 부호만 있는 이름
+        "\u0301",
+    ],
+)
+def test_app08_name_needs_at_least_one_visible_letter(name):
+    # 받는 글자만으로 되어 있어도 읽을 글자가 없으면 이름이 아니다. 목록과 메일에 빈 이름으로 나온다.
+    with pytest.raises(serializers.ValidationError) as caught:
+        validate_person_name(name)
+
+    assert caught.value.detail == [MSG_NAME_NO_LETTER]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Martin Luther King, Jr.",
+        "김민수 (Minsu Kim)",
+        "山田\u3000太郎",
+        # 보이지 않는 한글 채움 문자. 글자로 분류되지만 화면에는 빈칸이다.
+        "홍\u3164길동",
+        "\u3164",
+        "\u115f\u1160",
+        "\uffa0",
+    ],
+)
+def test_app08_comma_parentheses_fullwidth_space_and_fillers_are_rejected(name):
+    # 쉼표, 괄호, 전각 띄어쓰기는 받지 않기로 했다. 채움 문자는 글자 사이에 있어도 받지 않는다.
+    with pytest.raises(serializers.ValidationError) as caught:
+        validate_person_name(name)
+
+    assert caught.value.detail == [MSG_NAME_CHARACTERS]

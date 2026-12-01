@@ -176,10 +176,6 @@
   padding: var(--space-1) var(--space-2);
 }
 
-.bo-table input[type="checkbox"] {
-  width: 1.1rem;
-  height: 1.1rem;
-}
 
 .bo-empty {
   padding: var(--space-8) var(--space-4);
@@ -324,6 +320,7 @@
   background: var(--color-background);
 }
 
-.bo-table tbody tr[data-row-link] select {
+.bo-table tbody tr[data-row-link] select,
+.bo-table tbody tr[data-row-link] [data-no-row-link] {
   cursor: auto;
 }

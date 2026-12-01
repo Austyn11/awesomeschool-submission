@@ -108,3 +108,16 @@ def test_mail06_completed_application_with_overdue_pending_record_is_not_failed(
     make_notice(application)
 
     assert notice_state(get_application(application.pk)) == "missed"
+
+
+def test_mail06_overdue_pending_notice_keeps_the_kind_of_its_failed_attempts():
+    # 한두 번 실패한 채 날짜를 넘긴 자동 안내다. 실패로 보이고, 왜 실패했는지도 남아 있다.
+    application = make_application(contact_date=date(2026, 3, 9))
+    notice = make_notice(application)
+    notice.record_failure("SMTPRecipientsRefused")
+    assert notice.status == "pending"
+
+    (row,) = list_applications()
+
+    assert row.notice_state_value == "failed"
+    assert failure_tone_of(row.notice_error_kind) == "address"

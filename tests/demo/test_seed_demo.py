@@ -245,3 +245,13 @@ def test_app10_seed_shows_closed_applications_and_a_reapplication():
     # 진행 중인 신청은 교육과 이메일마다 하나다.
     active = [(row.course_id, row.email) for row in list_applications() if row.is_active_on(TODAY)]
     assert len(active) == len(set(active))
+
+
+def test_seed_course_texts_do_not_mention_being_unpublished():
+    # 공개 여부는 없다. 포털에 보이는 교육이 스스로 비공개라고 말하지 않는다.
+    seed()
+
+    for course in Course.objects.all():
+        text = course.summary + course.description
+        assert "공개하지 않은" not in text, course.slug
+        assert "개설을 준비" not in text, course.slug

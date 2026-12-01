@@ -671,3 +671,53 @@ def test_detail_page_date_input_only_offers_dates_in_range(staff_client):
     field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
     assert 'min="2026-03-11"' in field
     assert 'max="2026-06-08"' in field
+
+
+def test_list_page_empty_row_spans_the_eight_columns(staff_client):
+    page = html(staff_client.get(LIST_URL))
+
+    assert 'colspan="8" class="bo-empty"' in page
+
+
+def test_list_page_email_cell_is_left_out_of_row_click(staff_client):
+    # 이메일은 두 번 눌러 골라 복사할 수 있어야 한다.
+    make_application(email="copy@example.com")
+
+    page = html(staff_client.get(LIST_URL))
+
+    assert "<td data-no-row-link>copy@example.com</td>" in page
+
+
+def test_detail_page_locks_date_when_no_date_can_be_chosen(staff_client):
+    # 오늘은 2026-03-10이다. 모집 마감이 3월 17일이면 마지막 연락 가능 날짜가 오늘이라
+    # 내일 이후로 옮길 날짜가 없다. 고를 수 있다고 안내하지 않고 이유를 보여 준다.
+    course = make_course(application_deadline=date(2026, 3, 17))
+    application = make_application(course=course, contact_date=date(2026, 3, 10))
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+
+    field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
+    assert " disabled" in field
+    assert "그 날짜가 지나 옮길 수 없습니다" in page
+    assert "까지 고를 수 있습니다" not in page
+
+
+def test_detail_page_tells_when_a_manual_notice_is_still_waiting(staff_client, staff):
+    application = make_application()
+    assert "발송을 기다리는 안내 메일이 있습니다" not in html(
+        staff_client.get(f"/manage/applications/{application.pk}/")
+    )
+
+    make_notice(application, kind="manual", status="pending", requested_by=staff)
+
+    page = html(staff_client.get(f"/manage/applications/{application.pk}/"))
+    assert "발송을 기다리는 안내 메일이 있습니다" in page
+
+
+def test_staff_not_found_page_links_back_to_the_application_list(staff_client):
+    response = staff_client.get("/manage/applications/999999/")
+
+    assert response.status_code == 404
+    page = html(response)
+    assert 'href="/manage/"' in page
+    assert "신청 목록으로" in page

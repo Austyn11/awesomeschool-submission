@@ -167,7 +167,7 @@ class ApplicationPageSerializer(serializers.Serializer):
     results = ApplicationSerializer(many=True)
 
 
-# 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜, 한도)은 서비스가 본다.
+# 입력. 형식만 본다. 업무 규칙(중복 이메일, 날짜의 범위)은 서비스가 본다.
 
 MSG_UNKNOWN_FIELD = "고칠 수 없는 항목입니다."
 
@@ -207,7 +207,7 @@ class NoticeRequestSerializer(serializers.Serializer):
 
 
 class NoticeStateSerializer(serializers.Serializer):
-    """수동 발송을 요청한 뒤의 안내의 값. 화면이 그 행의 "안내" 칸을 바로 고칠 수 있다."""
+    """수동 발송을 요청한 뒤의 안내 메일의 값."""
 
     notice_state = serializers.ChoiceField(choices=list(selectors.NOTICE_STATE_LABELS))
     notice_label = serializers.CharField(allow_blank=True)

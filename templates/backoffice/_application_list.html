@@ -35,7 +35,8 @@
           <td><a href="{% url 'backoffice:application-detail' application.pk %}?next={{ current_url|urlencode:'' }}" data-row-target>{{ application.pk }}</a></td>
           <td class="bo-table__wrap">{{ application.course.title }}</td>
           <td>{{ application.name }}</td>
-          <td>{{ application.email }}</td>
+          {# 이메일은 두 번 눌러 골라 복사할 수 있게 줄 누름에서 뺀다. #}
+          <td data-no-row-link>{{ application.email }}</td>
           <td>{{ application.contact_date|date:"Y-m-d" }}</td>
           <td>
             {# 미처리 신청은 상태를 바꿀 수 없다. 고르는 칸 대신 표시만 둔다. #}
@@ -60,7 +61,7 @@
         </tr>
         {% endwith %}
         {% empty %}
-        <tr><td colspan="9" class="bo-empty">조건에 맞는 신청이 없습니다.</td></tr>
+        <tr><td colspan="8" class="bo-empty">조건에 맞는 신청이 없습니다.</td></tr>
         {% endfor %}
       </tbody>
     </table>
