@@ -550,7 +550,7 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
     assert "data-save" in page
 
 
-def test_app10_completed_application_after_its_date_locks_date_and_status_only(staff_client):
+def test_app10_completed_application_after_the_deadline_locks_date_and_status_only(staff_client):
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
     )
@@ -566,7 +566,7 @@ def test_app10_completed_application_after_its_date_locks_date_and_status_only(s
     assert "data-save" in page
 
 
-def test_app10_list_page_has_no_status_select_for_completed_application_after_its_date(
+def test_app10_list_page_has_no_status_select_for_completed_application_after_the_deadline(
     staff_client,
 ):
     make_application(course=make_closed_course(), contact_date=YESTERDAY, status="completed")
@@ -710,7 +710,7 @@ def test_detail_page_locks_date_when_no_date_can_be_chosen(staff_client):
 
     field = re.search(r'<input type="date" id="edit-contact-date"[^>]*>', page).group(0)
     assert " disabled" in field
-    assert "그 날짜가 지나 옮길 수 없습니다" in page
+    assert "고를 수 있는 날짜가 남지 않아 옮길 수 없습니다" in page
     assert "까지 고를 수 있습니다" not in page
 
 

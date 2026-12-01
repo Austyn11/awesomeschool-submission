@@ -36,7 +36,7 @@ class Application(models.Model):
         constraints = [
             # 진행 중인 신청이 하나인지는 서비스가 본다. "진행 중"은 오늘의 날짜에 따라 달라져
             # 제약으로 적을 수 없다. 이 제약은 같은 신청이 동시에 두 번 들어오는 것을 막는다.
-            # 내용이 같으면 날짜도 같다. 끝난 신청 뒤의 재신청은 날짜가 달라 걸리지 않는다.
+            # 내용이 같으면 날짜도 같다. 완료된 신청 뒤의 재신청은 날짜가 다르면 걸리지 않는다.
             models.UniqueConstraint(
                 fields=["course", "email", "contact_date"],
                 name="applications_application_unique_course_email_date",

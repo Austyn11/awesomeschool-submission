@@ -54,11 +54,11 @@
       </div>
       <div class="bo-field">
         <label for="edit-contact-date">연락 가능 날짜</label>
-        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" min="{{ min_contact_date|date:'Y-m-d' }}" max="{{ application.course.last_contact_date|date:'Y-m-d' }}" required{% if application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% elif date_range_is_empty %} disabled aria-describedby="date-range-reason"{% endif %}>
+        <input type="date" id="edit-contact-date" name="contact_date" value="{{ application.contact_date|date:'Y-m-d' }}" min="{{ min_contact_date|date:'Y-m-d' }}" max="{{ application.course.last_contact_date|date:'Y-m-d' }}" required{% if application.is_closed %} disabled{% elif application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% elif date_range_is_empty %} disabled aria-describedby="date-range-reason"{% endif %}>
         {# 잠긴 입력란에는 고를 수 있다는 안내를 붙이지 않는다. #}
         {% if application.is_deadline_passed or application.is_closed %}
         {% elif date_range_is_empty %}
-        <p class="field-hint" id="date-range-reason">연락 가능 날짜는 모집 마감 {{ contact_date_gap_days }}일 전인 {{ application.course.last_contact_date|date:"Y년 n월 j일" }}까지입니다. 그 날짜가 지나 옮길 수 없습니다.</p>
+        <p class="field-hint" id="date-range-reason">연락 가능 날짜는 모집 마감 {{ contact_date_gap_days }}일 전인 {{ application.course.last_contact_date|date:"Y년 n월 j일" }}까지입니다. 고를 수 있는 날짜가 남지 않아 옮길 수 없습니다.</p>
         {% else %}
         <p class="field-hint">내일부터 {{ application.course.last_contact_date|date:"Y년 n월 j일" }}(모집 마감 {{ contact_date_gap_days }}일 전)까지 고를 수 있습니다.</p>
         {% endif %}
@@ -66,7 +66,7 @@
       </div>
       <div class="bo-field">
         <label for="edit-status">상태</label>
-        <select id="edit-status" name="status"{% if application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
+        <select id="edit-status" name="status"{% if application.is_closed %} disabled{% elif application.is_deadline_passed %} disabled aria-describedby="date-passed-reason"{% endif %}>
           {% for value, label in status_choices %}
           <option value="{{ value }}" {% if value == application.status %}selected{% endif %}>{{ label }}</option>
           {% endfor %}

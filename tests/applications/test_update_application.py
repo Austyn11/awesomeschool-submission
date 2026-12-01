@@ -329,7 +329,7 @@ def test_app10_request_that_changes_nothing_on_closed_application_is_not_rejecte
     update(application, staff, name="그대로", status="received")
 
 
-def test_app10_completed_application_with_past_date_can_change_its_contents(staff):
+def test_app10_completed_application_after_the_deadline_can_change_its_contents(staff):
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
     )
@@ -345,7 +345,7 @@ def test_app10_completed_application_with_past_date_can_change_its_contents(staf
 
 
 @pytest.mark.parametrize("status", ["received", "reviewing"])
-def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, status):
+def test_app10_completed_application_after_the_deadline_cannot_be_reopened(staff, status):
     # 모집 마감일이 지난 신청은 완료됐어도 상태를 되돌릴 수 없다.
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
@@ -365,8 +365,8 @@ def test_app10_completed_application_with_past_date_cannot_be_reopened(staff, st
         {"status": "received", "contact_date": TOMORROW},
     ],
 )
-def test_app10_date_of_completed_application_cannot_change_after_it_passed(staff, changes):
-    # 날짜가 지나면 담당자도 날짜를 고칠 수 없다. 날짜를 옮겨 되돌리는 길도 없다.
+def test_app10_date_of_completed_application_cannot_change_after_the_deadline(staff, changes):
+    # 모집 마감일이 지나면 담당자도 날짜를 고칠 수 없다. 날짜를 옮겨 되돌리는 길도 없다.
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
     )
@@ -377,8 +377,8 @@ def test_app10_date_of_completed_application_cannot_change_after_it_passed(staff
     assert (application.status, application.contact_date) == ("completed", YESTERDAY)
 
 
-def test_app10_date_of_completed_application_can_change_until_its_date(staff):
-    # 날짜 당일까지는 고칠 수 있다.
+def test_app10_date_of_completed_application_can_change_before_the_deadline(staff):
+    # 모집 마감일 전에는 완료된 신청의 날짜도 고칠 수 있다.
     application = make_application(contact_date=TODAY, status="completed")
 
     update(application, staff, contact_date=TOMORROW)

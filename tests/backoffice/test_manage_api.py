@@ -808,7 +808,7 @@ def test_app10_patch_on_closed_application_is_409_with_code(staff_client):
     assert (current.name, current.status) == ("그대로", "received")
 
 
-def test_app10_reopening_completed_application_after_its_date_is_409(staff_client):
+def test_app10_reopening_completed_application_after_the_deadline_is_409(staff_client):
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
     )

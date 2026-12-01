@@ -76,7 +76,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(
         serializers.BooleanField(
-            help_text="미처리 신청인가. 완료되지 않은 채 연락 가능 날짜가 지났다. 고칠 수 없다"
+            help_text="미처리 신청인가. 완료되지 않은 채 교육의 모집 마감일이 지났다. 고칠 수 없다"
         )
     )
     def get_is_closed(self, application) -> bool:

@@ -231,11 +231,11 @@ def test_sample_emails_are_fixed_and_unique():
 def test_app10_seed_shows_closed_applications_and_a_reapplication_after_completion():
     seed()
 
-    # 미처리는 완료되지 않은 채 모집 마감일이 지난 신청이다. 마감된 교육의 신청에만 있다.
+    # 미처리는 완료되지 않은 채 모집 마감일이 지난 신청이다. 모집 마감일이 지난 교육의 신청에만 있다.
     closed = list(list_applications({"status": "closed"}))
     assert closed
     assert all(row.course.application_deadline < TODAY for row in closed)
-    # 연락 가능 날짜가 지났어도 모집 중인 교육의 신청은 미처리가 아니다.
+    # 연락 가능 날짜가 지났어도 모집 마감일이 지나지 않은 교육의 신청은 미처리가 아니다.
     overdue = [
         row
         for row in list_applications()

@@ -19,7 +19,7 @@ def test_app01_same_course_email_and_contact_date_violates_unique_constraint():
 
 
 def test_app01_same_course_and_email_with_another_date_is_allowed_by_database():
-    # 끝난 신청 뒤의 재신청이다. 진행 중인 신청이 하나인지는 서비스가 본다.
+    # 완료된 신청 뒤의 재신청이다. 진행 중인 신청이 하나인지는 서비스가 본다.
     course = make_course()
     make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 12))
     make_application(course=course, email="kim@example.com", contact_date=date(2026, 3, 13))
