@@ -9,7 +9,7 @@
 
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -216,8 +216,9 @@ def request_manual_notice(
 ) -> ContactNotice:
     """안내의 수동 발송을 요청한다(docs/spec.md 8절 "수동 발송").
 
-    대기 기록 한 건을 만들고 누른 담당자를 적는다. 그 자리에서 보내지 않는다. 다음 정기
-    실행이 보낸다. 완료된 신청에도 보낼 수 있고, 신청의 상태는 바뀌지 않는다.
+    대기 기록 한 건을 만들고 누른 담당자를 적는다. 여기서 보내지도, 큐에 넣지도 않는다.
+    부르는 쪽(뷰)이 저장이 끝난 뒤 큐에 넣고, 넣지 못하면 다음 정기 실행이 보낸다. 완료된
+    신청에도 보낼 수 있고, 신청의 상태는 바뀌지 않는다.
 
     거절하는 순서는 보내는 중인 요청, 확인 없는 재발송, 하루 한도다.
     """
@@ -272,6 +273,9 @@ def request_manual_notice(
 class ManualNoticesResult:
     requested: int
     skipped: int
+    # 새로 만든 대기 기록의 번호. 부르는 쪽이 저장이 끝난 뒤 큐에 넣는 데 쓴다.
+    # 결과의 비교에는 넣지 않는다. 결과는 건수다.
+    notice_ids: tuple[int, ...] = field(default=(), compare=False)
 
 
 def request_manual_notices(*, application_ids: Sequence[int], actor) -> ManualNoticesResult:
@@ -285,19 +289,23 @@ def request_manual_notices(*, application_ids: Sequence[int], actor) -> ManualNo
     if len(ids) > limit:
         raise ValidationFailed({"application_ids": [MSG_BULK_LIMIT.format(limit=limit)]})
 
-    requested = 0
+    notice_ids: list[int] = []
     for application_id in ids:
         try:
             with transaction.atomic():
                 application = Application.objects.select_for_update().get(pk=application_id)
                 if notice_state(application) not in MAIL_FILTERS:
                     continue
-                request_manual_notice(application_id=application_id, actor=actor)
+                notice = request_manual_notice(application_id=application_id, actor=actor)
         except (Application.DoesNotExist, Conflict):
             continue
-        requested += 1
+        notice_ids.append(notice.pk)
 
-    result = ManualNoticesResult(requested=requested, skipped=len(ids) - requested)
+    result = ManualNoticesResult(
+        requested=len(notice_ids),
+        skipped=len(ids) - len(notice_ids),
+        notice_ids=tuple(notice_ids),
+    )
     logger.info(
         "manual notices requested by=%s requested=%s skipped=%s",
         actor.pk,
