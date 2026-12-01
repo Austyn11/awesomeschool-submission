@@ -8,11 +8,12 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from .forms import EmailAuthenticationForm
+from .views import LoginView
 
 urlpatterns = [
     path(
         "login/",
-        auth_views.LoginView.as_view(
+        LoginView.as_view(
             authentication_form=EmailAuthenticationForm,
             template_name="registration/login.html",
             redirect_authenticated_user=True,

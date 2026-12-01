@@ -6,6 +6,9 @@
   <form method="post" action="{% url 'login' %}" novalidate>
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% if throttle_message %}
+    <p class="bo-message bo-message--error" role="alert">{{ throttle_message }}</p>
+    {% endif %}
     {% for error in form.non_field_errors %}
     <p class="bo-message bo-message--error" role="alert">{{ error }}</p>
     {% endfor %}

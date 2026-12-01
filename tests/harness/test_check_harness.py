@@ -61,3 +61,36 @@ def test_harness_check_rejects_duplicate_rule(temp_repo):
 
     assert result.returncode == 1
     assert "COURSE-01" in result.stdout
+
+
+def point_rule_at(temp_repo, rule, cell):
+    path = temp_repo / "docs/verification.md"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    index = next(i for i, line in enumerate(lines) if line.startswith(f"| {rule} |"))
+    cells = lines[index].split("|")
+    cells[3] = f" {cell} "
+    lines[index] = "|".join(cells)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_harness_check_rejects_file_without_a_test_of_that_rule(temp_repo):
+    # 파일은 있지만 그 안에 그 규칙의 이름으로 시작하는 테스트가 없다. 표가 "확인한다"고
+    # 말하는데 확인하는 테스트가 없는 상태다.
+    write(temp_repo, "tests/portal/test_other.py", "def test_something():\n    pass\n")
+    point_rule_at(temp_repo, "COURSE-01", "`test_other`")
+
+    result = harness_check(temp_repo)
+
+    assert result.returncode == 1
+    assert "COURSE-01" in result.stdout
+    assert "test_other" in result.stdout
+
+
+def test_harness_check_accepts_rule_test_in_any_file_of_that_name(temp_repo):
+    # 같은 이름의 파일이 여러 폴더에 있으면 그중 하나에 있으면 된다.
+    name = "test_" + "course01_listed"
+    write(temp_repo, "tests/portal/test_shared.py", "def test_something():\n    pass\n")
+    write(temp_repo, "tests/backoffice/test_shared.py", f"def {name}():\n    pass\n")
+    point_rule_at(temp_repo, "COURSE-01", "`test_shared`")
+
+    assert harness_check(temp_repo).returncode == 0

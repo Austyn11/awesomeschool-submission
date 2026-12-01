@@ -25,7 +25,7 @@ ROUTES = [
         "backoffice:application-detail",
         {"pk": 7},
     ),
-    ("/manage/login/", "django.contrib.auth.views", "LoginView", "login", {}),
+    ("/manage/login/", "accounts.views", "LoginView", "login", {}),
     ("/manage/logout/", "django.contrib.auth.views", "LogoutView", "logout", {}),
     ("/api/v1/courses/", "courses.api", "CourseListAPIView", "api-course-list", {}),
     (
