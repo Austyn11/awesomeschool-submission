@@ -112,6 +112,8 @@
   // 초점이 떠날 때 저장한다. Esc는 원래 값으로 되돌린다.
   var KEYBOARD_CHANGE_MS = 150;
   var lastKeyAt = 0;
+  // 펼친 목록에서 Enter나 띄어쓰기로 고른 값은 고른 것이므로 바로 저장한다.
+  var lastCommitKeyAt = 0;
 
   function settleStatus(select) {
     if (!select.dataset.pending) return;
@@ -122,8 +124,9 @@
   region.addEventListener("keydown", function (event) {
     var select = event.target;
     if (!select.matches || !select.matches("[data-status-select]")) return;
-    if (event.key === "Enter") {
-      if (select.dataset.pending) {
+    if (event.key === "Enter" || event.key === " ") {
+      lastCommitKeyAt = Date.now();
+      if (event.key === "Enter" && select.dataset.pending) {
         event.preventDefault();
         settleStatus(select);
       }
@@ -149,7 +152,8 @@
   region.addEventListener("change", function (event) {
     var select = event.target;
     if (!select.matches("[data-status-select]")) return;
-    if (Date.now() - lastKeyAt < KEYBOARD_CHANGE_MS) {
+    var now = Date.now();
+    if (now - lastKeyAt < KEYBOARD_CHANGE_MS && now - lastCommitKeyAt >= KEYBOARD_CHANGE_MS) {
       select.dataset.pending = "1";
       showMessage("Enter를 누르거나 다른 곳으로 옮기면 상태를 저장합니다. Esc는 되돌립니다.", "info");
       return;
