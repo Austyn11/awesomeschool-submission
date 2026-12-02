@@ -131,11 +131,18 @@ Celery에는 실행만 맡겼다. 무엇을 보낼지, 몇 번 시도했는지, 
 
 ## 문서
 
+**평가자가 볼 문서는 아래 넷이다.** 직접 정리했고, 이 README와 함께 읽으면 된다.
+
 | 문서 | 내용 |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 구조와 흐름의 그림: 아키텍처, 서비스 흐름, ERD, 상태 |
 | [INTEGRATIONS.md](INTEGRATIONS.md) | Google Sheets 내보내기와 실제 메일 발송을 켜는 방법 |
 | [AWS.md](AWS.md) | AWS 사용 계획: 규모의 세 단계마다 무엇을 쓸지 |
 | [AI_USAGE.md](AI_USAGE.md) | AI 도구의 사용 내역: 무엇을 맡겼고 결과를 어떻게 검증했는지 |
-| [docs/*.md](docs/) | 에이전트가 작성한 문서: 업무 규칙과 API([spec](docs/spec.md)), 구조와 단계([plan](docs/plan.md)), 규칙과 테스트의 연결과 검증 기록([verification](docs/verification.md)), AWS 사용 계획([aws](docs/aws.md)), AI 도구를 쓴 방식([ai-usage](docs/ai-usage.md)) |
-| [AGENTS.md](AGENTS.md) | 작업 원칙과 명령 |
+
+그 밖의 문서는 작업하면서 AI 에이전트가 쓰고 따른 것이다. 근거나 기록을 더 보고 싶을 때 참고한다.
+
+| 문서 | 내용 |
+|---|---|
+| [docs/*.md](docs/) | 업무 규칙과 API([spec](docs/spec.md)), 구조와 단계([plan](docs/plan.md)), 규칙과 테스트의 연결과 검증 기록([verification](docs/verification.md)), AWS 사용 계획의 근거([aws](docs/aws.md)), AI 도구를 쓴 방식의 기록([ai-usage](docs/ai-usage.md)) |
+| [AGENTS.md](AGENTS.md) | 에이전트가 따르는 작업 원칙과 명령 |
