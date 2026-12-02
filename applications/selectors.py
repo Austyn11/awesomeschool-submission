@@ -132,8 +132,7 @@ def with_closed_state(
     같은 식이다. 값은 저장하지 않는다. 날짜가 바뀌면 조회의 결과가 바뀐다.
     """
     today = today or timezone.localdate()
-    # 모집 마감일이 지난 신청은 완료됐어도 날짜와 상태를 고칠 수 없다. 화면이 입력란을 잠그는
-    # 데 쓴다.
+    # 모집 마감일이 지난 신청은 완료됐어도 고칠 수 없다. 화면이 입력란을 잠그는 데 쓴다.
     passed = Q(course__application_deadline__lt=today)
     closed = ~Q(status=Application.Status.COMPLETED) & passed
     return queryset.annotate(

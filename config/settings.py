@@ -203,7 +203,7 @@ CONTACT_NOTICE_MAX_ATTEMPTS = 3
 # 정하고, 이 값은 밀린 작업이 한꺼번에 돌 때 시도가 연달아 세어지는 것을 막는다.
 CONTACT_NOTICE_RETRY_MINUTES = 5
 SHEETS_EXPORT_MAX_ROWS = 2000
-# 시작한 지 이만큼 지난 실행중 기록은 멈춘 것으로 본다. 요청의 제한 시간(35초)보다 넉넉히 길다.
+# 시작한 지 이만큼 지난 실행중 기록은 멈춘 것으로 본다. 내보내기의 마감(25초)과 Nginx가 응답을 기다리는 시간(35초)보다 넉넉히 길다.
 EXPORT_STALE_MINUTES = 2
 # 캐시가 프로세스 안의 메모리라 Gunicorn 워커마다 따로 센다. 워커가 둘이면 한 IP의 상한은 100건에서 200건 사이다.
 APPLICATION_THROTTLE_RATE = "100/hour"

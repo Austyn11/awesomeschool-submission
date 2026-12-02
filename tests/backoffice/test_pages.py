@@ -550,7 +550,9 @@ def test_app10_detail_page_of_active_application_is_editable(staff_client):
     assert "data-save" in page
 
 
-def test_app10_completed_application_after_the_deadline_locks_date_and_status_only(staff_client):
+def test_app10_detail_page_of_completed_application_after_the_deadline_locks_the_form(
+    staff_client,
+):
     application = make_application(
         course=make_closed_course(), contact_date=YESTERDAY, status="completed"
     )
@@ -558,12 +560,12 @@ def test_app10_completed_application_after_the_deadline_locks_date_and_status_on
     page = html(staff_client.get(detail_url(application)))
 
     assert "모집 마감일이 지난 신청입니다" in page
-    assert re.search(r'id="edit-contact-date"[^>]*disabled', page)
-    assert re.search(r'id="edit-status"[^>]*disabled', page)
-    # 이름, 이메일, 주소는 고칠 수 있다.
-    assert "<fieldset disabled" not in page
-    assert not re.search(r'id="edit-name"[^>]*disabled', page)
-    assert "data-save" in page
+    assert "미처리 신청입니다" not in page
+    assert "<fieldset disabled" in page
+    assert "data-save" not in page
+    # 삭제와 안내 보내기는 그대로 쓸 수 있다.
+    assert "data-notice-send" in page
+    assert "data-delete-open" in page
 
 
 def test_app10_list_page_has_no_status_select_for_completed_application_after_the_deadline(
