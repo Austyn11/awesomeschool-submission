@@ -15,7 +15,7 @@ Docker만 있으면 된다. 비밀값이나 설정 파일 없이 실행된다.
 docker compose up --build -d --wait
 ```
 
-처음에는 이미지를 만드느라 1~2분 걸린다. 명령이 끝나면 아래 주소가 열린다. 샘플 데이터(교육 8개, 신청 21건, 담당자 계정 1개)는 처음 띄울 때 자동으로 들어간다.
+처음에는 이미지를 만드느라 몇 분 걸린다. 명령이 끝나면 아래 주소가 열린다. 샘플 데이터(교육 8개, 신청 21건, 담당자 계정 1개)는 처음 띄울 때 자동으로 들어간다.
 
 | 주소 | 내용 |
 |---|---|
@@ -24,7 +24,11 @@ docker compose up --build -d --wait
 | http://localhost:8000/api/docs/ | API 문서. 스크립트를 외부(CDN)에서 받으므로 인터넷이 필요하다 |
 | http://localhost:8025/ | Mailpit. 서비스가 보낸 메일이 여기에 쌓이고 실제로는 나가지 않는다 |
 
-포트가 겹쳐 뜨지 않으면 `.env.example`을 `.env`로 복사해 `WEB_PORT`(기본 8000), `MAILPIT_PORT`(8025), `POSTGRES_PORT`(54329)를 바꾼다.
+> [!NOTE]
+> 처음 띄운 상태에서는 메일이 Mailpit에 쌓이고 Google Sheets 내보내기 버튼이 꺼져 있다. 두 기능은 계정이 있어야 해서 따로 켠다. 실제 메일 발송과 Sheets 내보내기를 써 보려면 [INTEGRATIONS.md](INTEGRATIONS.md)를 따른다.
+
+> [!TIP]
+> 포트가 겹쳐 뜨지 않으면 `.env.example`을 `.env`로 복사해 `WEB_PORT`(기본 8000), `MAILPIT_PORT`(8025), `POSTGRES_PORT`(54329)를 바꾼다.
 
 <details>
 <summary><b>필요할 때만 사용하는 명령어</b></summary>
@@ -35,7 +39,6 @@ docker compose up --build -d --wait
 | 데이터까지 지우고 내린다 | `docker compose down -v` |
 | 로그를 본다 | `docker compose logs -f web worker` |
 | 며칠 뒤에 다시 본다 | `docker compose down -v`로 지우고 다시 띄운다. 샘플 데이터의 날짜는 처음 띄운 날을 기준으로 만들어져서, 며칠이 지나면 "오늘이 연락 가능 날짜인 신청"이 과거가 된다 |
-| 실제 메일을 보내거나 Google Sheets 내보내기를 켠다 | 계정이 필요하다. [INTEGRATIONS.md](INTEGRATIONS.md)를 따른다. 켜지 않아도 나머지 기능은 모두 동작한다 |
 
 </details>
 
